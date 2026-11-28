@@ -10,6 +10,12 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-11-28
+
+### Corregido
+
+- Reproductor (TOD / plugin `1.2.0.10`): cuando una fuente consultada está en cooldown (`UNAVAILABLE` / `stream_bad_swarm`) o no disponible, se muestra el estado real y se ofrece la alternativa recomendada (`recommended_media_source_id` / `recommended_release_id`) mediante un botón directo en el overlay sin arrancar otra versión automáticamente.
+
 ## [2.5.1] - 2026-11-27
 
 ### Añadido
