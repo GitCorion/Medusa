@@ -732,6 +732,11 @@
     <string name="torrent_searching_alternatives">Searching for alternative sources…</string>
     <string name="torrent_searching_alternatives_desc">This source did not respond; trying another available copy.</string>
     <string name="torrent_no_alternatives_found">Searching for alternative sources: none available right now.</string>
+    <string name="torrent_cooldown_with_alternative">This source failed recently (in cooldown). An alternative is available: %1$s.</string>
+    <string name="torrent_cooldown_no_alternative">This source failed recently (in cooldown). Choose another version or try again later.</string>
+    <string name="torrent_unavailable_with_alternative">This source is unavailable right now. An alternative is ready: %1$s.</string>
+    <string name="torrent_use_alternative_label">Use alternative (%1$s)</string>
+    <string name="torrent_use_alternative">Use recommended alternative</string>
     <string name="torrent_connecting_swarm">Connecting to the swarm…</string>
     <string name="torrent_starting_download">Starting download…</string>
     <string name="torrent_eta_remaining">About %1$s left</string>

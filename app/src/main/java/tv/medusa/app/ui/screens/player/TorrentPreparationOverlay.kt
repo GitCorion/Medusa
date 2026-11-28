@@ -107,7 +107,7 @@ fun TorrentPreparationOverlay(
         }
     }
 
-    LaunchedEffect(state.isError, state.isUnavailable) {
+    LaunchedEffect(state.isError, state.isUnavailable, state.recommendedMediaSourceId) {
         delay(120)
         try {
             primaryButtonFocusRequester.requestFocus()
@@ -267,13 +267,33 @@ fun TorrentPreparationOverlay(
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (state.isError) {
+                val hasAlternative = !state.recommendedMediaSourceId.isNullOrBlank()
+                if (hasAlternative) {
+                    val altText = state.recommendedVersionLabel?.takeIf { it.isNotBlank() }?.let { label ->
+                        stringResource(R.string.torrent_use_alternative_label, label)
+                    } ?: stringResource(R.string.torrent_use_alternative)
+                    TorrentTextButton(
+                        text = altText,
+                        onClick = { onSelectVersion(state.recommendedMediaSourceId!!) },
+                        focusColor = focusColor,
+                        focusContent = focusContent,
+                        focusRequester = primaryButtonFocusRequester
+                    )
+                }
+                if (state.isError && !hasAlternative) {
                     TorrentTextButton(
                         text = stringResource(R.string.torrent_retry),
                         onClick = onRetry,
                         focusColor = focusColor,
                         focusContent = focusContent,
                         focusRequester = primaryButtonFocusRequester
+                    )
+                } else if (state.isError) {
+                    TorrentTextButton(
+                        text = stringResource(R.string.torrent_retry),
+                        onClick = onRetry,
+                        focusColor = focusColor,
+                        focusContent = focusContent
                     )
                 }
                 if (state.availableVersions.size > 1) {
@@ -290,7 +310,7 @@ fun TorrentPreparationOverlay(
                     onClick = onCancel,
                     focusColor = focusColor,
                     focusContent = focusContent,
-                    focusRequester = if (state.availableVersions.size <= 1 && !state.isError) {
+                    focusRequester = if (state.availableVersions.size <= 1 && !state.isError && !hasAlternative) {
                         primaryButtonFocusRequester
                     } else {
                         null

@@ -14,6 +14,7 @@ import tv.medusa.app.data.remote.jellyfin.JellyfinMediaSourceDto
 import tv.medusa.app.data.remote.jellyfin.JellyfinPlaybackInfoRequest
 import tv.medusa.app.data.remote.jellyfin.JellyfinPlaybackSourceResolver
 import tv.medusa.app.data.remote.jellyfin.TorrentOverlayUiState
+import tv.medusa.app.data.remote.jellyfin.resolveRecommendedAlternative
 import tv.medusa.app.util.DeviceUtils
 import android.content.Context
 import android.util.Log
@@ -1769,16 +1770,40 @@ class PlayerViewModel @Inject constructor(
             return true to negotiatedMsId
         }
 
+        val (initialAltMsId, initialAltLabel) = resolveRecommendedAlternative(
+            statusBody = initialBody,
+            availableVersions = availableVersions,
+            currentMediaSourceId = effectiveMediaSourceId
+        )
+
         if (initialStatus?.state.equals("UNAVAILABLE", ignoreCase = true)) {
-            Log.w("PlayerViewModel", "Torrent is UNAVAILABLE for $playableId.")
-            updateTorrentOverlay(playableId, title, backdropUrl, initialStatus, availableVersions, effectiveMediaSourceId)
+            Log.w("PlayerViewModel", "Torrent is UNAVAILABLE for $playableId (reason=${initialStatus?.reason}, altMs=$initialAltMsId).")
+            updateTorrentOverlay(
+                playableId = playableId,
+                title = title,
+                backdropUrl = backdropUrl,
+                status = initialStatus,
+                availableVersions = availableVersions,
+                currentMediaSourceId = effectiveMediaSourceId,
+                recommendedMediaSourceId = initialAltMsId,
+                recommendedVersionLabel = initialAltLabel
+            )
             return false to negotiatedMsId
         }
 
         // 3. stream_ready == false: mostrar overlay e iniciar descarga sin vídeo
         Log.i("PlayerViewModel", "Torrent not ready for $playableId. Showing overlay and calling Prepare (releaseId=$effectiveReleaseId, ms=$effectiveMediaSourceId).")
         torrentZeroProgressStartMs = System.currentTimeMillis()
-        updateTorrentOverlay(playableId, title, backdropUrl, initialStatus, availableVersions, effectiveMediaSourceId)
+        updateTorrentOverlay(
+            playableId = playableId,
+            title = title,
+            backdropUrl = backdropUrl,
+            status = initialStatus,
+            availableVersions = availableVersions,
+            currentMediaSourceId = effectiveMediaSourceId,
+            recommendedMediaSourceId = initialAltMsId,
+            recommendedVersionLabel = initialAltLabel
+        )
 
         suspend fun tryPrepare(targetReleaseId: Long?): Throwable? = runCatching {
             val prepRes = api.prepareMedusaItem(
@@ -1920,7 +1945,21 @@ class PlayerViewModel @Inject constructor(
                 onDemandStreamGeneration = pollGeneration
             }
 
-            updateTorrentOverlay(playableId, title, backdropUrl, currStatus, availableVersions, effectiveMediaSourceId)
+            val (pollAltMsId, pollAltLabel) = resolveRecommendedAlternative(
+                statusBody = pollBody,
+                availableVersions = availableVersions,
+                currentMediaSourceId = effectiveMediaSourceId
+            )
+            updateTorrentOverlay(
+                playableId = playableId,
+                title = title,
+                backdropUrl = backdropUrl,
+                status = currStatus,
+                availableVersions = availableVersions,
+                currentMediaSourceId = effectiveMediaSourceId,
+                recommendedMediaSourceId = pollAltMsId,
+                recommendedVersionLabel = pollAltLabel
+            )
 
             if (currStatus.streamReady) {
                 Log.i("PlayerViewModel", "Torrent reached stream_ready for $playableId! Starting playback.")
@@ -1946,16 +1985,32 @@ class PlayerViewModel @Inject constructor(
                     playableId = playableId,
                     title = title,
                     backdropUrl = backdropUrl,
-                    message = appContext.getString(R.string.torrent_no_alternatives_found),
+                    message = unavailableOverlayMessage(currStatus.reason, pollAltLabel),
                     unavailable = true,
                     availableVersions = availableVersions,
-                    currentMediaSourceId = effectiveMediaSourceId
+                    currentMediaSourceId = effectiveMediaSourceId,
+                    recommendedMediaSourceId = pollAltMsId,
+                    recommendedVersionLabel = pollAltLabel
                 )
                 return false to negotiatedMsId
             }
         }
 
         return false to negotiatedMsId
+    }
+
+    private fun unavailableOverlayMessage(reason: String?, alternativeLabel: String?): String {
+        val isCooldown = reason.equals("stream_bad_swarm", ignoreCase = true)
+        return when {
+            isCooldown && !alternativeLabel.isNullOrBlank() ->
+                appContext.getString(R.string.torrent_cooldown_with_alternative, alternativeLabel)
+            isCooldown ->
+                appContext.getString(R.string.torrent_cooldown_no_alternative)
+            !alternativeLabel.isNullOrBlank() ->
+                appContext.getString(R.string.torrent_unavailable_with_alternative, alternativeLabel)
+            else ->
+                appContext.getString(R.string.torrent_no_alternatives_found)
+        }
     }
 
     private fun applyTorrentOverlayError(
@@ -1965,7 +2020,9 @@ class PlayerViewModel @Inject constructor(
         message: String,
         unavailable: Boolean = message.contains("No hay ninguna fuente", ignoreCase = true),
         availableVersions: List<JellyfinMediaSourceDto> = emptyList(),
-        currentMediaSourceId: String? = null
+        currentMediaSourceId: String? = null,
+        recommendedMediaSourceId: String? = null,
+        recommendedVersionLabel: String? = null
     ) {
         val displayMessage = if (message.contains("No hay ninguna fuente", ignoreCase = true)) {
             appContext.getString(R.string.torrent_no_alternatives_found)
@@ -1978,14 +2035,18 @@ class PlayerViewModel @Inject constructor(
             backdropUrl = backdropUrl,
             state = if (unavailable) "UNAVAILABLE" else "ERROR",
             availableVersions = availableVersions,
-            currentMediaSourceId = currentMediaSourceId
+            currentMediaSourceId = currentMediaSourceId,
+            recommendedMediaSourceId = recommendedMediaSourceId,
+            recommendedVersionLabel = recommendedVersionLabel
         )
         _torrentOverlayState.value = current.copy(
             state = if (unavailable) "UNAVAILABLE" else "ERROR",
             isError = true,
             isUnavailable = unavailable,
             statusText = displayMessage,
-            errorMessage = displayMessage
+            errorMessage = displayMessage,
+            recommendedMediaSourceId = recommendedMediaSourceId ?: current.recommendedMediaSourceId,
+            recommendedVersionLabel = recommendedVersionLabel ?: current.recommendedVersionLabel
         )
     }
 
@@ -1995,7 +2056,9 @@ class PlayerViewModel @Inject constructor(
         backdropUrl: String?,
         status: TodTorrentStatusDto?,
         availableVersions: List<JellyfinMediaSourceDto> = emptyList(),
-        currentMediaSourceId: String? = null
+        currentMediaSourceId: String? = null,
+        recommendedMediaSourceId: String? = null,
+        recommendedVersionLabel: String? = null
     ) {
         if (status == null) {
             _torrentOverlayState.value = TorrentOverlayUiState(
@@ -2006,7 +2069,9 @@ class PlayerViewModel @Inject constructor(
                 statusText = appContext.getString(R.string.torrent_preparing),
                 reasonText = appContext.getString(R.string.torrent_buffering_desc),
                 availableVersions = availableVersions,
-                currentMediaSourceId = currentMediaSourceId
+                currentMediaSourceId = currentMediaSourceId,
+                recommendedMediaSourceId = recommendedMediaSourceId,
+                recommendedVersionLabel = recommendedVersionLabel
             )
             return
         }
@@ -2048,7 +2113,7 @@ class PlayerViewModel @Inject constructor(
             status.state.equals("PAUSED", ignoreCase = true) -> appContext.getString(R.string.torrent_paused)
             status.state.equals("SEEDING", ignoreCase = true) || status.state.equals("AVAILABLE", ignoreCase = true) -> appContext.getString(R.string.torrent_ready)
             status.state.equals("ERROR", ignoreCase = true) -> appContext.getString(R.string.torrent_error)
-            status.state.equals("UNAVAILABLE", ignoreCase = true) -> appContext.getString(R.string.torrent_no_alternatives_found)
+            status.state.equals("UNAVAILABLE", ignoreCase = true) -> unavailableOverlayMessage(status.reason, recommendedVersionLabel)
             else -> appContext.getString(R.string.torrent_preparing)
         }
 
@@ -2091,7 +2156,9 @@ class PlayerViewModel @Inject constructor(
             isUnavailable = isUnavailable,
             errorMessage = if (isError || isUnavailable) statusText else null,
             availableVersions = availableVersions,
-            currentMediaSourceId = currentMediaSourceId
+            currentMediaSourceId = currentMediaSourceId,
+            recommendedMediaSourceId = recommendedMediaSourceId,
+            recommendedVersionLabel = recommendedVersionLabel
         )
     }
 

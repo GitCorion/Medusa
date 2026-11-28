@@ -40,7 +40,8 @@ data class TodTorrentStatusDto(
     @SerialName("stream_generation") val streamGeneration: Long? = null,
     @SerialName("stream_switched_at") val streamSwitchedAt: String? = null,
     @SerialName("stream_switch_reason") val streamSwitchReason: String? = null,
-    @SerialName("playback_state") val playbackState: String? = null
+    @SerialName("playback_state") val playbackState: String? = null,
+    @SerialName("reason") val reason: String? = null
 ) {
     val safeProgress: Float
         get() = (progress ?: 0f).coerceIn(0f, 1f)
@@ -207,5 +208,59 @@ data class TorrentOverlayUiState(
     val isUnavailable: Boolean = false,
     val errorMessage: String? = null,
     val availableVersions: List<JellyfinMediaSourceDto> = emptyList(),
-    val currentMediaSourceId: String? = null
+    val currentMediaSourceId: String? = null,
+    val recommendedMediaSourceId: String? = null,
+    val recommendedVersionLabel: String? = null
 )
+
+private val RELEASE_QUERY_REGEX = Regex("[?&]release=(\\d+)")
+
+internal fun extractReleaseIdFromPath(path: String?): Long? {
+    if (path.isNullOrBlank()) return null
+    return RELEASE_QUERY_REGEX.find(path)?.groupValues?.getOrNull(1)?.toLongOrNull()
+}
+
+/**
+ * Resuelve la mejor alternativa sugerida por el plugin (1.2.0.10+) cuando la fuente actual
+ * no está disponible o está en cooldown, sin arrancarla automáticamente.
+ */
+internal fun resolveRecommendedAlternative(
+    statusBody: MedusaStatusDto?,
+    availableVersions: List<JellyfinMediaSourceDto>,
+    currentMediaSourceId: String?
+): Pair<String?, String?> {
+    if (statusBody == null || availableVersions.isEmpty()) return null to null
+
+    val recReleaseId = statusBody.recommendedReleaseId
+    val recMsId = statusBody.recommendedMediaSourceId
+        ?.takeIf { recId ->
+            recId.isNotBlank() &&
+                recId != currentMediaSourceId &&
+                availableVersions.any { it.id == recId }
+        }
+        ?: recReleaseId?.let { targetRel ->
+            availableVersions.firstOrNull { ms ->
+                ms.id.isNotBlank() &&
+                    ms.id != currentMediaSourceId &&
+                    extractReleaseIdFromPath(ms.path) == targetRel
+            }?.id
+        }
+        ?: statusBody.versions.firstOrNull { ver ->
+            ver.available &&
+                ver.compatible &&
+                !ver.mediaSourceId.isNullOrBlank() &&
+                ver.mediaSourceId != currentMediaSourceId &&
+                availableVersions.any { it.id == ver.mediaSourceId }
+        }?.mediaSourceId
+
+    if (recMsId.isNullOrBlank()) return null to null
+
+    val matchedVersion = statusBody.versions.firstOrNull { ver ->
+        ver.mediaSourceId == recMsId ||
+            (recReleaseId != null && ver.releaseId == recReleaseId)
+    }
+    val label = matchedVersion?.label?.takeIf { it.isNotBlank() }
+        ?: availableVersions.firstOrNull { it.id == recMsId }?.name?.takeIf { it.isNotBlank() }
+
+    return recMsId to label
+}

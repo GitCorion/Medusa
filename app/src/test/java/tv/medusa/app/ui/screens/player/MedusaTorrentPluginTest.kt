@@ -448,4 +448,66 @@ class MedusaTorrentPluginTest {
         assertEquals(null, medusaErrorMessage("   "))
         assertEquals(null, medusaErrorMessage("<html>502 Bad Gateway</html>"))
     }
+
+    @Test
+    fun `cooldown UNAVAILABLE status resolves recommended alternative without overriding current`() {
+        val raw = """
+            {
+              "is_catalog": true,
+              "item_id": "item-587",
+              "key": "movie:tmdb:587",
+              "release_id": 17735,
+              "recommended_media_source_id": "ms-17737",
+              "recommended_release_id": 17737,
+              "status": {
+                "state": "UNAVAILABLE",
+                "reason": "stream_bad_swarm",
+                "stream_ready": false,
+                "release_id": 17735
+              },
+              "versions": [
+                {"media_source_id": "ms-17735", "release_id": 17735, "label": "4K Cast", "available": false, "compatible": true},
+                {"media_source_id": "ms-17737", "release_id": 17737, "label": "1080p Cast", "available": true, "compatible": true}
+              ]
+            }
+        """.trimIndent()
+        val dto = medusaJson.decodeFromString<MedusaStatusDto>(raw)
+        assertEquals("stream_bad_swarm", dto.status?.reason)
+
+        val sources = listOf(
+            JellyfinMediaSourceDto(id = "ms-17735", name = "Big Fish 4K", path = "http://127.0.0.1:8773/play?key=movie%3Atmdb%3A587&release=17735"),
+            JellyfinMediaSourceDto(id = "ms-17737", name = "Big Fish 1080p", path = "http://127.0.0.1:8773/play?key=movie%3Atmdb%3A587&release=17737")
+        )
+        val (altId, altLabel) = tv.medusa.app.data.remote.jellyfin.resolveRecommendedAlternative(
+            statusBody = dto,
+            availableVersions = sources,
+            currentMediaSourceId = "ms-17735"
+        )
+        assertEquals("ms-17737", altId)
+        assertEquals("1080p Cast", altLabel)
+
+        // Si no hay recommended_media_source_id pero sí recommended_release_id, cae a buscar por ?release=
+        val byReleaseOnly = dto.copy(recommendedMediaSourceId = null)
+        val (relAltId, relAltLabel) = tv.medusa.app.data.remote.jellyfin.resolveRecommendedAlternative(
+            statusBody = byReleaseOnly,
+            availableVersions = sources,
+            currentMediaSourceId = "ms-17735"
+        )
+        assertEquals("ms-17737", relAltId)
+        assertEquals("1080p Cast", relAltLabel)
+
+        // Si la recomendada es la misma fuente actual y no hay otra disponible, no sugiere nada
+        val noAlt = dto.copy(
+            recommendedMediaSourceId = "ms-17735",
+            recommendedReleaseId = 17735,
+            versions = listOf(dto.versions.first())
+        )
+        val (noneId, noneLabel) = tv.medusa.app.data.remote.jellyfin.resolveRecommendedAlternative(
+            statusBody = noAlt,
+            availableVersions = sources,
+            currentMediaSourceId = "ms-17735"
+        )
+        assertEquals(null, noneId)
+        assertEquals(null, noneLabel)
+    }
 }
