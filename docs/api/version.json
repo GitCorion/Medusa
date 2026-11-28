@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000180,
-  "versionName": "2.5.1",
+  "versionCode": 1000181,
+  "versionName": "2.5.2",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Añadido\n\n- Favoritos y catálogos: nueva opción de ordenación por **fecha de añadido** (`DateCreated` de Jellyfin, más recientes primero), establecida como orden predeterminado en la pantalla de Favoritos.\n\n### Corregido\n\n- Favoritos: corregida la navegación de foco hacia arriba desde el botón de ordenación para pasar por la barra de filtros (`Ocultar vistos` / formato) antes de subir a la barra superior, eliminado el `FocusRequester` duplicado y reiniciado el scroll al cambiar de filtro.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.1/Medusa.apk",
-  "apkSha256": "dd1322e3a43a8fdd9ad402d8e1ba5fefda01785ac065a867942efcbbb5809fbe",
+  "releaseNotes": "### Corregido\n\n- Reproductor (TOD / plugin `1.2.0.10`): cuando una fuente consultada está en cooldown (`UNAVAILABLE` / `stream_bad_swarm`) o no disponible, se muestra el estado real y se ofrece la alternativa recomendada (`recommended_media_source_id` / `recommended_release_id`) mediante un botón directo en el overlay sin arrancar otra versión automáticamente.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.2/Medusa.apk",
+  "apkSha256": "d0cf8d7b3b8107db9917478542c735f43d2a9bd3bd64d358fe69c9da6d97699e",
   "signatures": []
 }
