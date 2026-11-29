@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000181,
-  "versionName": "2.5.2",
+  "versionCode": 1000182,
+  "versionName": "2.5.3",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Reproductor (TOD / plugin `1.2.0.10`): cuando una fuente consultada está en cooldown (`UNAVAILABLE` / `stream_bad_swarm`) o no disponible, se muestra el estado real y se ofrece la alternativa recomendada (`recommended_media_source_id` / `recommended_release_id`) mediante un botón directo en el overlay sin arrancar otra versión automáticamente.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.2/Medusa.apk",
-  "apkSha256": "d0cf8d7b3b8107db9917478542c735f43d2a9bd3bd64d358fe69c9da6d97699e",
+  "releaseNotes": "### Corregido\n\n- Reproductor: al finalizar una película o capítulo (o producirse un error de lectura/EOF en los últimos segundos) se cierra la reproducción y pasa al siguiente título o salida automática sin reiniciar desde `00:00`, preservando la última posición válida y evitando candidatos progresivos no seekables en fallbacks.\n- Reproductor (TheIntroDB): reconsulta `MediaSegments` tras `PlaybackStart` cuando la carga inicial llega vacía para recoger en la primera reproducción los segmentos obtenidos bajo demanda.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.3/Medusa.apk",
+  "apkSha256": "dbe0c88028adf3e092368a9410773cd85e2b686d75f59149f28f9e6bf55f43cf",
   "signatures": []
 }
