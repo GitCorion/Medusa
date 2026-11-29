@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000182,
-  "versionName": "2.5.3",
+  "versionCode": 1000183,
+  "versionName": "2.5.4",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Reproductor: al finalizar una película o capítulo (o producirse un error de lectura/EOF en los últimos segundos) se cierra la reproducción y pasa al siguiente título o salida automática sin reiniciar desde `00:00`, preservando la última posición válida y evitando candidatos progresivos no seekables en fallbacks.\n- Reproductor (TheIntroDB): reconsulta `MediaSegments` tras `PlaybackStart` cuando la carga inicial llega vacía para recoger en la primera reproducción los segmentos obtenidos bajo demanda.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.3/Medusa.apk",
-  "apkSha256": "dbe0c88028adf3e092368a9410773cd85e2b686d75f59149f28f9e6bf55f43cf",
+  "releaseNotes": "### Corregido\n\n- Reproductor (Catálogo / `.strm`): cuando Jellyfin entrega una fuente como fichero completo (`Protocol = File`, ya descargado o en `/mnt/fichier`), Medusa mantiene únicamente el `lease` de protección cada 20 s y desactiva el modo *On-Demand* para no cortar ni reiniciar ExoPlayer desde cero tras 45 s de buffer, evitando además forzar transcodificación en arranques lentos y permitiendo la precarga asíncrona del índice `Cues` del MKV.\n- Perfil Jellyfin (`SubtitleProfiles`): prioriza el método `Embed` antes que `External` en los códecs de subtítulos compatibles con ExoPlayer para impedir que Jellyfin lance extracciones `ffmpeg` en el servidor sobre pistas incrustadas en MKV.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.4/Medusa.apk",
+  "apkSha256": "128171ef7bf11f0c092f867e8e87c90463ec01dd6f5c656649573c8174d35874",
   "signatures": []
 }
