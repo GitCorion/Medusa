@@ -10,6 +10,13 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-11-29
+
+### Corregido
+
+- Reproductor: al finalizar una película o capítulo (o producirse un error de lectura/EOF en los últimos segundos) se cierra la reproducción y pasa al siguiente título o salida automática sin reiniciar desde `00:00`, preservando la última posición válida y evitando candidatos progresivos no seekables en fallbacks.
+- Reproductor (TheIntroDB): reconsulta `MediaSegments` tras `PlaybackStart` cuando la carga inicial llega vacía para recoger en la primera reproducción los segmentos obtenidos bajo demanda.
+
 ## [2.5.2] - 2026-11-28
 
 ### Corregido
