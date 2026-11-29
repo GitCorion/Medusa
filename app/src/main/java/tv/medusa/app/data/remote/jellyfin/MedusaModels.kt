@@ -2,6 +2,38 @@ package tv.medusa.app.data.remote.jellyfin
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+
+/**
+ * Capacidades físicas del dispositivo que Medusa envía al plugin en el parámetro `device`
+ * (JSON) de `/Medusa/Status` y `/Medusa/Prepare`. Todos los campos son aditivos: un plugin
+ * antiguo simplemente los ignora porque sigue recibiendo `maxWidth`, `supports4k` y `supportsDv`.
+ *
+ * Lo que no se puede derivar del dispositivo (p. ej. HDR10) se deja en `false` en lugar de
+ * inventarlo. El idioma de audio preferido se obtiene de la configuración del usuario en
+ * Jellyfin; si no está disponible se envía una lista vacía.
+ */
+@Serializable
+data class DeviceCapabilitiesDto(
+    @SerialName("max_width") val maxWidth: Int = 1920,
+    @SerialName("video_codecs") val videoCodecs: List<String> = emptyList(),
+    @SerialName("supports_4k") val supports4k: Boolean = false,
+    @SerialName("supports_dv") val supportsDv: Boolean = false,
+    @SerialName("supports_hdr10") val supportsHdr10: Boolean = false,
+    @SerialName("audio_codecs") val audioCodecs: List<String> = emptyList(),
+    @SerialName("audio_passthrough") val audioPassthrough: String = "off",
+    @SerialName("preferred_audio") val preferredAudio: List<String> = emptyList(),
+    @SerialName("max_bitrate_bps") val maxBitrateBps: Long = 120_000_000L
+) {
+    /** Serialización completa (incluidos los valores por defecto) para el query param `device`. */
+    fun toQueryJson(): String = deviceCapabilitiesJson.encodeToString(serializer(), this)
+}
+
+/** Alias corto usado por la negociación de versiones del plugin. */
+typealias DeviceCapabilities = DeviceCapabilitiesDto
+
+private val deviceCapabilitiesJson = Json { encodeDefaults = true }
 
 @Serializable
 data class MedusaCapabilitiesDto(
@@ -73,6 +105,26 @@ data class MedusaVersionDto(
     @SerialName("recommended") val recommended: Boolean = false
 )
 
+/** Resultado de la negociación de versiones que el plugin devuelve junto al estado. */
+@Serializable
+data class MedusaSelectionDto(
+    @SerialName("matched_release_id") val matchedReleaseId: Long? = null,
+    @SerialName("reason") val reason: String? = null,
+    // El plugin puede enviar objetos o cadenas; conservamos el JSON sin imponer una forma.
+    @SerialName("score_breakdown") val scoreBreakdown: List<JsonElement> = emptyList()
+)
+
+/**
+ * Traducción MediaSource -> release. El plugin reescribe el `Path` del `.strm` a un fichero
+ * local cuando fast-startea una versión, por lo que el `?release=` original desaparece.
+ * Este mapa es la única fuente fiable para respetar una elección manual en ese caso.
+ */
+@Serializable
+data class MedusaMediaSourceVersionDto(
+    @SerialName("media_source_id") val mediaSourceId: String? = null,
+    @SerialName("release_id") val releaseId: Long? = null
+)
+
 @Serializable
 data class MedusaStatusDto(
     @SerialName("is_catalog") val isCatalog: Boolean = false,
@@ -82,7 +134,9 @@ data class MedusaStatusDto(
     @SerialName("status") val status: TodTorrentStatusDto? = null,
     @SerialName("recommended_media_source_id") val recommendedMediaSourceId: String? = null,
     @SerialName("recommended_release_id") val recommendedReleaseId: Long? = null,
-    @SerialName("versions") val versions: List<MedusaVersionDto> = emptyList()
+    @SerialName("versions") val versions: List<MedusaVersionDto> = emptyList(),
+    @SerialName("selection") val selection: MedusaSelectionDto? = null,
+    @SerialName("media_source_versions") val mediaSourceVersions: List<MedusaMediaSourceVersionDto> = emptyList()
 )
 
 @Serializable

@@ -8,6 +8,8 @@ import tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder
 import tv.medusa.app.data.remote.jellyfin.JellyfinMediaSourceDto
 import tv.medusa.app.data.remote.jellyfin.JellyfinPlaybackSourceResolver
 import tv.medusa.app.data.remote.jellyfin.MedusaVersionDto
+import tv.medusa.app.data.remote.jellyfin.MedusaVersionNegotiation
+import tv.medusa.app.data.remote.tmdb.TmdbApiService
 import tv.medusa.app.data.remote.ApiConfig
 import tv.medusa.app.data.repository.buildJellyfinAuthHeader
 import kotlinx.coroutines.Dispatchers
@@ -526,6 +528,16 @@ class DetailViewModel @Inject constructor(
             val supports4K = withContext(Dispatchers.Default) { JellyfinDeviceProfileBuilder.supportsDevice4kHevc() }
             val supportsDv = withContext(Dispatchers.Default) { JellyfinDeviceProfileBuilder.supportsDeviceDolbyVision() }
             val maxWidth = if (supports4K) 3840 else 1920
+            val preferredAudio = runCatching {
+                api.getUserConfiguration(authHeader = authHeader, userId = userId).effectiveAudioLanguage
+            }.getOrNull()?.let { listOf(it) } ?: emptyList()
+            val device = withContext(Dispatchers.Default) {
+                JellyfinDeviceProfileBuilder.createDeviceCapabilities(
+                    context = context,
+                    audioPassthroughMode = userPreferencesRepository.audioPassthroughMode.value,
+                    preferredAudio = preferredAudio
+                ).toQueryJson()
+            }
 
             val medusaStatus = runCatching {
                 val caps = api.getMedusaCapabilities().body()
@@ -535,13 +547,17 @@ class DetailViewModel @Inject constructor(
                         itemId = targetItemId,
                         maxWidth = maxWidth,
                         supports4k = supports4K,
-                        supportsDv = supportsDv
+                        supportsDv = supportsDv,
+                        device = device
                     ).body()
                 } else null
             }.getOrNull()
 
-            val addonRecommendedId = medusaStatus?.recommendedMediaSourceId
+            val resolution = MedusaVersionNegotiation.resolveRecommendation(medusaStatus, sources)
+            val addonRecommendedId = resolution.mediaSourceId
                 ?.takeIf { recId -> sources.any { it.id == recId } }
+                ?: medusaStatus?.recommendedMediaSourceId
+                    ?.takeIf { recId -> sources.any { it.id == recId } }
             val recommendedId = addonRecommendedId
                 ?: JellyfinPlaybackSourceResolver.selectPreferredMediaSource(
                     mediaSources = sources,

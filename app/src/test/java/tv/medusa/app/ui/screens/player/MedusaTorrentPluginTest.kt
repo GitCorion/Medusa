@@ -13,6 +13,8 @@ import tv.medusa.app.data.remote.jellyfin.MedusaHttpException
 import tv.medusa.app.data.remote.jellyfin.MedusaPrepareResponseDto
 import tv.medusa.app.data.remote.jellyfin.MedusaStatusDto
 import tv.medusa.app.data.remote.jellyfin.MedusaStatusResponse
+import tv.medusa.app.data.remote.jellyfin.MedusaSelectionDto
+import tv.medusa.app.data.remote.jellyfin.MedusaMediaSourceVersionDto
 import tv.medusa.app.data.remote.jellyfin.TodTorrentStatusDto
 import tv.medusa.app.data.remote.jellyfin.medusaErrorMessage
 import tv.medusa.app.data.remote.jellyfin.medusaJson
@@ -428,6 +430,37 @@ class MedusaTorrentPluginTest {
         assertEquals(7L, response.status?.streamGeneration)
         assertEquals("slow_swarm", response.status?.streamSwitchReason)
         assertEquals("2026-11-20T08:00:00Z", response.status?.streamSwitchedAt)
+    }
+
+    @Test
+    fun `status parses selection and media source versions, old plugins stay optional`() {
+        val raw = """
+            {
+              "is_catalog": true,
+              "selection": {
+                "matched_release_id": 321,
+                "reason": "device_hevc_4k",
+                "score_breakdown": [{"name":"codec","score":2},"preferred_audio"]
+              },
+              "media_source_versions": [
+                {"media_source_id": "ms-a", "release_id": 111},
+                {"media_source_id": "ms-b", "release_id": 222}
+              ]
+            }
+        """.trimIndent()
+        val parsed = medusaJson.decodeFromString<MedusaStatusDto>(raw)
+        assertEquals(321L, parsed.selection?.matchedReleaseId)
+        assertEquals("device_hevc_4k", parsed.selection?.reason)
+        assertEquals(2, parsed.selection?.scoreBreakdown?.size)
+        assertEquals(
+            listOf(MedusaMediaSourceVersionDto("ms-a", 111L), MedusaMediaSourceVersionDto("ms-b", 222L)),
+            parsed.mediaSourceVersions
+        )
+
+        val legacy = medusaJson.decodeFromString<MedusaStatusDto>("""{"is_catalog":true}""")
+        assertEquals(null, legacy.selection)
+        assertTrue(legacy.mediaSourceVersions.isEmpty())
+        assertEquals(MedusaSelectionDto(), MedusaSelectionDto(matchedReleaseId = null, reason = null))
     }
 
     @Test

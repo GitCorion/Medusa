@@ -23,6 +23,12 @@ object JellyfinDeviceProfileBuilder {
     private var cachedProfile: JellyfinDeviceProfile? = null
     @Volatile
     private var cachedPassthroughMode: Int? = null
+    @Volatile
+    private var cachedDeviceCapabilities: DeviceCapabilitiesDto? = null
+    @Volatile
+    private var cachedCapabilitiesPassthroughMode: Int? = null
+    @Volatile
+    private var cachedCapabilitiesPreferredAudio: List<String> = emptyList()
     private val cachedSupports4kHevc: Boolean by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         hasHardwareDecoderFor("video/hevc", minWidth = 3840, minHeight = 2160)
     }
@@ -153,6 +159,97 @@ object JellyfinDeviceProfileBuilder {
         cachedProfile = profile
         cachedPassthroughMode = audioPassthroughMode
         return profile
+    }
+
+    /**
+     * DTO `device` que viaja como JSON en `/Medusa/Status` y `/Medusa/Prepare`.
+     * Se construye a partir del mismo perfil que se registra en Jellyfin, por lo que no puede
+     * declarar códecs que el reproductor no va a saber decodificar. Se cachea junto al perfil
+     * y se invalida cuando cambia el modo de passthrough (o el idioma preferido).
+     */
+    @Synchronized
+    fun createDeviceCapabilities(
+        context: Context,
+        audioPassthroughMode: Int = AUDIO_PASSTHROUGH_OFF,
+        preferredAudio: List<String> = emptyList()
+    ): DeviceCapabilitiesDto {
+        val profile = createDeviceProfile(context, audioPassthroughMode)
+        val cached = cachedDeviceCapabilities
+        if (cached != null &&
+            cachedCapabilitiesPassthroughMode == audioPassthroughMode &&
+            cachedCapabilitiesPreferredAudio == preferredAudio
+        ) {
+            return cached
+        }
+        val built = buildDeviceCapabilitiesFromProfile(
+            profile = profile,
+            audioPassthroughMode = audioPassthroughMode,
+            preferredAudio = preferredAudio,
+            supports4K = supportsDevice4kHevc(),
+            supportsDv = supportsDeviceDolbyVision()
+        )
+        cachedDeviceCapabilities = built
+        cachedCapabilitiesPassthroughMode = audioPassthroughMode
+        cachedCapabilitiesPreferredAudio = preferredAudio
+        return built
+    }
+
+    /**
+     * Parte pura del builder de capacidades: recibe un [JellyfinDeviceProfile] ya calculado y
+     * deriva de él el ancho máximo y las listas de códecs, sin sondear Android. Así se puede
+     * verificar el JSON exacto en tests JVM.
+     */
+    internal fun buildDeviceCapabilitiesFromProfile(
+        profile: JellyfinDeviceProfile,
+        audioPassthroughMode: Int,
+        preferredAudio: List<String> = emptyList(),
+        supports4K: Boolean = false,
+        supportsDv: Boolean = false
+    ): DeviceCapabilitiesDto {
+        fun splitCodecs(raw: String?): List<String> = raw
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            ?: emptyList()
+
+        val videoProfile = profile.directPlayProfiles
+            .firstOrNull { it.type.equals("Video", ignoreCase = true) }
+        val videoCodecs = splitCodecs(videoProfile?.videoCodec)
+        val audioCodecs = splitCodecs(
+            videoProfile?.audioCodec
+                ?: profile.codecProfiles
+                    .firstOrNull { it.type.equals("VideoAudio", ignoreCase = true) }
+                    ?.codec
+        )
+        // El perfil pone el ancho máximo de HEVC en la condición Width del codec HEVC; si no
+        // hay HEVC hardware, el perfil de h264 queda limitado a 1920.
+        val maxWidth = profile.codecProfiles
+            .firstOrNull { it.codec.equals("hevc", ignoreCase = true) }
+            ?.conditions
+            ?.firstOrNull { it.property.equals("Width", ignoreCase = true) }
+            ?.value
+            ?.toIntOrNull()
+            ?: 1920
+
+        val passthrough = when (audioPassthroughMode) {
+            AUDIO_PASSTHROUGH_AUTO -> "auto"
+            AUDIO_PASSTHROUGH_DIRECT -> "direct"
+            else -> "off"
+        }
+
+        return DeviceCapabilitiesDto(
+            maxWidth = maxWidth,
+            videoCodecs = videoCodecs,
+            supports4k = supports4K,
+            supportsDv = supportsDv,
+            // Android no expone de forma fiable si el panel es HDR10; no lo inventamos.
+            supportsHdr10 = false,
+            audioCodecs = audioCodecs,
+            audioPassthrough = passthrough,
+            preferredAudio = preferredAudio,
+            maxBitrateBps = 120_000_000L
+        )
     }
 
     /**

@@ -34,6 +34,21 @@ data class JellyfinAuthUser(
     val effectiveName: String get() = name ?: nameLower ?: ""
 }
 
+/**
+ * Subconjunto de `Users/{userId}/Configuration` que necesita la negociación de versiones.
+ * `AudioLanguagePreference` es el idioma de audio elegido por el usuario en Jellyfin; se
+ * envía al plugin como `preferred_audio` para que priorice versiones en ese idioma.
+ */
+@Serializable
+data class JellyfinUserConfigurationDto(
+    @SerialName("AudioLanguagePreference") val audioLanguagePreference: String? = null,
+    @SerialName("audioLanguagePreference") val audioLanguagePreferenceLower: String? = null
+) {
+    val effectiveAudioLanguage: String?
+        get() = audioLanguagePreference?.takeIf { it.isNotBlank() }
+            ?: audioLanguagePreferenceLower?.takeIf { it.isNotBlank() }
+}
+
 @Serializable
 data class JellyfinAuthResponse(
     @SerialName("User") val user: JellyfinAuthUser? = null,

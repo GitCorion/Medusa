@@ -13,6 +13,7 @@ import tv.medusa.app.data.remote.jellyfin.JellyfinItemDto
 import tv.medusa.app.data.remote.jellyfin.JellyfinMediaSourceDto
 import tv.medusa.app.data.remote.jellyfin.JellyfinPlaybackInfoRequest
 import tv.medusa.app.data.remote.jellyfin.JellyfinPlaybackSourceResolver
+import tv.medusa.app.data.remote.jellyfin.MedusaVersionNegotiation
 import tv.medusa.app.data.remote.jellyfin.TorrentOverlayUiState
 import tv.medusa.app.data.remote.jellyfin.resolveRecommendedAlternative
 import tv.medusa.app.util.DeviceUtils
@@ -236,6 +237,14 @@ class PlayerViewModel @Inject constructor(
     private var hasCatalogLease: Boolean = false
     private var medusaLeaseSupported: Boolean = false
     private var activeOnDemandReleaseId: Long? = null
+    /** JSON de capacidades enviado en todas las consultas Medusa de la sesión actual. */
+    @Volatile
+    private var activeDeviceCapabilitiesJson: String? = null
+    /** El usuario cambió de versión: hay que descartar cualquier generación/stream_ready previo. */
+    @Volatile
+    private var manualVersionSelectionPending: Boolean = false
+    @Volatile
+    private var cachedPreferredAudio: List<String>? = null
     private var currentPlayableTitle: String = ""
     private var currentPlayableBackdropUrl: String? = null
 
@@ -354,9 +363,33 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun selectVersion(mediaSourceId: String) {
-        if (currentPlayableId.isNotBlank()) {
-            loadStreamUrl(currentPlayableId, preferredMediaSourceId = mediaSourceId, reuseSessionId = true)
-        }
+        if (currentPlayableId.isBlank()) return
+        // Una elección manual invalida el estado de la versión anterior: si no limpiamos la
+        // generación, el watcher interpretaría el stream_ready viejo como si ya sirviera a la
+        // versión recién elegida y el overlay desaparecería antes de prepararla.
+        manualVersionSelectionPending = true
+        onDemandStreamGeneration = null
+        onDemandRecoveryAttempts = 0
+        loadStreamUrl(currentPlayableId, preferredMediaSourceId = mediaSourceId, reuseSessionId = true)
+    }
+
+    /**
+     * Idioma de audio preferido del usuario según Jellyfin. Si el servidor no lo expone, se
+     * envía una lista vacía en lugar de inventar una preferencia.
+     */
+    private suspend fun preferredAudioLanguages(
+        api: JellyfinApiService,
+        authHeader: String,
+        userId: String
+    ): List<String> {
+        cachedPreferredAudio?.let { return it }
+        if (authHeader.isBlank() || userId.isBlank()) return emptyList()
+        val language = runCatching {
+            api.getUserConfiguration(authHeader = authHeader, userId = userId).effectiveAudioLanguage
+        }.getOrNull()
+        val result = language?.let { listOf(it) } ?: emptyList()
+        cachedPreferredAudio = result
+        return result
     }
 
     fun loadStreamUrl(
@@ -369,6 +402,12 @@ class PlayerViewModel @Inject constructor(
         loadStreamJob?.cancel()
         loadStreamJob = viewModelScope.launch {
             Log.i("PlayerViewModel", "loadStreamUrl START for itemId=$itemId preferredMediaSourceId=$preferredMediaSourceId reuseSessionId=$reuseSessionId")
+            val isManualVersionChange = manualVersionSelectionPending && !preferredMediaSourceId.isNullOrBlank()
+            manualVersionSelectionPending = false
+            if (isManualVersionChange) {
+                onDemandStreamGeneration = null
+                onDemandRecoveryAttempts = 0
+            }
             if (!reuseSessionId || activePlaySessionId.isBlank()) {
                 activePlaySessionId = java.util.UUID.randomUUID().toString().replace("-", "")
             }
@@ -418,6 +457,17 @@ class PlayerViewModel @Inject constructor(
 
             var playableId = itemId
             val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
+
+            // Capacidades del dispositivo para la negociación de versiones del plugin. Se calcula
+            // una vez por carga (el builder las cachea) y se reutiliza en status/prepare/poll.
+            val preferredAudio = preferredAudioLanguages(api, jellyfinAuthHeader, userId)
+            activeDeviceCapabilitiesJson = withContext(Dispatchers.Default) {
+                JellyfinDeviceProfileBuilder.createDeviceCapabilities(
+                    context = appContext,
+                    audioPassthroughMode = userPreferencesRepository.audioPassthroughMode.value,
+                    preferredAudio = preferredAudio
+                ).toQueryJson()
+            }
 
             if (entity?.type?.equals("Series", ignoreCase = true) == true) {
                 try {
@@ -529,13 +579,9 @@ class PlayerViewModel @Inject constructor(
                     supports4K = supports4KForPrep,
                     supportsDolbyVision = supportsDvForPrep
                 )
-                val releaseIdFromPath = if (!preferredMediaSourceId.isNullOrBlank()) {
-                    chosenMsForPrep?.path?.let { path ->
-                        runCatching {
-                            android.net.Uri.parse(path).getQueryParameter("release")?.toLongOrNull()
-                        }.getOrNull()
-                    }
-                } else null
+                val manualMediaSourceId = preferredMediaSourceId.takeUnless { it.isNullOrBlank() }
+                val releaseIdFromPath = MedusaVersionNegotiation.releaseFromPath(chosenMsForPrep?.path)
+                    .takeIf { manualMediaSourceId != null }
                 val (isReady, addonRecommendedMsId) = handleOnDemandPreparation(
                     api = api,
                     effectiveAuthHeader = effectiveAuthHeader,
@@ -545,10 +591,14 @@ class PlayerViewModel @Inject constructor(
                     releaseId = releaseIdFromPath,
                     availableVersions = allSources,
                     currentMediaSourceId = chosenMsForPrep?.id,
-                    allowVersionNegotiation = preferredMediaSourceId.isNullOrBlank(),
+                    allowVersionNegotiation = manualMediaSourceId == null,
                     supports4K = supports4KForPrep,
                     supportsDolbyVision = supportsDvForPrep,
-                    resumePositionMs = resumePositionMs
+                    resumePositionMs = resumePositionMs,
+                    device = activeDeviceCapabilitiesJson,
+                    isManualVersionChange = isManualVersionChange,
+                    manualMediaSourceId = manualMediaSourceId,
+                    manualMediaSourcePath = chosenMsForPrep?.path
                 )
                 if (!isReady) {
                     Log.i("PlayerViewModel", "Medusa preparation halted or cancelled for $playableId")
@@ -1071,7 +1121,8 @@ class PlayerViewModel @Inject constructor(
                     api.getMedusaStatus(
                         authHeader = jellyfinAuthHeader,
                         itemId = targetItemId,
-                        releaseId = activeOnDemandReleaseId
+                        releaseId = activeOnDemandReleaseId,
+                        device = activeDeviceCapabilitiesJson
                     )
                 }.getOrNull()
                 val status = if (statusRes?.isSuccessful == true) statusRes.body()?.status else null
@@ -1727,7 +1778,11 @@ class PlayerViewModel @Inject constructor(
         allowVersionNegotiation: Boolean = false,
         supports4K: Boolean = true,
         supportsDolbyVision: Boolean = true,
-        resumePositionMs: Long? = null
+        resumePositionMs: Long? = null,
+        device: String? = null,
+        isManualVersionChange: Boolean = false,
+        manualMediaSourceId: String? = null,
+        manualMediaSourcePath: String? = null
     ): Pair<Boolean, String?> {
         // 1. Detección del plugin: GET /Medusa/Capabilities
         val capsRes = runCatching { api.getMedusaCapabilities() }.getOrNull()
@@ -1748,7 +1803,8 @@ class PlayerViewModel @Inject constructor(
                 releaseId = releaseId,
                 maxWidth = maxWidth,
                 supports4k = supports4K,
-                supportsDv = supportsDolbyVision
+                supportsDv = supportsDolbyVision,
+                device = device
             )
         }.getOrNull()
 
@@ -1779,7 +1835,8 @@ class PlayerViewModel @Inject constructor(
                         releaseId = releaseId,
                         maxWidth = maxWidth,
                         supports4k = supports4K,
-                        supportsDv = supportsDolbyVision
+                        supportsDv = supportsDolbyVision,
+                        device = device
                     )
                 }.getOrNull()
             }
@@ -1809,32 +1866,54 @@ class PlayerViewModel @Inject constructor(
             return true to null
         }
 
-        val negotiatedMsId = if (allowVersionNegotiation) {
-            initialBody.recommendedMediaSourceId
-                ?.takeIf { recId -> availableVersions.any { it.id == recId } }
-                ?: initialBody.recommendedReleaseId?.let { recRel ->
+        // Elección manual: mapping -> Path?release= -> estado, sin consultar la recomendación.
+        // Sin elección: selection.matched_release_id -> recommended_media_source_id -> recommended_release_id.
+        val hasManualChoice = !allowVersionNegotiation && !manualMediaSourceId.isNullOrBlank()
+        val resolution = if (hasManualChoice) {
+            MedusaVersionNegotiation.resolveForManualSelection(
+                status = initialBody,
+                mediaSourceId = manualMediaSourceId,
+                mediaSourcePath = manualMediaSourcePath
+            )
+        } else {
+            MedusaVersionNegotiation.resolveRecommendation(initialBody, availableVersions)
+        }
+        val negotiatedMsId = if (allowVersionNegotiation && !isManualVersionChange) {
+            resolution.mediaSourceId?.takeIf { recId -> availableVersions.any { it.id == recId } }
+                ?: initialBody.recommendedMediaSourceId?.takeIf { recId -> availableVersions.any { it.id == recId } }
+                ?: resolution.releaseId?.let { recRel ->
                     availableVersions.firstOrNull { ms ->
-                        ms.path?.let { p ->
-                            runCatching { android.net.Uri.parse(p).getQueryParameter("release")?.toLongOrNull() }.getOrNull()
-                        } == recRel
+                        MedusaVersionNegotiation.releaseFromPath(ms.path) == recRel
                     }?.id
                 }
         } else null
-        val effectiveMediaSourceId = negotiatedMsId ?: currentMediaSourceId
+        val effectiveMediaSourceId = if (hasManualChoice) {
+            manualMediaSourceId
+        } else {
+            negotiatedMsId ?: currentMediaSourceId
+        }
         val releaseFromNegotiatedMs = negotiatedMsId?.let { msId ->
-            availableVersions.firstOrNull { it.id == msId }?.path?.let { p ->
-                runCatching { android.net.Uri.parse(p).getQueryParameter("release")?.toLongOrNull() }.getOrNull()
-            }
+            availableVersions.firstOrNull { it.id == msId }?.let { MedusaVersionNegotiation.releaseFromPath(it.path) }
         }
 
         hasCatalogLease = true
         isCurrentItemOnDemand = true
-        val effectiveReleaseId = releaseId
+        // El usuario eligió versión: nunca caemos en la recomendación del dispositivo.
+        val deviceRecommendedRelease = if (hasManualChoice) null else {
+            initialBody.selection?.matchedReleaseId ?: initialBody.recommendedReleaseId
+        }
+        val effectiveReleaseId = resolution.releaseId
+            ?: releaseId
             ?: releaseFromNegotiatedMs
-            ?: initialBody.recommendedReleaseId
+            ?: deviceRecommendedRelease
             ?: initialBody.releaseId
             ?: initialBody.status?.releaseId
         activeOnDemandReleaseId = effectiveReleaseId
+        Log.i(
+            "PlayerViewModel",
+            "Medusa version resolved: source=${resolution.source}, release=$effectiveReleaseId, " +
+                "mediaSource=$effectiveMediaSourceId, manual=$hasManualChoice"
+        )
 
         val initialStatus = initialBody.status
         val initialGeneration = initialStatus?.streamGeneration
@@ -1850,7 +1929,19 @@ class PlayerViewModel @Inject constructor(
             onDemandStreamGeneration = initialGeneration
         }
 
-        if (initialStatus?.streamReady == true && (negotiatedMsId == null || negotiatedMsId == currentMediaSourceId)) {
+        // Tras un cambio manual no podemos fiarnos de un stream_ready que todavía pertenezca a
+        // la versión anterior: el plugin reescribe el Path y el release activo puede ser viejo.
+        val readyBelongsToChosenVersion = !isManualVersionChange || effectiveReleaseId == null ||
+            MedusaVersionNegotiation.statusMatchesManualSelection(
+                status = initialBody,
+                mediaSourceId = effectiveMediaSourceId,
+                releaseId = effectiveReleaseId,
+                availableVersions = availableVersions
+            )
+        if (initialStatus?.streamReady == true &&
+            (negotiatedMsId == null || negotiatedMsId == currentMediaSourceId) &&
+            readyBelongsToChosenVersion
+        ) {
             Log.i("PlayerViewModel", "Torrent stream_ready is already true for $playableId (negotiatedMs=$negotiatedMsId). Proceeding normally without overlay.")
             return true to negotiatedMsId
         }
@@ -1897,7 +1988,8 @@ class PlayerViewModel @Inject constructor(
                 releaseId = targetReleaseId,
                 maxWidth = maxWidth,
                 supports4k = supports4K,
-                supportsDv = supportsDolbyVision
+                supportsDv = supportsDolbyVision,
+                device = device
             )
             if (prepRes.code() == 503 || !prepRes.isSuccessful) {
                 val body = runCatching { prepRes.errorBody()?.string() }.getOrNull()
@@ -1983,7 +2075,8 @@ class PlayerViewModel @Inject constructor(
                     releaseId = currentReleaseId,
                     maxWidth = maxWidth,
                     supports4k = supports4K,
-                    supportsDv = supportsDolbyVision
+                    supportsDv = supportsDolbyVision,
+                    device = device
                 )
             }.getOrNull()
             if (pollRes == null) {
@@ -2272,7 +2365,12 @@ class PlayerViewModel @Inject constructor(
                 }
                 if (!watchGeneration) continue
                 runCatching {
-                    api.getMedusaStatus(authHeader = jellyfinAuthHeader, itemId = playableId, releaseId = releaseId)
+                    api.getMedusaStatus(
+                        authHeader = jellyfinAuthHeader,
+                        itemId = playableId,
+                        releaseId = releaseId,
+                        device = activeDeviceCapabilitiesJson
+                    )
                 }.onSuccess { response ->
                     if (!response.isSuccessful) return@onSuccess
                     val status = response.body()?.status ?: return@onSuccess

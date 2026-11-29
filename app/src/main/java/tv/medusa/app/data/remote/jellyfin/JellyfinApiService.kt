@@ -47,6 +47,12 @@ interface JellyfinApiService {
         @Header("Authorization") authHeader: String
     ): JellyfinAuthUser
 
+    @GET("Users/{userId}/Configuration")
+    suspend fun getUserConfiguration(
+        @Header("Authorization") authHeader: String,
+        @Path("userId") userId: String
+    ): JellyfinUserConfigurationDto
+
     @GET("Users/{userId}/Views")
     suspend fun getUserViews(
         @Header("Authorization") authHeader: String,
@@ -290,7 +296,9 @@ interface JellyfinApiService {
         @Query("release") releaseId: Long? = null,
         @Query("maxWidth") maxWidth: Int? = null,
         @Query("supports4k") supports4k: Boolean? = null,
-        @Query("supportsDv") supportsDv: Boolean? = null
+        @Query("supportsDv") supportsDv: Boolean? = null,
+        /** JSON de [DeviceCapabilitiesDto]; opcional para plugins antiguos. */
+        @Query("device") device: String? = null
     ): retrofit2.Response<MedusaStatusDto>
 
     @POST("Medusa/Prepare/{itemId}")
@@ -300,7 +308,8 @@ interface JellyfinApiService {
         @Query("release") releaseId: Long? = null,
         @Query("maxWidth") maxWidth: Int? = null,
         @Query("supports4k") supports4k: Boolean? = null,
-        @Query("supportsDv") supportsDv: Boolean? = null
+        @Query("supportsDv") supportsDv: Boolean? = null,
+        @Query("device") device: String? = null
     ): retrofit2.Response<MedusaPrepareResponseDto>
 
     @POST("Medusa/Lease/{itemId}")
