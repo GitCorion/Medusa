@@ -1418,7 +1418,7 @@ private fun PlayerContent(
     val isTodPreparing = torrentOverlayState != null &&
             torrentOverlayState?.state != "ERROR" &&
             torrentOverlayState?.state != "UNAVAILABLE"
-    val timeoutMs = playerResolveTimeoutMs(info.isOnDemand)
+    val timeoutMs = playerResolveTimeoutMs(info.isOnDemand, isStrm = info.isStrm)
     LaunchedEffect(info, retryTrigger, isTodPreparing) {
         if (isTodPreparing) return@LaunchedEffect
         delay(timeoutMs)
@@ -1448,7 +1448,7 @@ private fun PlayerContent(
             Log.w("PlayerScreen", "Sin datos tras ${PLAYER_STALL_TIMEOUT_MS} ms en el reproductor; reintentando resolución")
             if (info.isOnDemand) {
                 viewModel.tryRecoverOnDemandPlayback(resumePositionMs = resumePos, isTimeoutOrSeekError = true)
-            } else {
+            } else if (shouldRetryTranscodingOnStartupStall(info.isOnDemand, info.isStrm)) {
                 viewModel.retryWithTranscoding(
                     resumePositionMs = resumePos,
                     consumeRetryBudget = false

@@ -233,6 +233,7 @@ class PlayerViewModel @Inject constructor(
     private var generationJob: Job? = null
     private var segmentRefreshJob: Job? = null
     private var isCurrentItemOnDemand: Boolean = false
+    private var hasCatalogLease: Boolean = false
     private var medusaLeaseSupported: Boolean = false
     private var activeOnDemandReleaseId: Long? = null
     private var currentPlayableTitle: String = ""
@@ -251,9 +252,9 @@ class PlayerViewModel @Inject constructor(
         itemId: String = currentPlayableId,
         baseUrl: String = jellyfinBaseUrl,
         authHeader: String = jellyfinAuthHeader,
-        isOnDemand: Boolean = isCurrentItemOnDemand
+        hasLease: Boolean = hasCatalogLease
     ) {
-        if (!isOnDemand || !medusaLeaseSupported) return
+        if (!hasLease || !medusaLeaseSupported) return
         if (itemId.isBlank() || baseUrl.isBlank() || authHeader.isBlank()) return
         val deviceId = DeviceUtils.cachedDeviceId ?: "MedusaTV"
         reportScope.launch {
@@ -386,6 +387,7 @@ class PlayerViewModel @Inject constructor(
             segmentRefreshJob?.cancel()
             segmentRefreshJob = null
             isCurrentItemOnDemand = false
+            hasCatalogLease = false
             medusaLeaseSupported = false
             activeOnDemandReleaseId = null
             // Nueva carga de reproducción: la sesión anterior ya no está activa.
@@ -758,6 +760,7 @@ class PlayerViewModel @Inject constructor(
             Log.i("PlayerViewModel", "Candidate URLs: $sanitizedCandidates")
 
             val seriesId = itemDto?.seriesId ?: entity?.seriesId
+            isCurrentItemOnDemand = isEffectiveOnDemand(hasCatalogLease, chosenMediaSource?.protocol)
 
             _streamInfo.value = PlayerStreamInfo(
                 playableId = playableId,
@@ -780,8 +783,12 @@ class PlayerViewModel @Inject constructor(
                 reloadNonce = ++streamReloadNonce,
                 isAutoResume = isAutoResume
             )
-            if (isCurrentItemOnDemand) {
-                startOnDemandGenerationWatch(playableId = playableId, releaseId = activeOnDemandReleaseId)
+            if (hasCatalogLease) {
+                startOnDemandGenerationWatch(
+                    playableId = playableId,
+                    releaseId = activeOnDemandReleaseId,
+                    watchGeneration = isCurrentItemOnDemand
+                )
             }
         }
     }
@@ -945,6 +952,7 @@ class PlayerViewModel @Inject constructor(
             }
 
             val isStrmSource = JellyfinPlaybackSourceResolver.isStrm(chosenMs)
+            isCurrentItemOnDemand = isEffectiveOnDemand(hasCatalogLease, chosenMs.protocol)
             val currentStream = _streamInfo.value
             _streamInfo.value = currentStream?.copy(
                 primaryStreamUrl = finalCandidates.first(),
@@ -1819,6 +1827,7 @@ class PlayerViewModel @Inject constructor(
             }
         }
 
+        hasCatalogLease = true
         isCurrentItemOnDemand = true
         val effectiveReleaseId = releaseId
             ?: releaseFromNegotiatedMs
@@ -2238,7 +2247,11 @@ class PlayerViewModel @Inject constructor(
         )
     }
 
-    private fun startOnDemandGenerationWatch(playableId: String, releaseId: Long? = null) {
+    private fun startOnDemandGenerationWatch(
+        playableId: String,
+        releaseId: Long? = null,
+        watchGeneration: Boolean = true
+    ) {
         generationJob?.cancel()
         generationJob = viewModelScope.launch {
             var pollTick = 0
@@ -2257,6 +2270,7 @@ class PlayerViewModel @Inject constructor(
                         )
                     }
                 }
+                if (!watchGeneration) continue
                 runCatching {
                     api.getMedusaStatus(authHeader = jellyfinAuthHeader, itemId = playableId, releaseId = releaseId)
                 }.onSuccess { response ->

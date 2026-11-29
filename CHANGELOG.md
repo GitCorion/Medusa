@@ -10,6 +10,13 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.4] - 2026-11-29
+
+### Corregido
+
+- Reproductor (Catálogo / `.strm`): cuando Jellyfin entrega una fuente como fichero completo (`Protocol = File`, ya descargado o en `/mnt/fichier`), Medusa mantiene únicamente el `lease` de protección cada 20 s y desactiva el modo *On-Demand* para no cortar ni reiniciar ExoPlayer desde cero tras 45 s de buffer, evitando además forzar transcodificación en arranques lentos y permitiendo la precarga asíncrona del índice `Cues` del MKV.
+- Perfil Jellyfin (`SubtitleProfiles`): prioriza el método `Embed` antes que `External` en los códecs de subtítulos compatibles con ExoPlayer para impedir que Jellyfin lance extracciones `ffmpeg` en el servidor sobre pistas incrustadas en MKV.
+
 ## [2.5.3] - 2026-11-29
 
 ### Corregido

@@ -230,28 +230,15 @@ object JellyfinDeviceProfileBuilder {
                     protocol = "hls"
                 )
             ),
+            // Embed antes que External evita que Jellyfin dispare ffmpeg en el servidor para
+            // extraer subtítulos incrustados en MKV cuando ExoPlayer ya los renderiza al vuelo.
+            // Los subtítulos sidecar reales (IsExternal=true) siempre se sirven como External.
             subtitleProfiles = listOf(
-                JellyfinSubtitleProfile(format = "srt", method = "External"),
-                JellyfinSubtitleProfile(format = "subrip", method = "External"),
-                JellyfinSubtitleProfile(format = "vtt", method = "External"),
-                JellyfinSubtitleProfile(format = "webvtt", method = "External"),
-                JellyfinSubtitleProfile(format = "ass", method = "External"),
-                JellyfinSubtitleProfile(format = "ssa", method = "External"),
-                JellyfinSubtitleProfile(format = "pgs", method = "External"),
-                JellyfinSubtitleProfile(format = "sub", method = "External"),
-                JellyfinSubtitleProfile(format = "dvdsub", method = "External"),
-                JellyfinSubtitleProfile(format = "dvbsub", method = "External"),
-                JellyfinSubtitleProfile(format = "srt", method = "Embed"),
-                JellyfinSubtitleProfile(format = "subrip", method = "Embed"),
-                JellyfinSubtitleProfile(format = "vtt", method = "Embed"),
-                JellyfinSubtitleProfile(format = "webvtt", method = "Embed"),
-                JellyfinSubtitleProfile(format = "ass", method = "Embed"),
-                JellyfinSubtitleProfile(format = "ssa", method = "Embed"),
-                JellyfinSubtitleProfile(format = "pgs", method = "Embed"),
-                JellyfinSubtitleProfile(format = "sub", method = "Embed"),
-                JellyfinSubtitleProfile(format = "dvdsub", method = "Embed"),
-                JellyfinSubtitleProfile(format = "dvbsub", method = "Embed")
-            ),
+                "srt", "subrip", "vtt", "webvtt", "ass", "ssa", "pgs", "sub", "dvdsub", "dvbsub"
+            ).let { formats ->
+                formats.map { JellyfinSubtitleProfile(format = it, method = "Embed") } +
+                    formats.map { JellyfinSubtitleProfile(format = it, method = "External") }
+            },
             codecProfiles = codecProfiles
         )
     }

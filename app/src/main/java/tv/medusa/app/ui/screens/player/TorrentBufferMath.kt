@@ -108,8 +108,28 @@ internal fun torrentBufferInfo(
 }
 
 /** El watchdog de resolución es mucho más largo en On-Demand: hay torrent de por medio. */
-internal fun playerResolveTimeoutMs(isOnDemand: Boolean): Long =
-    if (isOnDemand) TORRENT_PREP_TIMEOUT_MS else 75_000L
+internal fun playerResolveTimeoutMs(isOnDemand: Boolean, isStrm: Boolean = false): Long =
+    when {
+        isOnDemand -> TORRENT_PREP_TIMEOUT_MS
+        // Ficheros completos servidos desde .strm (p. ej. rclone/FUSE) pueden tardar >75s
+        // en una apertura o seek en frío sin implicar fallo; alinear con OkHttp (120s).
+        isStrm -> 120_000L
+        else -> 75_000L
+    }
+
+/**
+ * Un ítem del catálogo solo debe tratarse como torrent On-Demand cuando Jellyfin no lo
+ * entrega como fichero completo (`Protocol == "File"`).
+ */
+internal fun isEffectiveOnDemand(isCatalogItem: Boolean, protocol: String?): Boolean =
+    isCatalogItem && !protocol.equals("File", ignoreCase = true)
+
+/**
+ * Evita forzar transcodificación en el servidor a los 45s cuando un `.strm` resuelto como
+ * `File` (FUSE/rclone) simplemente está esperando bytes de inicio.
+ */
+internal fun shouldRetryTranscodingOnStartupStall(isOnDemand: Boolean, isStrm: Boolean): Boolean =
+    !isOnDemand && !isStrm
 
 internal const val MAX_ON_DEMAND_RECOVERY_ATTEMPTS = 2
 

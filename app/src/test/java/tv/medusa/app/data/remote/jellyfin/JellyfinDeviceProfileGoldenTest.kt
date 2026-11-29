@@ -78,6 +78,10 @@ class JellyfinDeviceProfileGoldenTest {
         subtitles.forEach { item ->
             assertTrue(item.jsonObject["Method"]!!.jsonPrimitive.content.isNotBlank())
         }
+        val srtMethods = subtitles
+            .filter { it.jsonObject["Format"]!!.jsonPrimitive.content == "srt" }
+            .map { it.jsonObject["Method"]!!.jsonPrimitive.content }
+        assertEquals(listOf("Embed", "External"), srtMethods)
     }
 
     @Test

@@ -121,6 +121,16 @@ class TorrentBufferMathTest {
     fun `el watchdog es de 15 minutos solo en on-demand`() {
         assertEquals(900_000L, playerResolveTimeoutMs(isOnDemand = true))
         assertEquals(75_000L, playerResolveTimeoutMs(isOnDemand = false))
+        assertEquals(120_000L, playerResolveTimeoutMs(isOnDemand = false, isStrm = true))
+    }
+
+    @Test
+    fun `un item del catalogo entregado como File deja de ser on-demand y no fuerza transcode`() {
+        assertFalse(isEffectiveOnDemand(isCatalogItem = true, protocol = "File"))
+        assertTrue(isEffectiveOnDemand(isCatalogItem = true, protocol = "Http"))
+        assertFalse(isEffectiveOnDemand(isCatalogItem = false, protocol = "Http"))
+        assertFalse(shouldRetryTranscodingOnStartupStall(isOnDemand = false, isStrm = true))
+        assertTrue(shouldRetryTranscodingOnStartupStall(isOnDemand = false, isStrm = false))
     }
 
     @Test
