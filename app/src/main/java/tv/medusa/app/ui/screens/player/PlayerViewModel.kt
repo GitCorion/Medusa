@@ -94,7 +94,8 @@ data class PlayerStreamInfo(
     val mediaSourceId: String = "",
     val isStrm: Boolean = false,
     val isOnDemand: Boolean = false,
-    val reloadNonce: Long = 0L
+    val reloadNonce: Long = 0L,
+    val isAutoResume: Boolean = false
 )
 
 internal const val TORRENT_PREP_TIMEOUT_MS = 15L * 60 * 1000L
@@ -230,6 +231,7 @@ class PlayerViewModel @Inject constructor(
     private var torrentZeroProgressStartMs: Long? = null
     private var onDemandStreamGeneration: Long? = null
     private var generationJob: Job? = null
+    private var segmentRefreshJob: Job? = null
     private var isCurrentItemOnDemand: Boolean = false
     private var medusaLeaseSupported: Boolean = false
     private var activeOnDemandReleaseId: Long? = null
@@ -321,6 +323,7 @@ class PlayerViewModel @Inject constructor(
      * frente a 4K/Dolby Vision), cambia de versión manteniendo la sesión y posición actual.
      */
     fun tryFallbackToCompatibleVersion(resumePositionMs: Long = 0L): Boolean {
+        if (sessionFinished) return false
         val stream = _streamInfo.value ?: return false
         if (currentPlayableId.isBlank() || stream.availableVersions.size <= 1) return false
 
@@ -343,7 +346,8 @@ class PlayerViewModel @Inject constructor(
             itemId = currentPlayableId,
             preferredMediaSourceId = fallback.id,
             reuseSessionId = true,
-            resumePositionMs = resumePositionMs
+            resumePositionMs = resumePositionMs,
+            isAutoResume = true
         )
         return true
     }
@@ -358,7 +362,8 @@ class PlayerViewModel @Inject constructor(
         itemId: String,
         preferredMediaSourceId: String? = null,
         reuseSessionId: Boolean = false,
-        resumePositionMs: Long? = null
+        resumePositionMs: Long? = null,
+        isAutoResume: Boolean = false
     ) {
         loadStreamJob?.cancel()
         loadStreamJob = viewModelScope.launch {
@@ -378,6 +383,8 @@ class PlayerViewModel @Inject constructor(
             }
             generationJob?.cancel()
             generationJob = null
+            segmentRefreshJob?.cancel()
+            segmentRefreshJob = null
             isCurrentItemOnDemand = false
             medusaLeaseSupported = false
             activeOnDemandReleaseId = null
@@ -538,7 +545,8 @@ class PlayerViewModel @Inject constructor(
                     currentMediaSourceId = chosenMsForPrep?.id,
                     allowVersionNegotiation = preferredMediaSourceId.isNullOrBlank(),
                     supports4K = supports4KForPrep,
-                    supportsDolbyVision = supportsDvForPrep
+                    supportsDolbyVision = supportsDvForPrep,
+                    resumePositionMs = resumePositionMs
                 )
                 if (!isReady) {
                     Log.i("PlayerViewModel", "Medusa preparation halted or cancelled for $playableId")
@@ -769,7 +777,8 @@ class PlayerViewModel @Inject constructor(
                 mediaSourceId = activeMediaSourceId,
                 isStrm = chosenMediaSource?.let { JellyfinPlaybackSourceResolver.isStrm(it) } ?: false,
                 isOnDemand = isCurrentItemOnDemand,
-                reloadNonce = ++streamReloadNonce
+                reloadNonce = ++streamReloadNonce,
+                isAutoResume = isAutoResume
             )
             if (isCurrentItemOnDemand) {
                 startOnDemandGenerationWatch(playableId = playableId, releaseId = activeOnDemandReleaseId)
@@ -803,8 +812,9 @@ class PlayerViewModel @Inject constructor(
         resumePositionMs: Long = 0L,
         consumeRetryBudget: Boolean = true
     ) {
-        if (currentPlayableId.isBlank() || jellyfinBaseUrl.isBlank()) return
+        if (sessionFinished || currentPlayableId.isBlank() || jellyfinBaseUrl.isBlank()) return
         if (retryInFlight) return
+        val targetPlayableId = currentPlayableId
         if (consumeRetryBudget) {
             if (forceFullTranscode) {
                 if (fullTranscodeAttempts >= 1) {
@@ -870,6 +880,9 @@ class PlayerViewModel @Inject constructor(
             }
 
             val pb = pbResult.getOrNull()
+            if (sessionFinished || currentPlayableId != targetPlayableId) {
+                return@launch
+            }
             if (pb == null) {
                 Log.e("PlayerViewModel", "retryWithTranscoding failed to obtain PlaybackInfo: ${pbResult.exceptionOrNull()?.message}")
                 failFatalPlayback()
@@ -941,7 +954,8 @@ class PlayerViewModel @Inject constructor(
                 mediaSourceId = chosenMs.id,
                 isStrm = isStrmSource,
                 isOnDemand = isCurrentItemOnDemand,
-                reloadNonce = ++streamReloadNonce
+                reloadNonce = ++streamReloadNonce,
+                isAutoResume = true
             ) ?: PlayerStreamInfo(
                 playableId = currentPlayableId,
                 primaryStreamUrl = finalCandidates.first(),
@@ -957,7 +971,8 @@ class PlayerViewModel @Inject constructor(
                 mediaSourceId = chosenMs.id,
                 isStrm = isStrmSource,
                 isOnDemand = isCurrentItemOnDemand,
-                reloadNonce = ++streamReloadNonce
+                reloadNonce = ++streamReloadNonce,
+                isAutoResume = true
             )
             hasReportedStart = false
             val sanitizedNew = JellyfinDeviceProfileBuilder.sanitizeUrlForLog(finalCandidates.first())
@@ -1086,7 +1101,8 @@ class PlayerViewModel @Inject constructor(
                             itemId = targetItemId,
                             preferredMediaSourceId = activeMediaSourceId.takeIf { it.isNotBlank() },
                             reuseSessionId = true,
-                            resumePositionMs = resumePositionMs
+                            resumePositionMs = resumePositionMs,
+                            isAutoResume = true
                         )
                         return@launch
                     }
@@ -1118,17 +1134,21 @@ class PlayerViewModel @Inject constructor(
         val subIdx = activeSubtitleStreamIndex
         val method = activePlayMethod
 
+        val reportedItemId = currentPlayableId
+        val baseUrl = jellyfinBaseUrl
+        val authHeader = jellyfinAuthHeader
+
         hasReportedStart = true
         lastReportedPositionMs = positionMs
 
         reportScope.launch {
             runCatching {
-                val api = NetworkClientFactory.createJellyfinService(jellyfinBaseUrl, JellyfinApiService::class.java)
+                val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
                 val ticks = positionMs * 10_000L
                 api.reportPlaybackStart(
-                    authHeader = jellyfinAuthHeader,
+                    authHeader = authHeader,
                     request = JellyfinPlaybackProgressRequest(
-                        itemId = currentPlayableId,
+                        itemId = reportedItemId,
                         playSessionId = sessionId.takeIf { it.isNotBlank() },
                         mediaSourceId = msId.takeIf { it.isNotBlank() },
                         audioStreamIndex = audioIdx,
@@ -1139,7 +1159,14 @@ class PlayerViewModel @Inject constructor(
                         canSeek = true
                     )
                 )
-                Log.i("PlayerViewModel", "Reported PlaybackStart: itemId=$currentPlayableId playSessionId=$sessionId playMethod=$method posMs=$positionMs")
+                Log.i("PlayerViewModel", "Reported PlaybackStart: itemId=$reportedItemId playSessionId=$sessionId playMethod=$method posMs=$positionMs")
+                if (!sessionFinished && currentPlayableId == reportedItemId && !hasAnyMediaSegments()) {
+                    schedulePostStartSegmentsRefresh(
+                        itemId = reportedItemId,
+                        baseUrl = baseUrl,
+                        authHeader = authHeader
+                    )
+                }
             }.onFailure { e ->
                 Log.w("PlayerViewModel", "Failed to report PlaybackStart: ${e.message}")
             }
@@ -1232,6 +1259,8 @@ class PlayerViewModel @Inject constructor(
     fun finishPlayback(positionMs: Long, durationMs: Long = 0L) {
         generationJob?.cancel()
         generationJob = null
+        segmentRefreshJob?.cancel()
+        segmentRefreshJob = null
         // Que ningún progreso en vuelo llegue DESPUÉS del Stopped y reescriba la posición final.
         progressJob?.cancel()
         progressJob = null
@@ -1321,6 +1350,8 @@ class PlayerViewModel @Inject constructor(
         super.onCleared()
         generationJob?.cancel()
         generationJob = null
+        segmentRefreshJob?.cancel()
+        segmentRefreshJob = null
         progressJob?.cancel()
         progressJob = null
         if (!sessionFinished && hasReportedStart && currentPlayableId.isNotBlank() && jellyfinBaseUrl.isNotBlank()) {
@@ -1338,6 +1369,105 @@ class PlayerViewModel @Inject constructor(
      * @param itemId  The Jellyfin ID of the currently playing episode.
      * @param seriesId  The series ID, needed to fetch next-up episode.
      */
+    private fun hasAnyMediaSegments(): Boolean =
+        _introMarker.value != null ||
+            _creditsMarker.value != null ||
+            _recapMarker.value != null ||
+            _previewMarker.value != null
+
+    private suspend fun fetchAndApplyMediaSegments(
+        api: JellyfinApiService,
+        authHeader: String,
+        itemId: String
+    ): Boolean {
+        var applied = false
+        runCatching {
+            val segmentsResponse = api.getMediaSegments(
+                authHeader = authHeader,
+                itemId = itemId
+            )
+            if (segmentsResponse.items.isNotEmpty()) {
+                for (seg in segmentsResponse.items) {
+                    // MediaSegments usa ticks; StartTicks/EndTicks (o los alias legacy).
+                    val startMs = seg.effectiveStartTicks / 10_000L
+                    val endMs = seg.effectiveEndTicks / 10_000L
+                    if (endMs <= startMs || startMs < 0) continue
+
+                    when (seg.type.trim().lowercase()) {
+                        "intro", "opening" -> {
+                            // Para intro nativo: showAt=start, hideAt=end, skipTo=end
+                            _introMarker.value = SkipMarker(
+                                showAtMs = startMs,
+                                hideAtMs = endMs,
+                                skipToMs = endMs
+                            )
+                            applied = true
+                            Log.i("PlayerViewModel", "MediaSegments Intro: ${startMs}ms → ${endMs}ms")
+                        }
+                        "outro", "credits", "credit", "ending" -> {
+                            // Para outro: showAt=start (aquí aparece el card), hideAt=end, skipTo=end
+                            _creditsMarker.value = SkipMarker(
+                                showAtMs = startMs,
+                                hideAtMs = endMs,
+                                skipToMs = endMs
+                            )
+                            applied = true
+                            Log.i("PlayerViewModel", "MediaSegments Outro: ${startMs}ms → ${endMs}ms")
+                        }
+                        "recap" -> {
+                            // TheIntroDB: resumen del episodio anterior. Mismo contrato que intro.
+                            _recapMarker.value = SkipMarker(
+                                showAtMs = startMs,
+                                hideAtMs = endMs,
+                                skipToMs = endMs
+                            )
+                            applied = true
+                            Log.i("PlayerViewModel", "MediaSegments Recap: ${startMs}ms → ${endMs}ms")
+                        }
+                        "preview" -> {
+                            // TheIntroDB: avance del siguiente episodio.
+                            _previewMarker.value = SkipMarker(
+                                showAtMs = startMs,
+                                hideAtMs = endMs,
+                                skipToMs = endMs
+                            )
+                            applied = true
+                            Log.i("PlayerViewModel", "MediaSegments Preview: ${startMs}ms → ${endMs}ms")
+                        }
+                        else -> Log.d("PlayerViewModel", "MediaSegments segment type '${seg.type}' ignored")
+                    }
+                }
+            }
+        }.onFailure { e ->
+            Log.d("PlayerViewModel", "MediaSegments API not available (${e.message}), trying Intro Skipper plugin…")
+        }
+        return applied
+    }
+
+    /**
+     * TheIntroDB con EnableOnDemandFetch obtiene los segmentos al recibir PlaybackStart;
+     * reintentamos brevemente tras reportStart() para recogerlos ya en la primera reproducción.
+     */
+    private fun schedulePostStartSegmentsRefresh(
+        itemId: String,
+        baseUrl: String,
+        authHeader: String
+    ) {
+        segmentRefreshJob?.cancel()
+        segmentRefreshJob = viewModelScope.launch {
+            val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
+            for (delayMs in listOf(2_500L, 4_000L)) {
+                delay(delayMs)
+                if (!isActive || sessionFinished || currentPlayableId != itemId || hasAnyMediaSegments()) {
+                    return@launch
+                }
+                if (fetchAndApplyMediaSegments(api = api, authHeader = authHeader, itemId = itemId)) {
+                    return@launch
+                }
+            }
+        }
+    }
+
     fun loadIntroAndNextEpisode(itemId: String, seriesId: String?) {
         if (jellyfinBaseUrl.isBlank() || jellyfinAuthHeader.isBlank()) return
         viewModelScope.launch {
@@ -1354,62 +1484,7 @@ class PlayerViewModel @Inject constructor(
             _recommendedList.value = emptyList()
 
             // 1️⃣ Try native MediaSegments (Jellyfin 10.10+) — covers Intro, Outro, Recap, etc.
-            runCatching {
-                val segmentsResponse = api.getMediaSegments(
-                    authHeader = jellyfinAuthHeader,
-                    itemId = itemId
-                )
-                if (segmentsResponse.items.isNotEmpty()) {
-                    for (seg in segmentsResponse.items) {
-                        // MediaSegments usa ticks; StartTicks/EndTicks (o los alias legacy).
-                        val startMs = seg.effectiveStartTicks / 10_000L
-                        val endMs   = seg.effectiveEndTicks   / 10_000L
-                        if (endMs <= startMs || startMs < 0) continue
-
-                        when (seg.type.trim().lowercase()) {
-                            "intro", "opening" -> {
-                                // Para intro nativo: showAt=start, hideAt=end, skipTo=end
-                                _introMarker.value = SkipMarker(
-                                    showAtMs = startMs,
-                                    hideAtMs = endMs,
-                                    skipToMs = endMs
-                                )
-                                Log.i("PlayerViewModel", "MediaSegments Intro: ${startMs}ms → ${endMs}ms")
-                            }
-                            "outro", "credits", "credit", "ending" -> {
-                                // Para outro: showAt=start (aquí aparece el card), hideAt=end, skipTo=end
-                                _creditsMarker.value = SkipMarker(
-                                    showAtMs = startMs,
-                                    hideAtMs = endMs,
-                                    skipToMs = endMs
-                                )
-                                Log.i("PlayerViewModel", "MediaSegments Outro: ${startMs}ms → ${endMs}ms")
-                            }
-                            "recap" -> {
-                                // TheIntroDB: resumen del episodio anterior. Mismo contrato que intro.
-                                _recapMarker.value = SkipMarker(
-                                    showAtMs = startMs,
-                                    hideAtMs = endMs,
-                                    skipToMs = endMs
-                                )
-                                Log.i("PlayerViewModel", "MediaSegments Recap: ${startMs}ms → ${endMs}ms")
-                            }
-                            "preview" -> {
-                                // TheIntroDB: avance del siguiente episodio.
-                                _previewMarker.value = SkipMarker(
-                                    showAtMs = startMs,
-                                    hideAtMs = endMs,
-                                    skipToMs = endMs
-                                )
-                                Log.i("PlayerViewModel", "MediaSegments Preview: ${startMs}ms → ${endMs}ms")
-                            }
-                            else -> Log.d("PlayerViewModel", "MediaSegments segment type '${seg.type}' ignored")
-                        }
-                    }
-                }
-            }.onFailure { e ->
-                Log.d("PlayerViewModel", "MediaSegments API not available (${e.message}), trying Intro Skipper plugin…")
-            }
+            fetchAndApplyMediaSegments(api = api, authHeader = jellyfinAuthHeader, itemId = itemId)
 
             // 2️⃣ Fallback: Intro Skipper plugin — si todavía no tenemos marcador de intro, consultar plugin
             if (_introMarker.value == null) {
@@ -1643,7 +1718,8 @@ class PlayerViewModel @Inject constructor(
         currentMediaSourceId: String? = null,
         allowVersionNegotiation: Boolean = false,
         supports4K: Boolean = true,
-        supportsDolbyVision: Boolean = true
+        supportsDolbyVision: Boolean = true,
+        resumePositionMs: Long? = null
     ): Pair<Boolean, String?> {
         // 1. Detección del plugin: GET /Medusa/Capabilities
         val capsRes = runCatching { api.getMedusaCapabilities() }.getOrNull()
@@ -1758,7 +1834,7 @@ class PlayerViewModel @Inject constructor(
             initialGeneration != null &&
             initialGeneration != onDemandStreamGeneration
         ) {
-            restartOnDemandPlayback(initialStatus)
+            restartOnDemandPlayback(initialStatus, resumePositionMs = resumePositionMs)
             return false to negotiatedMsId
         }
         if (initialGeneration != null) {
@@ -1938,7 +2014,7 @@ class PlayerViewModel @Inject constructor(
                 pollGeneration != null &&
                 pollGeneration != onDemandStreamGeneration
             ) {
-                restartOnDemandPlayback(currStatus)
+                restartOnDemandPlayback(currStatus, resumePositionMs = resumePositionMs)
                 return false to negotiatedMsId
             }
             if (pollGeneration != null) {
@@ -2186,6 +2262,7 @@ class PlayerViewModel @Inject constructor(
                 }.onSuccess { response ->
                     if (!response.isSuccessful) return@onSuccess
                     val status = response.body()?.status ?: return@onSuccess
+                    if (sessionFinished || currentPlayableId != playableId) return@onSuccess
                     val generation = status.streamGeneration
                     if (
                         onDemandStreamGeneration != null &&
@@ -2206,6 +2283,7 @@ class PlayerViewModel @Inject constructor(
         status: TodTorrentStatusDto,
         resumePositionMs: Long? = null
     ) {
+        if (sessionFinished) return
         val reason = status.streamSwitchReason
         val switchMessage = when (reason) {
             "no_contiguous_buffer" -> "La fuente no tenía el inicio; cambiando de versión…"
@@ -2236,7 +2314,8 @@ class PlayerViewModel @Inject constructor(
             itemId = currentPlayableId,
             preferredMediaSourceId = activeMediaSourceId.takeIf { it.isNotBlank() },
             reuseSessionId = true,
-            resumePositionMs = resumeAt
+            resumePositionMs = resumeAt,
+            isAutoResume = true
         )
     }
 }

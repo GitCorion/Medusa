@@ -566,8 +566,11 @@ private fun PlayerContent(
 
     // Resume dialog state: null = not yet decided, true = show dialog, false = decision made
     var showResumeDialog by remember { mutableStateOf(false) }
-    var resumeDecisionMade by remember { mutableStateOf(false) }
-    var chosenStartPositionMs by remember { mutableLongStateOf(0L) }
+    var resumeDecisionMade by remember {
+        mutableStateOf(info.isAutoResume || info.startPositionMs < 10_000L)
+    }
+    var chosenStartPositionMs by remember { mutableLongStateOf(info.startPositionMs.coerceAtLeast(0L)) }
+    var lastKnownPositionMs by remember { mutableLongStateOf(info.startPositionMs.coerceAtLeast(0L)) }
 
     // Show resume dialog immediately when streamInfo is loaded if user has saved progress (>=10s)
     LaunchedEffect(info) {
@@ -631,6 +634,17 @@ private fun PlayerContent(
     var previousModalTab by remember { mutableStateOf(PlayerModalTab.NONE) }
 
     val candidates = info.candidateUrls.ifEmpty { listOf(info.primaryStreamUrl) }
+
+    fun markPlaybackEnded(endDurationMs: Long) {
+        if (playbackEnded) return
+        val dur = endDurationMs.takeIf { it > 0L } ?: info.durationMs.coerceAtLeast(1L)
+        viewModel.reportStopped(dur, dur)
+        currentPosition = dur
+        duration = dur
+        isBuffering = false
+        playerErrorMessage = null
+        playbackEnded = true
+    }
 
     val exoPlayer = remember(info, retryTrigger, audioPassthroughMode) {
         var candidateIdx = 0
@@ -822,6 +836,10 @@ private fun PlayerContent(
                         if (playbackState == Player.STATE_READY) {
                             hasEverBeenReady = true
                             playerErrorMessage = null
+                            val readyPos = currentPosition.coerceAtLeast(0L)
+                            if (readyPos > 0L || chosenStartPositionMs == 0L) {
+                                lastKnownPositionMs = readyPos
+                            }
                         }
                     }
 
@@ -863,6 +881,28 @@ private fun PlayerContent(
                         val sanitizedCurrentUrl = tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder.sanitizeUrlForLog(candidates.getOrNull(candidateIdx))
                         Log.e("PlayerScreen", "ExoPlayer error on candidate $candidateIdx ($sanitizedCurrentUrl): ${error.errorCodeName}", error)
 
+                        val effectivePos = resolveEffectiveErrorPositionMs(
+                            exoPositionMs = currentPosition,
+                            lastKnownPositionMs = lastKnownPositionMs
+                        )
+                        val knownDur = this@apply.duration.takeIf { it > 0L }
+                            ?: duration.takeIf { it > 0L }
+                            ?: info.durationMs
+                        if (isErrorAtPlaybackEnd(
+                                hasEverBeenReady = hasEverBeenReady,
+                                playbackEnded = playbackEnded,
+                                positionMs = effectivePos,
+                                durationMs = knownDur
+                            )
+                        ) {
+                            Log.i(
+                                "PlayerScreen",
+                                "ExoPlayer error at playback end (pos=${effectivePos}ms / dur=${knownDur}ms); completing playback instead of restarting"
+                            )
+                            markPlaybackEnded(knownDur)
+                            return
+                        }
+
                         // Fallo de decoder: se distingue audio y vídeo para no gastar el
                         // reintento de audio cuando el que falla es el vídeo.
                         val decoderFailure = classifyDecoderFailure(error)
@@ -874,7 +914,8 @@ private fun PlayerContent(
                                 "PlayerScreen",
                                 "Audio decoder failed (${error.errorCodeName}). Retrying once with server-side audio transcode."
                             )
-                            chosenStartPositionMs = currentPosition.coerceAtLeast(0L)
+                            chosenStartPositionMs = effectivePos
+                            lastKnownPositionMs = effectivePos
                             isBuffering = true
                             viewModel.retryWithTranscoding(
                                 forceAudioTranscodeOnly = true,
@@ -887,7 +928,8 @@ private fun PlayerContent(
                         // capacidades superadas en 4K/DV), primero intentamos otra versión compatible
                         // (p. ej. 1080p) y si no hay, pedimos transcodificación completa al servidor.
                         if (isVideoDecoderFailure) {
-                            chosenStartPositionMs = currentPosition.coerceAtLeast(0L)
+                            chosenStartPositionMs = effectivePos
+                            lastKnownPositionMs = effectivePos
                             isBuffering = true
                             if (viewModel.tryFallbackToCompatibleVersion(resumePositionMs = chosenStartPositionMs)) {
                                 Log.w(
@@ -914,7 +956,8 @@ private fun PlayerContent(
 
                         if (isVideoOrCodecError && candidateIdx >= candidates.size - 1) {
                             Log.w("PlayerScreen", "Decodificador de vídeo falló o formato no soportado. Solicitando transcodificación completa HLS al servidor.")
-                            chosenStartPositionMs = currentPosition.coerceAtLeast(0L)
+                            chosenStartPositionMs = effectivePos
+                            lastKnownPositionMs = effectivePos
                             viewModel.retryWithTranscoding(forceFullTranscode = true, resumePositionMs = chosenStartPositionMs)
                             return
                         }
@@ -937,27 +980,39 @@ private fun PlayerContent(
                                 recoveryAttempts = viewModel.currentOnDemandRecoveryAttempts()
                             )
                         ) {
-                            val resumePos = currentPosition.coerceAtLeast(0L)
                             if (
                                 viewModel.tryRecoverOnDemandPlayback(
-                                    resumePositionMs = resumePos,
+                                    resumePositionMs = effectivePos,
                                     httpCode = httpCode,
                                     isTimeoutOrSeekError = isTimeoutOrSeekError
                                 )
                             ) {
                                 Log.w("PlayerScreen", "Error recuperable TOD (http=$httpCode, code=${error.errorCodeName}); comprobando estado en servidor")
-                                chosenStartPositionMs = resumePos
+                                chosenStartPositionMs = effectivePos
+                                lastKnownPositionMs = effectivePos
                                 isBuffering = true
                                 return
                             }
                         }
 
-                        candidateIdx++
+                        var nextCandidateIdx = candidateIdx + 1
+                        while (
+                            nextCandidateIdx < candidates.size &&
+                            shouldSkipUnseekableFallbackCandidate(candidates[nextCandidateIdx], effectivePos)
+                        ) {
+                            Log.i(
+                                "PlayerScreen",
+                                "Skipping unseekable fallback candidate $nextCandidateIdx at pos=${effectivePos}ms to avoid restarting from 0:00"
+                            )
+                            nextCandidateIdx++
+                        }
+                        candidateIdx = nextCandidateIdx
                         if (candidateIdx < candidates.size) {
                             val nextUrl = candidates[candidateIdx]
                             val sanitizedNext = tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder.sanitizeUrlForLog(nextUrl)
                             Log.i("PlayerScreen", "Attempting fallback candidate $candidateIdx: $sanitizedNext")
-                            val pos = currentPosition.coerceAtLeast(0L)
+                            chosenStartPositionMs = effectivePos
+                            lastKnownPositionMs = effectivePos
 
                             val fallbackItem = MediaItem.Builder()
                                 .setUri(nextUrl)
@@ -969,17 +1024,20 @@ private fun PlayerContent(
                                 )
                                 .build()
                             setMediaItem(fallbackItem)
-                            if (pos > 0) seekTo(pos)
+                            if (effectivePos > 0L) seekTo(effectivePos)
                             prepare()
                             playWhenReady = true
                         } else {
                             if (!isVideoOrCodecError && !info.isStrm) {
                                 Log.w("PlayerScreen", "Todos los candidatos directos fallaron. Último recurso: renegociar transcodificación en Jellyfin.")
-                                chosenStartPositionMs = currentPosition.coerceAtLeast(0L)
+                                chosenStartPositionMs = effectivePos
+                                lastKnownPositionMs = effectivePos
                                 viewModel.retryWithTranscoding(forceFullTranscode = true, resumePositionMs = chosenStartPositionMs)
                                 return
                             }
                             Log.e("PlayerScreen", "All ${candidates.size} playback candidates failed!")
+                            chosenStartPositionMs = effectivePos
+                            lastKnownPositionMs = effectivePos
                             val appContext = context.applicationContext
                             val humanMsg = when {
                                 httpCode in 500..599 -> appContext.getString(R.string.player_error_http_5xx, httpCode)
@@ -999,7 +1057,7 @@ private fun PlayerContent(
                 })
 
                 // Only prepare ExoPlayer immediately if no resume decision is required
-                if (resumeDecisionMade || info.startPositionMs < 10_000L) {
+                if (!playbackEnded && (resumeDecisionMade || info.startPositionMs < 10_000L)) {
                     val startAt = if (chosenStartPositionMs > 0) chosenStartPositionMs else info.startPositionMs
                     if (startAt > 0) {
                         seekTo(startAt)
@@ -1161,6 +1219,11 @@ private fun PlayerContent(
         }
         exoPlayer.seekTo(target)
         currentPosition = target
+        lastKnownPositionMs = target
+        if (playbackEnded && (dur <= 0L || target < dur - 2_000L)) {
+            playbackEnded = false
+            autoExitCountdown = -1
+        }
 
         scrubTargetPosition = target
         isScrubbing = false
@@ -1367,18 +1430,21 @@ private fun PlayerContent(
 
     // Vigilante de arranque: si no entra ni un byte, reintentar la resolución una vez.
     var stallRetried by remember(info, retryTrigger) { mutableStateOf(false) }
-    LaunchedEffect(info, retryTrigger, isTodPreparing) {
-        if (isTodPreparing || stallRetried) return@LaunchedEffect
+    LaunchedEffect(info, retryTrigger, isTodPreparing, playbackEnded) {
+        if (isTodPreparing || stallRetried || playbackEnded) return@LaunchedEffect
         var waited = 0L
         while (waited < PLAYER_STALL_TIMEOUT_MS) {
             delay(1_000L)
             waited += 1_000L
-            if (hasEverBeenReady || exoPlayer.totalBufferedDuration > 0L) return@LaunchedEffect
+            if (playbackEnded || hasEverBeenReady || exoPlayer.totalBufferedDuration > 0L) return@LaunchedEffect
             if (exoPlayer.playbackState != Player.STATE_BUFFERING) return@LaunchedEffect
         }
-        if (!hasEverBeenReady && exoPlayer.totalBufferedDuration <= 0L) {
+        if (!playbackEnded && !hasEverBeenReady && exoPlayer.totalBufferedDuration <= 0L) {
             stallRetried = true
-            val resumePos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val resumePos = resolveEffectiveErrorPositionMs(
+                exoPositionMs = exoPlayer.currentPosition,
+                lastKnownPositionMs = lastKnownPositionMs
+            )
             Log.w("PlayerScreen", "Sin datos tras ${PLAYER_STALL_TIMEOUT_MS} ms en el reproductor; reintentando resolución")
             if (info.isOnDemand) {
                 viewModel.tryRecoverOnDemandPlayback(resumePositionMs = resumePos, isTimeoutOrSeekError = true)
@@ -1391,11 +1457,14 @@ private fun PlayerContent(
         }
     }
 
-    LaunchedEffect(info, isBuffering, isTodPreparing, hasEverBeenReady) {
-        if (!info.isOnDemand || isTodPreparing || !hasEverBeenReady || !isBuffering) return@LaunchedEffect
+    LaunchedEffect(info, isBuffering, isTodPreparing, hasEverBeenReady, playbackEnded) {
+        if (!info.isOnDemand || isTodPreparing || !hasEverBeenReady || !isBuffering || playbackEnded) return@LaunchedEffect
         delay(PLAYER_STALL_TIMEOUT_MS)
-        if (exoPlayer.playWhenReady && exoPlayer.playbackState == Player.STATE_BUFFERING && isBuffering) {
-            val resumePos = exoPlayer.currentPosition.coerceAtLeast(0L)
+        if (!playbackEnded && exoPlayer.playWhenReady && exoPlayer.playbackState == Player.STATE_BUFFERING && isBuffering) {
+            val resumePos = resolveEffectiveErrorPositionMs(
+                exoPositionMs = exoPlayer.currentPosition,
+                lastKnownPositionMs = lastKnownPositionMs
+            )
             Log.w("PlayerScreen", "Rebuffer prolongado On-Demand (${PLAYER_STALL_TIMEOUT_MS} ms); comprobando estado TOD")
             viewModel.tryRecoverOnDemandPlayback(resumePositionMs = resumePos, isTimeoutOrSeekError = true)
         }
@@ -1468,13 +1537,21 @@ private fun PlayerContent(
                 newPosition: Player.PositionInfo,
                 reason: Int
             ) {
-                currentPosition = newPosition.positionMs.coerceAtLeast(0L)
+                val pos = newPosition.positionMs.coerceAtLeast(0L)
+                currentPosition = pos
+                if (exoPlayer.playbackState == Player.STATE_READY) {
+                    lastKnownPositionMs = pos
+                }
                 val exoDur = exoPlayer.duration
                 duration = if (exoDur > 0) exoDur else info.durationMs.coerceAtLeast(0L)
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
-                currentPosition = player.currentPosition.coerceAtLeast(0L)
+                val pos = player.currentPosition.coerceAtLeast(0L)
+                currentPosition = pos
+                if (player.playbackState == Player.STATE_READY) {
+                    lastKnownPositionMs = pos
+                }
                 val exoDur = player.duration
                 duration = if (exoDur > 0) exoDur else info.durationMs.coerceAtLeast(0L)
                 bufferedPosition = player.bufferedPosition.coerceAtLeast(0L)
@@ -1483,10 +1560,7 @@ private fun PlayerContent(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     val dur = exoPlayer.duration.takeIf { it > 0 } ?: info.durationMs.coerceAtLeast(1L)
-                    viewModel.reportStopped(dur, dur)
-                    currentPosition = dur
-                    duration = dur
-                    playbackEnded = true
+                    markPlaybackEnded(dur)
                 }
             }
         }
@@ -1525,20 +1599,22 @@ private fun PlayerContent(
         if (next != null) {
             showOverlayControls = false
             showNextEpisodeOverlay = true
-            for (sec in 10 downTo 1) {
-                if (!isActive || !showNextEpisodeOverlay || nextEpisodeTriggered) break
-                nextEpisodeCountdown = sec
-                delay(1000L)
-            }
-            if (isActive && showNextEpisodeOverlay && !nextEpisodeTriggered) {
-                val allowAutoPlay = if (next.isMovie) autoPlayNextMovieEnabled else autoPlayNextEpisodeEnabled
-                if (allowAutoPlay) {
+            val allowAutoPlay = if (next.isMovie) autoPlayNextMovieEnabled else autoPlayNextEpisodeEnabled
+            if (allowAutoPlay) {
+                for (sec in 10 downTo 1) {
+                    if (!isActive || !showNextEpisodeOverlay || nextEpisodeTriggered) break
+                    nextEpisodeCountdown = sec
+                    delay(1000L)
+                }
+                if (isActive && showNextEpisodeOverlay && !nextEpisodeTriggered) {
                     nextEpisodeCountdown = 0
                     playNext(next)
+                } else if (isActive && !nextEpisodeTriggered) {
+                    // Si la sugerencia se canceló/descartó al finalizar -> auto-salir
+                    latestOnBack()
                 }
-            } else if (isActive && !nextEpisodeTriggered) {
-                // Si la sugerencia se canceló/descartó al finalizar -> auto-salir
-                latestOnBack()
+            } else {
+                nextEpisodeCountdown = -1
             }
         } else {
             // Sin siguiente película o episodio: iniciar temporizador de salida automática (10s)
