@@ -8,6 +8,7 @@ import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import tv.medusa.app.data.local.AUDIO_PASSTHROUGH_AUTO
 import tv.medusa.app.data.local.AUDIO_PASSTHROUGH_DIRECT
@@ -355,6 +356,12 @@ object JellyfinDeviceProfileBuilder {
         // Baseline fijo de la spec: aac, mp3, flac, opus, ac3, eac3.
         val result = (SOFTWARE_AUDIO_CODECS + FFMPEG_SURROUND_AUDIO_CODECS).toMutableSet()
 
+        // El decoder FFmpeg empaquetado en la app (media3-ffmpeg-decoder)
+        // también sabe DTS/TrueHD y los decodifica a PCM en el dispositivo.
+        // Si el equipo no tiene passthrough, los declaramos para que Jellyfin
+        // no tenga que transcodificarlos en el servidor.
+        result += ffmpegSoftwareCodecs()
+
         // Los decodificadores hardware solo aportan códecs decodificables localmente.
         // DTS/TrueHD nunca se declaran por hardware: o hay passthrough real o se transcodea.
         result += hardwareDecoders - PASSTHROUGH_ONLY_AUDIO_CODECS
@@ -365,6 +372,26 @@ object JellyfinDeviceProfileBuilder {
         }
         return result
     }
+
+    /** Códecs de audio que el decoder FFmpeg de la app puede decodificar en software. */
+    private fun ffmpegSoftwareCodecs(): Set<String> = runCatching {
+        if (!FfmpegLibrary.isAvailable()) {
+            emptySet()
+        } else {
+            buildSet {
+                if (FfmpegLibrary.supportsFormat("audio/vnd.dts") ||
+                    FfmpegLibrary.supportsFormat("audio/vnd.dts.hd")
+                ) {
+                    add("dts")
+                    add("dca")
+                }
+                if (FfmpegLibrary.supportsFormat("audio/true-hd")) {
+                    add("truehd")
+                    add("mlp")
+                }
+            }
+        }
+    }.getOrDefault(emptySet())
 
     private fun audioPassthroughCodecs(caps: AudioCapabilities): Set<String> = buildSet {
         if (caps.supportsEncoding(AudioFormat.ENCODING_AC3)) add("ac3")

@@ -116,7 +116,7 @@ Para firmar una release (`assembleRelease`), pasa `KEYSTORE_PATH`,
 | No detecta el servidor | Verifica que dispositivo y servidor estén en la misma red y sin bloqueo de firewall; introduce la URL manualmente. |
 | Error de certificado | Habilita certificados autofirmados para ese servidor y fija su huella SHA-256. |
 | Un `.strm` no inicia | Comprueba que el televisor no intenta resolver una IP interna del servidor (ver [`docs/PLAYBACK.md`](docs/PLAYBACK.md)). |
-| Audio DTS/TrueHD sin sonido | Activa passthrough HDMI si tu equipo lo soporta o deja que Jellyfin transcodifique. |
+| Audio DTS/TrueHD sin sonido | Activa passthrough HDMI si tu equipo lo soporta; si no, Medusa los decodifica en software con FFmpeg (PCM). No hace falta transcodificar en Jellyfin. |
 | Sin subtítulos | Comprueba que la pista exista en el `MediaSource` y que el endpoint de subtítulos responda. |
 
 ## Licencia

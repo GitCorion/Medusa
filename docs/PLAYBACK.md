@@ -47,8 +47,9 @@ tráfico de vídeo pasa por los endpoints oficiales de Jellyfin.
 4. `stream?MediaSourceId=...`.
 5. `stream.{container}?static=true&MediaSourceId=...`.
 
-Si todo falla, `PlayerScreen` pide transcodificación completa usando la `TranscodingUrl` del
-servidor. La lista **nunca puede quedar vacía** si hay un ítem reproducible.
+Si todos los candidatos directos fallan, `PlayerScreen` prueba otra versión del título antes
+que transcodificar. La `TranscodingUrl` del servidor queda como escape manual desde la UI de
+error, no como paso automático. La lista **nunca puede quedar vacía** si hay un ítem reproducible.
 
 ### 2.3. TOD (catálogo bajo demanda con `.strm`)
 
@@ -118,15 +119,18 @@ real de `POST /Sessions/Capabilities/Full` y de los eventos de sesión.
 
 - Baseline declarada siempre: `aac`, `mp3`, `flac`, `opus`, `ac3`, `eac3`.
 - `FFMPEG_SURROUND_AUDIO_CODECS` solo contiene `ac3` y `eac3`.
-- `dts`/`truehd` solo se declaran si `AudioCapabilities` confirma passthrough real.
-- DTS/TrueHD no se decodifican en software: si no hay passthrough, los transcodifica Jellyfin.
+- `dts`/`dca`/`truehd`/`mlp`: se declaran si `AudioCapabilities` confirma passthrough,
+  **o** si el decoder FFmpeg empaquetado (`media3-ffmpeg-decoder`) los soporta en software
+  (`FfmpegLibrary.supportsFormat`). En ese caso se decodifican a PCM en el dispositivo.
+- Modo todoterreno (por defecto): `PlaybackInfo` se pide con `EnableTranscoding=false`,
+  `EnableDirectPlay=true` y `EnableDirectStream=true`. Jellyfin no entra en HLS: el
+  N150/servidor no transcodifica aunque el usuario tenga activada la transcodificación.
 - Fallo de decoder:
-  - audio (`ERROR_CODE_AUDIO_TRACK_INIT_FAILED` o causa de audio) → reintento único de audio
-    en servidor.
-  - vídeo o causa indeterminada (`ERROR_CODE_DECODER_INIT_FAILED`) → transcodificación
-    completa, sin gastar el presupuesto de audio.
-- Los reintentos mantienen el mismo `PlaySessionId`, la posición actual y usan
-  `enableDirectPlay=false` y `allowAudioStreamCopy=false`.
+  - se renegocia primero con una pista de audio compatible (`AudioStreamIndex`),
+  - después se prueba otra versión del título (`tryFallbackToCompatibleVersion`),
+  - la transcodificación en servidor queda solo como escape explícito del usuario desde
+    la UI de error (`retryWithTranscoding`), nunca como primer recurso.
+- Los reintentos mantienen el mismo `PlaySessionId` y la posición actual.
 
 ## 5. Subtítulos
 

@@ -511,7 +511,10 @@ class PlayerViewModel @Inject constructor(
                 startTimeTicks = entityTicks,
                 enableDirectPlay = true,
                 enableDirectStream = true,
-                enableTranscoding = true,
+                // Modo todoterreno: nunca pedimos HLS a Jellyfin. Si el
+                // dispositivo no puede con un codec, se elige otra versión
+                // o se cae al reproductor, pero el N150 no transcodifica.
+                enableTranscoding = false,
                 allowVideoStreamCopy = true,
                 allowAudioStreamCopy = true,
                 enableSubtitleExtraction = false,
@@ -610,7 +613,16 @@ class PlayerViewModel @Inject constructor(
             val effectivePreferredMediaSourceId = preferredMediaSourceId ?: negotiatedMediaSourceId
 
             var playbackInfoResult = runCatching {
-                api.getPlaybackInfo(authHeader = effectiveAuthHeader, itemId = playableId, userId = effectiveUserId, startTimeTicks = entityTicks, request = pbRequest)
+                api.getPlaybackInfo(
+                    authHeader = effectiveAuthHeader,
+                    itemId = playableId,
+                    userId = effectiveUserId,
+                    startTimeTicks = entityTicks,
+                    enableDirectPlay = true,
+                    enableDirectStream = true,
+                    enableTranscoding = false,
+                    request = pbRequest,
+                )
             }
 
             val isPb401 = (playbackInfoResult.exceptionOrNull() as? retrofit2.HttpException)?.code() == 401 ||
