@@ -10,6 +10,15 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.11] - 2026-11-30
+
+### Corregido
+
+- Ficha de detalle del catálogo: el `.strm` multiversión (sin `release=`) es siempre la
+  versión preseleccionada y aparece la primera; la recomendación del addon ya no se
+  muestra como "Recomendada" ni se elige automáticamente. TOD resuelve la mejor fuente
+  en cada reproducción según capacidades y disponibilidad.
+
 ## [2.5.10] - 2026-11-30
 
 ### Corregido

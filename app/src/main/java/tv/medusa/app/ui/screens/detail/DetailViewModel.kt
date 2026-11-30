@@ -553,26 +553,34 @@ class DetailViewModel @Inject constructor(
                 } else null
             }.getOrNull()
 
-            val resolution = MedusaVersionNegotiation.resolveRecommendation(medusaStatus, sources)
-            val addonRecommendedId = resolution.mediaSourceId
-                ?.takeIf { recId -> sources.any { it.id == recId } }
-                ?: medusaStatus?.recommendedMediaSourceId
-                    ?.takeIf { recId -> sources.any { it.id == recId } }
-            val recommendedId = addonRecommendedId
-                ?: JellyfinPlaybackSourceResolver.selectPreferredMediaSource(
-                    mediaSources = sources,
-                    preferredMediaSourceId = null,
-                    supports4K = supports4K,
-                    supportsDolbyVision = supportsDv
-                )?.id
+            val orderedSources = JellyfinPlaybackSourceResolver.orderVersionsForUi(sources)
+            val isCatalog = medusaStatus?.isCatalog == true
+            val mainStrmId = orderedSources.firstOrNull {
+                JellyfinPlaybackSourceResolver.isMultiVersionSource(it)
+            }?.id
+            // En el catálogo la opción por defecto es SIEMPRE el .strm
+            // multiversión: TOD decide en cada /play según capacidades y
+            // disponibilidad. La recomendación del addon es solo informativa,
+            // no se muestra como "Recomendada" ni se preselecciona.
+            val recommendedId = if (isCatalog) null else
+                MedusaVersionNegotiation.resolveRecommendation(medusaStatus, orderedSources)
+                    .mediaSourceId
+                    ?.takeIf { recId -> orderedSources.any { it.id == recId } }
+                    ?: JellyfinPlaybackSourceResolver.selectPreferredMediaSource(
+                        mediaSources = orderedSources,
+                        preferredMediaSourceId = null,
+                        supports4K = supports4K,
+                        supportsDolbyVision = supportsDv
+                    )?.id
+            val defaultId = if (isCatalog) mainStrmId else recommendedId
 
             (_uiState.value as? DetailUiState.Success)?.let { curr ->
-                val keptSelection = curr.selectedVersionId?.takeIf { sel -> sources.any { it.id == sel } }
+                val keptSelection = curr.selectedVersionId?.takeIf { sel -> orderedSources.any { it.id == sel } }
                 _uiState.value = curr.copy(
-                    availableVersions = sources,
+                    availableVersions = orderedSources,
                     medusaVersions = medusaStatus?.versions ?: emptyList(),
                     recommendedVersionId = recommendedId,
-                    selectedVersionId = keptSelection ?: recommendedId
+                    selectedVersionId = keptSelection ?: defaultId
                 )
             }
         }
