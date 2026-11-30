@@ -224,6 +224,23 @@ internal object JellyfinPlaybackSourceResolver {
         return true
     }
 
+    /** El .strm principal (sin `release=`) es la opción por defecto, no una variante. */
+    fun isMultiVersionSource(mediaSource: JellyfinMediaSourceDto): Boolean {
+        val path = mediaSource.path.orEmpty()
+        if (path.isBlank()) return false
+        if (MedusaVersionNegotiation.releaseFromPath(path) != null) return false
+        return path.contains("/play?") || path.contains("/play&")
+    }
+
+    /** Orden de la UI: multiversión primero, luego variantes compatibles. */
+    fun orderVersionsForUi(
+        sources: List<JellyfinMediaSourceDto>
+    ): List<JellyfinMediaSourceDto> {
+        val multi = sources.filter { isMultiVersionSource(it) }
+        val variants = sources.filterNot { isMultiVersionSource(it) }
+        return multi + variants
+    }
+
     private fun pickBestCompatibleSource(sources: List<JellyfinMediaSourceDto>): JellyfinMediaSourceDto? {
         val p1080H264 = sources.firstOrNull { ms ->
             val name = ms.name?.lowercase().orEmpty()
@@ -253,11 +270,12 @@ internal object JellyfinPlaybackSourceResolver {
         if (!preferredMediaSourceId.isNullOrBlank()) {
             return mediaSources.firstOrNull { it.id == preferredMediaSourceId } ?: mediaSources.firstOrNull()
         }
-        val first = mediaSources.first()
-        if (mediaSources.size == 1 || isSourceCompatible(first, supports4K, supportsDolbyVision)) {
+        val ordered = orderVersionsForUi(mediaSources)
+        val first = ordered.first()
+        if (ordered.size == 1 || isSourceCompatible(first, supports4K, supportsDolbyVision)) {
             return first
         }
-        val compatible = mediaSources.filter { isSourceCompatible(it, supports4K, supportsDolbyVision) }
+        val compatible = ordered.filter { isSourceCompatible(it, supports4K, supportsDolbyVision) }
         return pickBestCompatibleSource(compatible) ?: first
     }
 

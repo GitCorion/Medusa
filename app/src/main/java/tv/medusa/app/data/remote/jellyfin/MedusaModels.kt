@@ -134,6 +134,7 @@ data class MedusaStatusDto(
     @SerialName("status") val status: TodTorrentStatusDto? = null,
     @SerialName("recommended_media_source_id") val recommendedMediaSourceId: String? = null,
     @SerialName("recommended_release_id") val recommendedReleaseId: Long? = null,
+    @SerialName("recommendation_pending") val recommendationPending: Boolean = false,
     @SerialName("versions") val versions: List<MedusaVersionDto> = emptyList(),
     @SerialName("selection") val selection: MedusaSelectionDto? = null,
     @SerialName("media_source_versions") val mediaSourceVersions: List<MedusaMediaSourceVersionDto> = emptyList()

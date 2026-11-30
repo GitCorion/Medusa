@@ -10,6 +10,18 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.8] - 2026-11-30
+
+### Corregido
+
+- Selector de versiones: el `.strm` principal (multiversión, sin `release=`) vuelve a ser
+  siempre la primera opción y la elegida por defecto. Las variantes 4K/1080p van detrás
+  y solo se usan si el usuario las elige explícitamente.
+- Reproductor: cuando el plugin marca `recommendation_pending` (TOD recomienda una versión
+  pero Jellyfin aún no expone su MediaSource durante un refresco), Medusa no elige la
+  primera fuente compatible; mantiene el `.strm` principal y deja que TOD resuelva la
+  mejor versión de forma dinámica en cada petición.
+
 ## [2.5.7] - 2026-11-30
 
 ### Corregido

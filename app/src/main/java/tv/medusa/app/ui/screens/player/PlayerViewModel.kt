@@ -585,6 +585,9 @@ class PlayerViewModel @Inject constructor(
                 val manualMediaSourceId = preferredMediaSourceId.takeUnless { it.isNullOrBlank() }
                 val releaseIdFromPath = MedusaVersionNegotiation.releaseFromPath(chosenMsForPrep?.path)
                     .takeIf { manualMediaSourceId != null }
+                val isMultiVersionStrm = manualMediaSourceId == null &&
+                    releaseIdFromPath == null &&
+                    chosenMsForPrep?.path?.contains("/play?") == true
                 val (isReady, addonRecommendedMsId) = handleOnDemandPreparation(
                     api = api,
                     effectiveAuthHeader = effectiveAuthHeader,
@@ -601,7 +604,8 @@ class PlayerViewModel @Inject constructor(
                     device = activeDeviceCapabilitiesJson,
                     isManualVersionChange = isManualVersionChange,
                     manualMediaSourceId = manualMediaSourceId,
-                    manualMediaSourcePath = chosenMsForPrep?.path
+                    manualMediaSourcePath = chosenMsForPrep?.path,
+                    isMultiVersionStrm = isMultiVersionStrm
                 )
                 if (!isReady) {
                     Log.i("PlayerViewModel", "Medusa preparation halted or cancelled for $playableId")
@@ -666,7 +670,13 @@ class PlayerViewModel @Inject constructor(
                 activePlaySessionId = serverSessionId
             }
 
-            val mediaSources = playbackInfo?.mediaSources?.ifEmpty { null } ?: itemDto?.mediaSources
+            var mediaSources = playbackInfo?.mediaSources?.ifEmpty { null } ?: itemDto?.mediaSources
+            // El .strm multiversión (sin release=) es siempre la primera
+            // opción en la UI y la elegida por defecto; las variantes van
+            // detrás y solo se usan si el usuario las elige.
+            mediaSources = mediaSources?.let {
+                JellyfinPlaybackSourceResolver.orderVersionsForUi(it)
+            }
 
             val supports4K = withContext(Dispatchers.Default) { cachedDevice4kHevc }
             val supportsDolbyVision = withContext(Dispatchers.Default) { cachedDeviceDolbyVision }
@@ -1797,7 +1807,8 @@ class PlayerViewModel @Inject constructor(
         device: String? = null,
         isManualVersionChange: Boolean = false,
         manualMediaSourceId: String? = null,
-        manualMediaSourcePath: String? = null
+        manualMediaSourcePath: String? = null,
+        isMultiVersionStrm: Boolean = false
     ): Pair<Boolean, String?> {
         // 1. Detección del plugin: GET /Medusa/Capabilities
         val capsRes = runCatching { api.getMedusaCapabilities() }.getOrNull()
@@ -1893,7 +1904,11 @@ class PlayerViewModel @Inject constructor(
         } else {
             MedusaVersionNegotiation.resolveRecommendation(initialBody, availableVersions)
         }
-        val negotiatedMsId = if (allowVersionNegotiation && !isManualVersionChange) {
+        // El .strm principal es dinámico: ni fijamos release ni dejamos que
+        // la recomendación del plugin lo convierta en una variante concreta.
+        val pinFromRecommendation =
+            allowVersionNegotiation && !isManualVersionChange && !isMultiVersionStrm
+        val negotiatedMsId = if (pinFromRecommendation) {
             resolution.mediaSourceId?.takeIf { recId -> availableVersions.any { it.id == recId } }
                 ?: initialBody.recommendedMediaSourceId?.takeIf { recId -> availableVersions.any { it.id == recId } }
                 ?: resolution.releaseId?.let { recRel ->
@@ -1917,7 +1932,7 @@ class PlayerViewModel @Inject constructor(
         val deviceRecommendedRelease = if (hasManualChoice) null else {
             initialBody.selection?.matchedReleaseId ?: initialBody.recommendedReleaseId
         }
-        val effectiveReleaseId = resolution.releaseId
+        val effectiveReleaseId = if (isMultiVersionStrm && !hasManualChoice) null else resolution.releaseId
             ?: releaseId
             ?: releaseFromNegotiatedMs
             ?: deviceRecommendedRelease

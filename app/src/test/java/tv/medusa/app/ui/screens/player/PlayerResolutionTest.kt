@@ -405,4 +405,32 @@ class PlayerResolutionTest {
             result.any { it.contains("stream?static=true") }
         )
     }
+
+    @Test
+    fun multiversionStrm_esPrimeraOpcionYElegidaPorDefecto() {
+        val multi = source(
+            id = "ms-main",
+            container = "strm",
+            path = "http://127.0.0.1:8096/play?key=series%3Ax",
+            protocol = "Http"
+        )
+        val variant = source(
+            id = "ms-4k",
+            container = "strm",
+            path = "http://127.0.0.1:8096/play?key=series%3Ax&release=4",
+            protocol = "Http",
+            directStreamUrl = "/Videos/12345/stream?MediaSourceId=ms-4k"
+        )
+
+        val ordered = JellyfinPlaybackSourceResolver.orderVersionsForUi(listOf(variant, multi))
+        assertEquals("ms-main", ordered.first().id)
+
+        val chosen = JellyfinPlaybackSourceResolver.selectPreferredMediaSource(
+            mediaSources = listOf(variant, multi),
+            preferredMediaSourceId = null,
+            supports4K = true,
+            supportsDolbyVision = true
+        )
+        assertEquals("ms-main", chosen?.id)
+    }
 }
