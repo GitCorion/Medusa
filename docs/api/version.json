@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000185,
-  "versionName": "2.5.6",
+  "versionCode": 1000186,
+  "versionName": "2.5.7",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "Medusa 2.5.6",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.6/Medusa.apk",
-  "apkSha256": "889b6c31ef7c199731e3e13147cd361a9f843a80394b8a882e0371c004db31eb",
+  "releaseNotes": "### Corregido\n\n- Reproductor (TOD/Jellyfin): aunque `PlaybackInfo` pedía `EnableTranscoding=false`, el\n  resolvedor añadía `TranscodingUrl` como candidato y Jellyfin volvía a lanzar HLS/ffmpeg\n  en el servidor. En el modo todoterreno ya no se añade esa URL; solo queda como escape\n  manual desde la UI de error.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.7/Medusa.apk",
+  "apkSha256": "e771b5cdd26500a9dd92679aaddc7a827a79ee2ab8d0a624b8b4499231ed5638",
   "signatures": []
 }
