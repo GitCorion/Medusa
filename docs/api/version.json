@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000189,
-  "versionName": "2.5.10",
+  "versionCode": 1000190,
+  "versionName": "2.5.11",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Reproductor: al reanudar en un minuto avanzado, el `seekTo` anterior a `prepare()`\n  hacía que ExoPlayer interpretara mal el contenedor MKV\n  (`ERROR_CODE_PARSING_CONTAINER_MALFORMED`, \"Formato no compatible o enlace de\n  streaming no disponible\"). La posición de inicio se entrega ahora en el `MediaItem`\n  (`ClippingConfiguration.setStartPositionMs`), tanto en el primer candidato como en los\n  fallbacks, y se eliminan los seeks previos a `prepare()`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.10/Medusa.apk",
-  "apkSha256": "f758c1841924846de12c7df4073654227b5bc9eee4183908893c5d5b05f7c308",
+  "releaseNotes": "### Corregido\n\n- Ficha de detalle del catálogo: el `.strm` multiversión (sin `release=`) es siempre la\n  versión preseleccionada y aparece la primera; la recomendación del addon ya no se\n  muestra como \"Recomendada\" ni se elige automáticamente. TOD resuelve la mejor fuente\n  en cada reproducción según capacidades y disponibilidad.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.11/Medusa.apk",
+  "apkSha256": "4d2d2961747b0d195998b55072c489fc12b18d4d6bb71725e39d48bb464f6b28",
   "signatures": []
 }
