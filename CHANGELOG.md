@@ -10,6 +10,23 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-11-30
+
+### Añadido
+
+- Reproductor (TOD / plugin `1.2.0.14`): modo todoterreno. `PlaybackInfo` se pide con
+  `EnableTranscoding=false`, DirectPlay y DirectStream activos, de modo que Jellyfin no
+  lanza HLS/ffmpeg en el servidor (N150) aunque la política de usuario permita transcodificar.
+- Perfil Jellyfin: `dts`/`dca`/`truehd`/`mlp` se declaran cuando el decoder FFmpeg
+  empaquetado los soporta (`FfmpegLibrary.supportsFormat`), decodificándolos a PCM en el
+  dispositivo. El passthrough HDMI sigue siendo preferente cuando está disponible.
+
+### Corregido
+
+- Si una pista de audio falla, Medusa renegocia `AudioStreamIndex` o cambia de versión
+  antes que pedir transcodificación al servidor; la transcodificación queda como escape
+  manual desde la UI de error.
+
 ## [2.5.4] - 2026-11-29
 
 ### Corregido

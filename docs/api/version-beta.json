@@ -1,10 +1,10 @@
 {
-  "versionCode": 1000183,
-  "versionName": "2.5.4",
+  "versionCode": 1000184,
+  "versionName": "2.5.5",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Reproductor (Catálogo / `.strm`): cuando Jellyfin entrega una fuente como fichero completo (`Protocol = File`, ya descargado o en `/mnt/fichier`), Medusa mantiene únicamente el `lease` de protección cada 20 s y desactiva el modo *On-Demand* para no cortar ni reiniciar ExoPlayer desde cero tras 45 s de buffer, evitando además forzar transcodificación en arranques lentos y permitiendo la precarga asíncrona del índice `Cues` del MKV.\n- Perfil Jellyfin (`SubtitleProfiles`): prioriza el método `Embed` antes que `External` en los códecs de subtítulos compatibles con ExoPlayer para impedir que Jellyfin lance extracciones `ffmpeg` en el servidor sobre pistas incrustadas en MKV.",
+  "releaseNotes": "### Añadido\n\n- Reproductor (TOD/plugin): modo todoterreno. `PlaybackInfo` pide DirectPlay sin transcodificación en Jellyfin; DTS/TrueHD se declaran si el decoder FFmpeg de la app los soporta y se decodifican a PCM en el dispositivo.\n- Si una pista falla, Medusa renegocia `AudioStreamIndex` o cambia de versión antes de pedir transcode al servidor.",
   "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.4/Medusa.apk",
   "apkSha256": "128171ef7bf11f0c092f867e8e87c90463ec01dd6f5c656649573c8174d35874",
   "signatures": []
