@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000184,
-  "versionName": "2.5.5",
+  "versionCode": 1000185,
+  "versionName": "2.5.6",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Añadido\n\n- Reproductor (TOD/plugin): modo todoterreno. `PlaybackInfo` pide DirectPlay sin transcodificación en Jellyfin; DTS/TrueHD se declaran si el decoder FFmpeg de la app los soporta y se decodifican a PCM en el dispositivo.\n- Si una pista falla, Medusa renegocia `AudioStreamIndex` o cambia de versión antes de pedir transcode al servidor.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.4/Medusa.apk",
-  "apkSha256": "128171ef7bf11f0c092f867e8e87c90463ec01dd6f5c656649573c8174d35874",
+  "releaseNotes": "Medusa 2.5.6",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.6/Medusa.apk",
+  "apkSha256": "889b6c31ef7c199731e3e13147cd361a9f843a80394b8a882e0371c004db31eb",
   "signatures": []
 }
