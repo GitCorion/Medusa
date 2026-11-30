@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000187,
-  "versionName": "2.5.8",
+  "versionCode": 1000188,
+  "versionName": "2.5.9",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Selector de versiones: el `.strm` principal (multiversión, sin `release=`) vuelve a ser\n  siempre la primera opción y la elegida por defecto. Las variantes 4K/1080p van detrás\n  y solo se usan si el usuario las elige explícitamente.\n- Reproductor: cuando el plugin marca `recommendation_pending` (TOD recomienda una versión\n  pero Jellyfin aún no expone su MediaSource durante un refresco), Medusa no elige la\n  primera fuente compatible; mantiene el `.strm` principal y deja que TOD resuelva la\n  mejor versión de forma dinámica en cada petición.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.8/Medusa.apk",
-  "apkSha256": "f3215de27348a863bd4e7289c86792a91683da7c0b7a15913f8d5ae2bbed0793",
+  "releaseNotes": "### Corregido\n\n- Reproductor: al reanudar una película en un minuto avanzado, un `AudioStreamIndex`\n  arrastrado de otra sesión podía provocar `ERROR_CODE_AUDIO_TRACK_INIT_FAILED`.\n  Medusa ahora suelta el índice forzado y reintenta DirectPlay en la misma posición\n  antes de mostrar el error; no pide transcodificación para un fichero local h264+AAC.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.9/Medusa.apk",
+  "apkSha256": "385e9b86bd4c74efa401c8a153ec03e84b7a053d308ae7e0410af737b4603cab",
   "signatures": []
 }
