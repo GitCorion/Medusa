@@ -378,4 +378,31 @@ class PlayerResolutionTest {
         assertTrue(status.versions[0].recommended)
         assertFalse(status.versions[1].compatible)
     }
+
+    @Test
+    fun todoterreno_nuncaIncluyeTranscodingUrl() {
+        val src = source(
+            container = "mkv",
+            transcodingUrl = "/Videos/12345/master.m3u8"
+        )
+
+        val result = JellyfinPlaybackSourceResolver.buildCandidates(
+            baseUrl = baseUrl,
+            playableId = playableId,
+            token = token,
+            playSessionId = playSessionId,
+            audioStreamIndex = 2,
+            mediaSource = src,
+            allowServerTranscode = false
+        )
+
+        assertFalse(
+            "El modo todoterreno no debe contener HLS del servidor",
+            result.any { it.contains("master.m3u8") }
+        )
+        assertTrue(
+            "Deben quedar candidatos directos",
+            result.any { it.contains("stream?static=true") }
+        )
+    }
 }

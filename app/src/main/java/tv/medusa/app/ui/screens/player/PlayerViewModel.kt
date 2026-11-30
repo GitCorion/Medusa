@@ -749,7 +749,10 @@ class PlayerViewModel @Inject constructor(
                     playSessionId = activePlaySessionId,
                     audioStreamIndex = activeAudioStreamIndex,
                     mediaSource = mediaSource,
-                    alternativeMediaSources = mediaSources ?: emptyList()
+                    alternativeMediaSources = mediaSources ?: emptyList(),
+                    // Modo todoterreno: nunca añadimos TranscodingUrl en el
+                    // arranque normal. Solo el escape manual la usa.
+                    allowServerTranscode = false
                 )
 
                 if (candidateUrls.isEmpty()) {

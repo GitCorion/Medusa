@@ -10,6 +10,15 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.7] - 2026-11-30
+
+### Corregido
+
+- Reproductor (TOD/Jellyfin): aunque `PlaybackInfo` pedía `EnableTranscoding=false`, el
+  resolvedor añadía `TranscodingUrl` como candidato y Jellyfin volvía a lanzar HLS/ffmpeg
+  en el servidor. En el modo todoterreno ya no se añade esa URL; solo queda como escape
+  manual desde la UI de error.
+
 ## [2.5.5] - 2026-11-30
 
 ### Añadido

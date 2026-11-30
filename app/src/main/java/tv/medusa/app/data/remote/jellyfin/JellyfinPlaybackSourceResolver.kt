@@ -47,7 +47,8 @@ internal object JellyfinPlaybackSourceResolver {
         playSessionId: String,
         audioStreamIndex: Int?,
         mediaSource: JellyfinMediaSourceDto,
-        alternativeMediaSources: List<JellyfinMediaSourceDto> = emptyList()
+        alternativeMediaSources: List<JellyfinMediaSourceDto> = emptyList(),
+        allowServerTranscode: Boolean = true
     ): List<String> {
         val candidates = linkedSetOf<String>()
         val mediaSourceId = mediaSource.id
@@ -73,7 +74,7 @@ internal object JellyfinPlaybackSourceResolver {
                 !mediaSource.supportsDirectPlay &&
                     !mediaSource.supportsDirectStream &&
                     !mediaSource.transcodingUrl.isNullOrBlank()
-            if (requiresServerTranscode) {
+            if (requiresServerTranscode && allowServerTranscode) {
                 add(mediaSource.transcodingUrl)
             }
 
@@ -101,11 +102,15 @@ internal object JellyfinPlaybackSourceResolver {
                 add("$baseUrl/Videos/$playableId/stream.$effectiveContainer?MediaSourceId=$mediaSourceId")
                 add("$baseUrl/Videos/$playableId/stream?MediaSourceId=$mediaSourceId")
             }
-            add(mediaSource.transcodingUrl)
+            if (allowServerTranscode) {
+                add(mediaSource.transcodingUrl)
+            }
         } else {
             // 1. Lo que decida Jellyfin.
             add(mediaSource.directStreamUrl)
-            add(mediaSource.transcodingUrl)
+            if (allowServerTranscode) {
+                add(mediaSource.transcodingUrl)
+            }
 
             // 2. DirectPlay/DirectStream oficial de Jellyfin.
             if (mediaSourceId.isNotBlank()) {
