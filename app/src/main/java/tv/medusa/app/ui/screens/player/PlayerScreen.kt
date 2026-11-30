@@ -809,6 +809,14 @@ private fun PlayerContent(
                 }
                 val mediaItem = MediaItem.Builder()
                     .setUri(candidates.first())
+                    // La posición de reanudación va en el MediaItem: un seekTo
+                    // antes de prepare() hace que ExoPlayer interprete mal el
+                    // contenedor MKV al saltar a minutos (container malformed).
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(chosenStartPositionMs.coerceAtLeast(0L))
+                            .build()
+                    )
                     .setSubtitleConfigurations(subtitleConfigurations)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
@@ -1024,6 +1032,11 @@ private fun PlayerContent(
 
                             val fallbackItem = MediaItem.Builder()
                                 .setUri(nextUrl)
+                                .setClippingConfiguration(
+                                    MediaItem.ClippingConfiguration.Builder()
+                                        .setStartPositionMs(effectivePos.coerceAtLeast(0L))
+                                        .build()
+                                )
                                 .setMediaMetadata(
                                     MediaMetadata.Builder()
                                         .setTitle(info.title)
@@ -1032,7 +1045,6 @@ private fun PlayerContent(
                                 )
                                 .build()
                             setMediaItem(fallbackItem)
-                            if (effectivePos > 0L) seekTo(effectivePos)
                             prepare()
                             playWhenReady = true
                         } else {
@@ -1066,10 +1078,6 @@ private fun PlayerContent(
 
                 // Only prepare ExoPlayer immediately if no resume decision is required
                 if (!playbackEnded && (resumeDecisionMade || info.startPositionMs < 10_000L)) {
-                    val startAt = if (chosenStartPositionMs > 0) chosenStartPositionMs else info.startPositionMs
-                    if (startAt > 0) {
-                        seekTo(startAt)
-                    }
                     prepare()
                     playWhenReady = true
                 }

@@ -10,6 +10,17 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.10] - 2026-11-30
+
+### Corregido
+
+- Reproductor: al reanudar en un minuto avanzado, el `seekTo` anterior a `prepare()`
+  hacía que ExoPlayer interpretara mal el contenedor MKV
+  (`ERROR_CODE_PARSING_CONTAINER_MALFORMED`, "Formato no compatible o enlace de
+  streaming no disponible"). La posición de inicio se entrega ahora en el `MediaItem`
+  (`ClippingConfiguration.setStartPositionMs`), tanto en el primer candidato como en los
+  fallbacks, y se eliminan los seeks previos a `prepare()`.
+
 ## [2.5.9] - 2026-11-30
 
 ### Corregido
