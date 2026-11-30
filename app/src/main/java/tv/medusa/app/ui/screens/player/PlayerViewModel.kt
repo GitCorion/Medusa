@@ -237,6 +237,7 @@ class PlayerViewModel @Inject constructor(
     private var hasCatalogLease: Boolean = false
     private var medusaLeaseSupported: Boolean = false
     private var activeOnDemandReleaseId: Long? = null
+    private var audioTrackRetryUsed: Boolean = false
     /** JSON de capacidades enviado en todas las consultas Medusa de la sesión actual. */
     @Volatile
     private var activeDeviceCapabilitiesJson: String? = null
@@ -282,6 +283,29 @@ class PlayerViewModel @Inject constructor(
 
     fun updateActiveAudioStreamIndex(index: Int) {
         activeAudioStreamIndex = index
+    }
+
+    /**
+     * Error de audio al reanudar: antes de pedir transcodificación, soltamos
+     * el índice de pista arrastrado de otra sesión y renegociamos DirectPlay
+     * en la misma posición. El fichero local (h264+AAC) no necesita ffmpeg.
+     */
+    fun retryDirectPlayWithoutForcedAudio(resumePositionMs: Long): Boolean {
+        val id = currentPlayableId.takeIf { it.isNotBlank() } ?: return false
+        if (audioTrackRetryUsed) return false
+        audioTrackRetryUsed = true
+        Log.i(
+            "PlayerViewModel",
+            "Audio track init failed; retrying direct play without forced AudioStreamIndex at $resumePositionMs"
+        )
+        activeAudioStreamIndex = null
+        loadStreamUrl(
+            itemId = id,
+            preferredMediaSourceId = activeMediaSourceId.takeIf { it.isNotBlank() },
+            reuseSessionId = true,
+            resumePositionMs = resumePositionMs
+        )
+        return true
     }
 
     fun updateActiveSubtitleStreamIndex(index: Int?) {
@@ -414,6 +438,7 @@ class PlayerViewModel @Inject constructor(
             // En una reproducción nueva no arrastramos la pista de audio del ítem anterior.
             // Al cambiar de versión (reuseSessionId=true) se conserva la pista elegida.
             if (!reuseSessionId) {
+                audioTrackRetryUsed = false
                 activeAudioStreamIndex = null
                 activeSubtitleStreamIndex = null
                 activeMediaSourceId = ""
@@ -1092,7 +1117,7 @@ class PlayerViewModel @Inject constructor(
         return result.toList()
     }
 
-    private fun failFatalPlayback() {
+    fun failFatalPlayback() {
         if (_fatalPlaybackError.value == null) {
             _fatalPlaybackError.value = appContext.getString(R.string.player_cannot_play_file)
         }

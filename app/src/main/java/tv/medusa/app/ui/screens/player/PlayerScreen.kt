@@ -910,17 +910,25 @@ private fun PlayerContent(
                         val isVideoDecoderFailure = decoderFailure == DecoderFailureKind.VIDEO
 
                         if (isAudioDecoderFailure) {
-                            Log.w(
-                                "PlayerScreen",
-                                "Audio decoder failed (${error.errorCodeName}). Retrying once with server-side audio transcode."
-                            )
                             chosenStartPositionMs = effectivePos
                             lastKnownPositionMs = effectivePos
                             isBuffering = true
-                            viewModel.retryWithTranscoding(
-                                forceAudioTranscodeOnly = true,
-                                resumePositionMs = chosenStartPositionMs
-                            )
+                            // Primero sin pista forzada: al reanudar, un
+                            // AudioStreamIndex de otra sesión puede hacer
+                            // fallar la inicialización aunque el fichero
+                            // local sea perfectamente reproducible.
+                            if (viewModel.retryDirectPlayWithoutForcedAudio(chosenStartPositionMs)) {
+                                Log.w(
+                                    "PlayerScreen",
+                                    "Audio decoder failed (${error.errorCodeName}). Retried direct play without forced audio track."
+                                )
+                            } else {
+                                Log.w(
+                                    "PlayerScreen",
+                                    "Audio decoder failed (${error.errorCodeName}) after direct retry."
+                                )
+                                viewModel.failFatalPlayback()
+                            }
                             return
                         }
 

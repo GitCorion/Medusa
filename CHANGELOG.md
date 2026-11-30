@@ -10,6 +10,15 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.9] - 2026-11-30
+
+### Corregido
+
+- Reproductor: al reanudar una película en un minuto avanzado, un `AudioStreamIndex`
+  arrastrado de otra sesión podía provocar `ERROR_CODE_AUDIO_TRACK_INIT_FAILED`.
+  Medusa ahora suelta el índice forzado y reintenta DirectPlay en la misma posición
+  antes de mostrar el error; no pide transcodificación para un fichero local h264+AAC.
+
 ## [2.5.8] - 2026-11-30
 
 ### Corregido
