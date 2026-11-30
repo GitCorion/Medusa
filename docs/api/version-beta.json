@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000186,
-  "versionName": "2.5.7",
+  "versionCode": 1000187,
+  "versionName": "2.5.8",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Reproductor (TOD/Jellyfin): aunque `PlaybackInfo` pedía `EnableTranscoding=false`, el\n  resolvedor añadía `TranscodingUrl` como candidato y Jellyfin volvía a lanzar HLS/ffmpeg\n  en el servidor. En el modo todoterreno ya no se añade esa URL; solo queda como escape\n  manual desde la UI de error.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.7/Medusa.apk",
-  "apkSha256": "e771b5cdd26500a9dd92679aaddc7a827a79ee2ab8d0a624b8b4499231ed5638",
+  "releaseNotes": "### Corregido\n\n- Selector de versiones: el `.strm` principal (multiversión, sin `release=`) vuelve a ser\n  siempre la primera opción y la elegida por defecto. Las variantes 4K/1080p van detrás\n  y solo se usan si el usuario las elige explícitamente.\n- Reproductor: cuando el plugin marca `recommendation_pending` (TOD recomienda una versión\n  pero Jellyfin aún no expone su MediaSource durante un refresco), Medusa no elige la\n  primera fuente compatible; mantiene el `.strm` principal y deja que TOD resuelva la\n  mejor versión de forma dinámica en cada petición.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.8/Medusa.apk",
+  "apkSha256": "f3215de27348a863bd4e7289c86792a91683da7c0b7a15913f8d5ae2bbed0793",
   "signatures": []
 }
