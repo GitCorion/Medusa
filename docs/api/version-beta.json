@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000191,
-  "versionName": "2.5.12",
+  "versionCode": 1000192,
+  "versionName": "2.5.13",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Continuar viendo: eliminado el solapamiento entre **Seguir viendo** (`Resume`) y\n  **A continuación** (`NextUp`) que provocaba que un episodio siguiente sin reproducir\n  sobrescribiera al capítulo pausado o alterara el orden real de reproducción.\n- Persistencia y caché local: deduplicación dando prioridad a `Resume` al guardar en Room,\n  sin inventar fechas sintéticas al persistir, limpieza de episodios obsoletos ya vistos o\n  quitados en otro cliente, exclusión de películas con progreso `0` en la consulta local y\n  refresco de Home sin sobrescribir la caché vigente del servidor.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.12/Medusa.apk",
-  "apkSha256": "43458f6163f99de268b15e1fda307448343165aef41e73db474ade34646caae0",
+  "releaseNotes": "### Corregido\n\n- Continuar viendo (progreso real): persistido `runTimeTicks` en Room (`MIGRATION_23_24`),\n  codec de snapshot y `MediaItem` (con fallback a `MediaSources`, `PlayedPercentage` y la\n  duración real detectada por ExoPlayer) para que la barra de progreso de las tarjetas y del\n  menú contextual muestre el porcentaje real reproducido en vez de quedar fija a la mitad;\n  además se oculta en episodios de *A continuación* aún sin empezar.\n- Reproductor (`.strm` y reanudación): sustituido `ClippingConfiguration` por\n  `setMediaItem(..., startPositionMs)` para conservar la línea de tiempo real y evitar\n  dobles saltos al reanudar o borrado de progreso al salir rápido. Protegido frente a\n  `STATE_ENDED` prematuros, duraciones anómalas `< 60 s`, salidas `< 30 s` y errores fatales\n  (incluido el botón «Volver» del overlay de error).\n- Continuar viendo (orden y refresco): las temporadas antiguas (`T2:E1` ya emitidas antes\n  de la última reproducción) dejan de saltar por delante de lo pausado hoy en *Seguir viendo*,\n  y la Home espera brevemente al envío de `PlaybackStopped` antes de recargar la fila.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.13/Medusa.apk",
+  "apkSha256": "58a823fb78a3921b39c95d33a8894e04ab507100a5b3d9ec0f58e584fa690255",
   "signatures": []
 }
