@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000196,
-  "versionName": "2.5.17",
+  "versionCode": 1000197,
+  "versionName": "2.5.18",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Mejorado\n\n- Ergonomía en Series (`DetailScreen` y `SeriesManagementComponents`): eliminada la barra\n  inferior bajo el carrusel de capítulos; el botón **Marcar temporada vista / Temporada\n  vista** pasa al margen izquierdo bajo el título `Capítulos` (y se habilita pulsación larga\n  en chips de temporada); pulsar un capítulo abre directamente su panel centrado con\n  sinopsis breve, foco inicial en **Reproducir / Reanudar** y acceso inmediato a versiones\n  (`Auto / Pack / Capítulo`) y marcado de visto.\n\n### Corregido\n\n- *Shaking* en botones del Hero (`MasterFilmTrigger`, `CinemaOrbitDial`, `DetailScreen`):\n  eliminadas las animaciones de escala al enfocar (`1.02f` / `1.06f`) y limitado\n  `animateScrollTo(0)` a cuando el foco entra al Hero desde secciones inferiores.\n- Navegación en Ajustes (`SettingsScreen`): limitado `upRequester` únicamente al primer\n  elemento de la barra lateral (*Jellyfin*) para evitar que pulsar **Arriba** en las demás\n  categorías salte directamente al menú superior; fijada escala estática `1.0f`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.17/Medusa.apk",
-  "apkSha256": "53c06929ed6547807ea42610107340b446279cd6a51d8a736cce708a487a3670",
+  "releaseNotes": "### Mejorado\n\n- Temporadas en Series (`DetailScreen` y `SeasonActionDialog`): retirado el botón suelto de\n  marcar temporada de la cabecera de `Capítulos`; al mantener pulsado **OK** sobre cualquier\n  chip de temporada (solo visible en series con más de una temporada) se abre un menú\n  limpio para marcarla vista/no vista o ver sus capítulos, con protección frente a clics\n  accidentales al soltar la pulsación larga.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.18/Medusa.apk",
+  "apkSha256": "a0a02eff73b1168bc6497920cf9d59e2b7fa54a0e82439b9a5124602fe6fc732",
   "signatures": []
 }
