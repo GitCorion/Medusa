@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000192,
-  "versionName": "2.5.13",
+  "versionCode": 1000193,
+  "versionName": "2.5.14",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Continuar viendo (progreso real): persistido `runTimeTicks` en Room (`MIGRATION_23_24`),\n  codec de snapshot y `MediaItem` (con fallback a `MediaSources`, `PlayedPercentage` y la\n  duración real detectada por ExoPlayer) para que la barra de progreso de las tarjetas y del\n  menú contextual muestre el porcentaje real reproducido en vez de quedar fija a la mitad;\n  además se oculta en episodios de *A continuación* aún sin empezar.\n- Reproductor (`.strm` y reanudación): sustituido `ClippingConfiguration` por\n  `setMediaItem(..., startPositionMs)` para conservar la línea de tiempo real y evitar\n  dobles saltos al reanudar o borrado de progreso al salir rápido. Protegido frente a\n  `STATE_ENDED` prematuros, duraciones anómalas `< 60 s`, salidas `< 30 s` y errores fatales\n  (incluido el botón «Volver» del overlay de error).\n- Continuar viendo (orden y refresco): las temporadas antiguas (`T2:E1` ya emitidas antes\n  de la última reproducción) dejan de saltar por delante de lo pausado hoy en *Seguir viendo*,\n  y la Home espera brevemente al envío de `PlaybackStopped` antes de recargar la fila.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.13/Medusa.apk",
-  "apkSha256": "58a823fb78a3921b39c95d33a8894e04ab507100a5b3d9ec0f58e584fa690255",
+  "releaseNotes": "### Corregido\n\n- Overlay de preparación de torrents (`TorrentPreparationOverlay`): la alternativa rápida de\n  versión ya no aparece ni recibe el foco al iniciar una carga normal (solo se ofrece ante\n  error, fuente no disponible o 10 s sin progreso) y se ignoran pulsaciones duplicadas en\n  curso para evitar descargas accidentales en el servidor.\n- Diseño del overlay en Android TV: ampliado el contenedor, sustituida la fila de acciones\n  por `FlowRow` con ancho máximo para la alternativa y texto de botones en una sola línea\n  para evitar que «Cancelar» se parta en vertical; añadida pastilla de fase y tarjeta\n  translúcida con motivo, barra de progreso y tiempo estimado restante (`ETA`).",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.14/Medusa.apk",
+  "apkSha256": "9c6dead6ff7581ff6305823e5d77e72f5e4a3ac38fa920b1f97557d7002c53cf",
   "signatures": []
 }
