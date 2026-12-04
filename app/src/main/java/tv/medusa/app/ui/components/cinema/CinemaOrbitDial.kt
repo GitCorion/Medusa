@@ -61,20 +61,8 @@ fun CinemaOrbitDial(
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
-    val bloomAlpha by animateFloatAsState(
-        targetValue = if (isFocused) 0.32f else 0f,
-        animationSpec = tween(durationMillis = 200),
-        label = "orbitBloom"
-    )
-
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.06f else 1.0f,
-        animationSpec = tween(durationMillis = 200),
-        label = "orbitScale"
-    )
-
     Box(
-        modifier = modifier.scale(scale),
+        modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
         Button(

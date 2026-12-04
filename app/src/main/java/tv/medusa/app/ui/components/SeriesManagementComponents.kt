@@ -181,7 +181,7 @@ fun ClassifiedVersionList(
                 Surface(
                     onClick = { onSelectVersion(item.mediaSource.id) },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+                    scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = if (isSelected) focusColor.copy(alpha = 0.18f) else Color(0x12FFFFFF),
                         contentColor = TextPrimary,
@@ -352,19 +352,46 @@ fun EpisodeActionDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TvPill(
+                            text = episode.displayCode,
+                            containerColor = focusColor.copy(alpha = 0.22f),
+                            textColor = TextPrimary
+                        )
+                        episode.formattedDuration?.let { duration ->
+                            Text(
+                                text = duration,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary
+                            )
+                        }
+                        if (episode.isPlayed) {
+                            TvPill(
+                                text = stringResource(R.string.detail_watched),
+                                containerColor = Color(0x2E34D399),
+                                textColor = Color(0xFF34D399)
+                            )
+                        }
+                    }
                     Text(
-                        text = "${episode.displayCode} · ${episode.name}",
+                        text = episode.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    episode.formattedDuration?.let { duration ->
+                    episode.overview?.trim()?.takeIf { it.isNotBlank() }?.let { synopsis ->
                         Text(
-                            text = duration,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary
+                            text = synopsis,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 18.sp
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
@@ -458,7 +485,7 @@ private fun EpisodeActionRowButton(
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = TextPrimary,

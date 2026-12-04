@@ -164,7 +164,6 @@ fun DetailScreen(
     val episodeFocusRequester = remember { FocusRequester() }
     val episodesLazyListState = rememberLazyListState()
     var lastPlayedEpisodeId by rememberSaveable { mutableStateOf<String?>(null) }
-    var focusedEpisodeId by remember(itemId) { mutableStateOf<String?>(null) }
     var contextMenuEpisode by remember { mutableStateOf<EpisodeItem?>(null) }
     var hasAnyFocus by remember { mutableStateOf(false) }
 
@@ -360,6 +359,7 @@ fun DetailScreen(
                 val isTouchDevice = remember(context) { DeviceUtils.isTouchDevice(context) }
                 val detailScrollState = rememberScrollState()
                 val coroutineScope = rememberCoroutineScope()
+                var wasHeroFocused by remember { mutableStateOf(false) }
 
                 Column(
                     modifier = Modifier
@@ -372,7 +372,9 @@ fun DetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { focusState ->
-                                if (focusState.hasFocus && detailScrollState.value > 0) {
+                                val enteringFromBelow = focusState.hasFocus && !wasHeroFocused
+                                wasHeroFocused = focusState.hasFocus
+                                if (enteringFromBelow && detailScrollState.value > 0) {
                                     coroutineScope.launch {
                                         detailScrollState.animateScrollTo(0)
                                     }
@@ -836,9 +838,13 @@ fun DetailScreen(
                                     val isSelected = season.id == state.selectedSeasonId
                                     Button(
                                         onClick = { viewModel.selectSeason(season.id) },
+                                        onLongClick = { viewModel.toggleSeasonPlayed(season.id) },
                                         modifier = Modifier
                                             .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                                            .handleTouchClick { viewModel.selectSeason(season.id) },
+                                            .handleTouchClick(
+                                                onLongClick = { viewModel.toggleSeasonPlayed(season.id) },
+                                                onClick = { viewModel.selectSeason(season.id) }
+                                            ),
                                         scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
                                         contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
                                         colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
@@ -874,9 +880,8 @@ fun DetailScreen(
                         }
 
                         Spacer(modifier = Modifier.height(32.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = TvSpacing.ScreenSafeHorizontal)
@@ -935,7 +940,7 @@ fun DetailScreen(
                                     start = TvSpacing.ScreenSafeHorizontal,
                                     end = TvSpacing.ScreenSafeHorizontal,
                                     top = 16.dp,
-                                    bottom = 14.dp
+                                    bottom = 24.dp
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -948,86 +953,17 @@ fun DetailScreen(
                                     EpisodeCard(
                                         episode = episode,
                                         onClick = {
-                                            isLaunchingPlayer = true
                                             lastPlayedEpisodeId = episode.id
-                                            val versionForEpisode = state.selectedEpisodeVersions[episode.id]
-                                            onPlay(episode.id, versionForEpisode)
+                                            contextMenuEpisode = episode
                                         },
-                                        onLongClick = { contextMenuEpisode = episode },
-                                        onFocus = { focusedEpisodeId = episode.id },
+                                        onLongClick = {
+                                            lastPlayedEpisodeId = episode.id
+                                            contextMenuEpisode = episode
+                                        },
                                         accentColor = state.accentColor,
                                         modifier = if (isTarget) Modifier.focusRequester(episodeFocusRequester) else Modifier
                                     )
                                 }
-                            }
-
-                            val activeEpisode = state.episodes.firstOrNull { it.id == focusedEpisodeId }
-                                ?: state.nextUpEpisode?.takeIf { next -> state.episodes.any { it.id == next.id } }
-                                ?: state.episodes.firstOrNull()
-
-                            if (activeEpisode != null) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = TvSpacing.ScreenSafeHorizontal)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0x66121826))
-                                        .border(0.5.dp, Color(0x1EFFFFFF), RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "${activeEpisode.displayCode} · ${activeEpisode.name}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(end = 16.dp)
-                                    )
-
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        DetailActionChip(
-                                            label = stringResource(R.string.detail_episode_versions_short),
-                                            icon = Icons.Rounded.Layers,
-                                            isSelected = state.selectedEpisodeVersions.containsKey(activeEpisode.id),
-                                            buttonStyle = state.buttonStyle,
-                                            isMonochrome = isMonochrome,
-                                            focusColor = focusColor,
-                                            focusContent = focusContent,
-                                            onClick = { viewModel.openEpisodeVersions(activeEpisode) }
-                                        )
-
-                                        DetailActionChip(
-                                            label = if (activeEpisode.isPlayed) stringResource(R.string.detail_watched) else stringResource(R.string.detail_mark_watched),
-                                            icon = if (activeEpisode.isPlayed) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
-                                            isSelected = activeEpisode.isPlayed,
-                                            buttonStyle = state.buttonStyle,
-                                            isMonochrome = isMonochrome,
-                                            focusColor = focusColor,
-                                            focusContent = focusContent,
-                                            onClick = { viewModel.toggleEpisodePlayed(activeEpisode) }
-                                        )
-
-                                        DetailActionChip(
-                                            label = stringResource(R.string.detail_episode_options),
-                                            icon = Icons.Rounded.MoreHoriz,
-                                            isSelected = false,
-                                            buttonStyle = state.buttonStyle,
-                                            isMonochrome = isMonochrome,
-                                            focusColor = focusColor,
-                                            focusContent = focusContent,
-                                            onClick = { contextMenuEpisode = activeEpisode }
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(10.dp))
                             }
                         }
                     }

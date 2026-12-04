@@ -10,6 +10,26 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.17] - 2026-12-04
+
+### Mejorado
+
+- Ergonomía en Series (`DetailScreen` y `SeriesManagementComponents`): eliminada la barra
+  inferior bajo el carrusel de capítulos; el botón **Marcar temporada vista / Temporada
+  vista** pasa al margen izquierdo bajo el título `Capítulos` (y se habilita pulsación larga
+  en chips de temporada); pulsar un capítulo abre directamente su panel centrado con
+  sinopsis breve, foco inicial en **Reproducir / Reanudar** y acceso inmediato a versiones
+  (`Auto / Pack / Capítulo`) y marcado de visto.
+
+### Corregido
+
+- *Shaking* en botones del Hero (`MasterFilmTrigger`, `CinemaOrbitDial`, `DetailScreen`):
+  eliminadas las animaciones de escala al enfocar (`1.02f` / `1.06f`) y limitado
+  `animateScrollTo(0)` a cuando el foco entra al Hero desde secciones inferiores.
+- Navegación en Ajustes (`SettingsScreen`): limitado `upRequester` únicamente al primer
+  elemento de la barra lateral (*Jellyfin*) para evitar que pulsar **Arriba** en las demás
+  categorías salte directamente al menú superior; fijada escala estática `1.0f`.
+
 ## [2.5.16] - 2026-12-04
 
 ### Corregido

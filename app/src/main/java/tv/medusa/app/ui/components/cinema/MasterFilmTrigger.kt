@@ -96,17 +96,11 @@ fun MasterFilmTrigger(
         effectiveShowIcon to effectiveShowText
     }
 
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.02f else 1.0f,
-        animationSpec = spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium),
-        label = "triggerScale"
-    )
-
     val cornerRadius = 10.dp
     val shape = RoundedCornerShape(cornerRadius)
 
     Box(
-        modifier = modifier.scale(scale)
+        modifier = modifier
     ) {
         Button(
             onClick = onClick,

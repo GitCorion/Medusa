@@ -223,8 +223,7 @@ fun SettingsScreen(
                         isSelected = uiState.activeCategory == 1,
                         onClick = { viewModel.selectCategory(1) },
                         focusColor = focusColor,
-                        focusContent = focusContent,
-                        upRequester = topBarSettingsFocusRequester
+                        focusContent = focusContent
                     )
 
                     TvSettingsNavRailItem(
@@ -233,8 +232,7 @@ fun SettingsScreen(
                         isSelected = uiState.activeCategory == 2,
                         onClick = { viewModel.selectCategory(2) },
                         focusColor = focusColor,
-                        focusContent = focusContent,
-                        upRequester = topBarSettingsFocusRequester
+                        focusContent = focusContent
                     )
 
                     TvSettingsNavRailItem(
@@ -243,8 +241,7 @@ fun SettingsScreen(
                         isSelected = uiState.activeCategory == 3,
                         onClick = { viewModel.selectCategory(3) },
                         focusColor = focusColor,
-                        focusContent = focusContent,
-                        upRequester = topBarSettingsFocusRequester
+                        focusContent = focusContent
                     )
 
                     TvSettingsNavRailItem(
@@ -253,8 +250,7 @@ fun SettingsScreen(
                         isSelected = uiState.activeCategory == 4,
                         onClick = { viewModel.selectCategory(4) },
                         focusColor = focusColor,
-                        focusContent = focusContent,
-                        upRequester = topBarSettingsFocusRequester
+                        focusContent = focusContent
                     )
 
                     TvSettingsNavRailItem(
@@ -263,8 +259,7 @@ fun SettingsScreen(
                         isSelected = uiState.activeCategory == 5,
                         onClick = { viewModel.selectCategory(5) },
                         focusColor = focusColor,
-                        focusContent = focusContent,
-                        upRequester = topBarSettingsFocusRequester
+                        focusContent = focusContent
                     )
 
                     TvSettingsNavRailItem(
@@ -273,8 +268,7 @@ fun SettingsScreen(
                         isSelected = uiState.activeCategory == 6,
                         onClick = { viewModel.selectCategory(6) },
                         focusColor = focusColor,
-                        focusContent = focusContent,
-                        upRequester = topBarSettingsFocusRequester
+                        focusContent = focusContent
                     )
 
                     TvSettingsNavRailItem(
@@ -283,8 +277,7 @@ fun SettingsScreen(
                         isSelected = uiState.activeCategory == 7,
                         onClick = { viewModel.selectCategory(7) },
                         focusColor = focusColor,
-                        focusContent = focusContent,
-                        upRequester = topBarSettingsFocusRequester
+                        focusContent = focusContent
                     )
                 }
 
@@ -1579,7 +1572,7 @@ private fun AboutCategory(
                 border = Border.None,
                 focusedBorder = Border(border = BorderStroke(1.5.dp, focusColor))
             ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f)
+            scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f)
         ) {
             Column(
                 modifier = Modifier
@@ -1628,7 +1621,7 @@ private fun AboutCategory(
                 border = Border.None,
                 focusedBorder = Border(border = BorderStroke(1.5.dp, focusColor))
             ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f)
+            scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f)
         ) {
             Column(
                 modifier = Modifier
@@ -1717,7 +1710,7 @@ private fun TvSettingsNavRailItem(
             ),
             focusedBorder = Border.None
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f)
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f)
     ) {
         Row(
             modifier = Modifier
@@ -1776,7 +1769,7 @@ private fun TvSettingRow(
                 border = Border.None,
                 focusedBorder = Border(border = BorderStroke(1.5.dp, focusColor))
             ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f)
+            scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f)
         ) {
             Row(
                 modifier = Modifier
@@ -1962,7 +1955,7 @@ private fun TvTraktListToggleRow(
             border = Border.None,
             focusedBorder = Border(border = BorderStroke(1.5.dp, focusColor))
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f)
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f)
     ) {
         Row(
             modifier = Modifier
@@ -2063,7 +2056,7 @@ private fun TvPlatformToggleRow(
             border = Border.None,
             focusedBorder = Border(border = BorderStroke(1.5.dp, focusColor))
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f)
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f)
     ) {
         Row(
             modifier = Modifier
