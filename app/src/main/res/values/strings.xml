@@ -783,4 +783,26 @@
     <string name="player_error_close">Cerrar error</string>
     <string name="medusa_remove_active_filter">Quitar este filtro</string>
 
+    <!-- Gestión avanzada de series, temporadas, episodios y versiones -->
+    <string name="detail_season_mark_watched">Marcar temporada vista</string>
+    <string name="detail_season_watched">Temporada vista</string>
+    <string name="detail_episode_choose_version">Elegir versión (Pack / Capítulo)</string>
+    <string name="detail_episode_versions_short">Versiones</string>
+    <string name="detail_episode_reset_progress">Reiniciar progreso</string>
+    <string name="detail_episode_open_detail">Ver ficha del capítulo</string>
+    <string name="detail_episode_hint_long_press">Mantén pulsado OK en un capítulo para más opciones</string>
+    <string name="detail_episode_versions_title">Versiones · %1$s</string>
+    <string name="detail_episode_versions_loading">Cargando versiones del capítulo…</string>
+    <string name="detail_episode_versions_empty">No hay versiones alternativas disponibles para este capítulo.</string>
+    <string name="detail_mark_series_watched">Marcar serie vista</string>
+    <string name="detail_series_watched">Serie vista</string>
+    <string name="version_scope_auto">AUTO</string>
+    <string name="version_scope_pack">PACK</string>
+    <string name="version_scope_episode">CAPÍTULO</string>
+    <string name="version_scope_group_auto">Selección automática</string>
+    <string name="version_scope_group_pack">Packs de temporada</string>
+    <string name="version_scope_group_episode">Capítulos individuales</string>
+    <string name="version_scope_group_other">Otras versiones</string>
+    <string name="version_unavailable">No disponible</string>
+
 </resources>

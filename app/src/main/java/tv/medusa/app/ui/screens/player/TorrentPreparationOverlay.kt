@@ -29,8 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import tv.medusa.app.data.remote.jellyfin.MediaVersionClassifier
+import tv.medusa.app.ui.components.ClassifiedVersionList
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -528,13 +528,11 @@ private fun VersionSelectorModal(
     onSelectVersion: (String) -> Unit,
     onClose: () -> Unit
 ) {
-    val firstItemFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        delay(80)
-        try {
-            firstItemFocusRequester.requestFocus()
-        } catch (_: Exception) {}
+    val classifiedVersions = remember(versions) {
+        MediaVersionClassifier.classifyAndOrderVersions(
+            sources = versions,
+            isSeriesContext = true
+        )
     }
 
     Box(
@@ -552,7 +550,7 @@ private fun VersionSelectorModal(
     ) {
         Box(
             modifier = Modifier
-                .width(480.dp)
+                .width(560.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color(0xF6090D18))
                 .border(1.dp, focusColor.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
@@ -595,87 +593,14 @@ private fun VersionSelectorModal(
                     )
                 }
 
-                // Lista de versiones
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 320.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(
-                        items = versions,
-                        key = { idx, v -> "ver_${v.id}_$idx" }
-                    ) { index, version ->
-                        val isSelected = version.id == currentMediaSourceId ||
-                                (currentMediaSourceId.isNullOrBlank() && index == 0)
-                        val label = version.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.torrent_version_n, index + 1)
-                        val container = version.container?.uppercase() ?: ""
-
-                        Surface(
-                            onClick = { onSelectVersion(version.id) },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = if (isSelected) focusColor.copy(alpha = 0.18f) else Color(0x12FFFFFF),
-                                focusedContainerColor = focusColor,
-                                focusedContentColor = focusContent
-                            ),
-                            border = ClickableSurfaceDefaults.border(
-                                border = Border(
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        if (isSelected) focusColor.copy(alpha = 0.45f) else tv.medusa.app.ui.theme.TvPalette.GlassSubtle
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
-                                ),
-                                focusedBorder = Border(
-                                    border = androidx.compose.foundation.BorderStroke(2.dp, focusColor),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                            ),
-                            modifier = Modifier
-                                .handleTouchClick { onSelectVersion(version.id) }
-                                .fillMaxWidth()
-                                .then(if (index == 0) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f, fill = false)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = if (isSelected) focusColor else Color.Transparent,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = label,
-                                        fontSize = 14.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                if (container.isNotBlank()) {
-                                    TvPill(
-                                        text = container,
-                                        containerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised,
-                                        textColor = tv.medusa.app.ui.theme.TvPalette.TextMuted
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                ClassifiedVersionList(
+                    versions = classifiedVersions,
+                    currentMediaSourceId = currentMediaSourceId,
+                    focusColor = focusColor,
+                    focusContent = focusContent,
+                    onSelectVersion = onSelectVersion,
+                    modifier = Modifier.heightIn(max = 360.dp)
+                )
             }
         }
     }

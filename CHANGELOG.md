@@ -10,6 +10,29 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.15] - 2026-12-04
+
+### Mejorado
+
+- Gestión de series frente a películas (`DetailScreen` y `DetailViewModel`): retirada la tira
+  genérica de versiones del Hero en series; las versiones se eligen y cargan bajo demanda por
+  episodio desde la barra rápida inferior o mediante pulsación larga (`onLongClick`) sobre
+  cualquier tarjeta de episodio.
+- Clasificación clara de fuentes (`MediaVersionClassifier` y selector compartido en detalle y
+  reproductor): agrupación e insignias diferenciadas para **Selección automática** (`AUTO`),
+  **Packs de temporada** (`PACK`) y **Capítulos individuales** (`CAPÍTULO`), además de
+  metadatos técnicos y tamaño.
+- Marcado de visto por temporada y episodio: progreso y check (`✓`) en cada chip de temporada,
+  botón **Marcar temporada vista / Temporada vista** junto a la cabecera de capítulos, menú
+  contextual de episodio (reproducir, reanudar, elegir versión, marcar visto, reiniciar
+  progreso y ver ficha) y refresco sincronizado de `NextUp` y progreso total de la serie.
+
+### Corregido
+
+- Contraste de foco y selección en Android TV: eliminada la anulación de color en chips de
+  versión/temporada y ajustado el contraste del icono, texto secundario e insignias en las
+  listas de versiones para que el elemento seleccionado siga siendo legible al enfocarse.
+
 ## [2.5.14] - 2026-12-04
 
 ### Corregido

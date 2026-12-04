@@ -3,12 +3,15 @@ package tv.medusa.app.ui.screens.detail
 import tv.medusa.app.data.local.ACCENT_CYAN
 import tv.medusa.app.data.local.DEFAULT_TMDB_API_KEY
 import tv.medusa.app.data.remote.NetworkClientFactory
+import tv.medusa.app.data.remote.jellyfin.ClassifiedMediaVersion
 import tv.medusa.app.data.remote.jellyfin.JellyfinApiService
 import tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder
 import tv.medusa.app.data.remote.jellyfin.JellyfinMediaSourceDto
 import tv.medusa.app.data.remote.jellyfin.JellyfinPlaybackSourceResolver
+import tv.medusa.app.data.remote.jellyfin.MediaVersionClassifier
 import tv.medusa.app.data.remote.jellyfin.MedusaVersionDto
 import tv.medusa.app.data.remote.jellyfin.MedusaVersionNegotiation
+import tv.medusa.app.domain.usecase.GetHomeFeedUseCase
 import tv.medusa.app.data.remote.tmdb.TmdbApiService
 import tv.medusa.app.data.remote.ApiConfig
 import tv.medusa.app.data.repository.buildJellyfinAuthHeader
@@ -42,6 +45,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class EpisodeVersionsUiState(
+    val episode: EpisodeItem,
+    val isLoading: Boolean = true,
+    val versions: List<ClassifiedMediaVersion> = emptyList(),
+    val selectedVersionId: String? = null,
+    val errorMessage: String? = null
+)
+
 sealed interface DetailUiState {
     data object Loading : DetailUiState
     data class Success(
@@ -69,9 +80,12 @@ sealed interface DetailUiState {
         val isCollection: Boolean = false,
         val playedEpisodes: Int? = null,
         val availableVersions: List<JellyfinMediaSourceDto> = emptyList(),
+        val classifiedVersions: List<ClassifiedMediaVersion> = emptyList(),
         val medusaVersions: List<MedusaVersionDto> = emptyList(),
         val selectedVersionId: String? = null,
-        val recommendedVersionId: String? = null
+        val recommendedVersionId: String? = null,
+        val selectedEpisodeVersions: Map<String, String> = emptyMap(),
+        val episodeVersionsModal: EpisodeVersionsUiState? = null
     ) : DetailUiState
     data class Error(val message: String) : DetailUiState
 }
@@ -347,6 +361,11 @@ class DetailViewModel @Inject constructor(
                         val episodes = if (selectedSeasonId != null) {
                             mediaRepository.getEpisodes(baseUrl, prefs.jellyfinUserId, token, finalEntity.id, selectedSeasonId)
                         } else emptyList()
+                        val syncedSeasons = SeriesDetailStateHelper.syncSeasonCountsFromEpisodes(
+                            seasons = seasons,
+                            seasonId = selectedSeasonId,
+                            episodes = episodes
+                        )
                         val nextUpEpisode = nextUp ?: episodes.firstOrNull()
                         val episodeStats = episodeStatsDeferred.await()
                         val seriesStatus = statusDeferred.await()
@@ -364,23 +383,13 @@ class DetailViewModel @Inject constructor(
                                 entity = updatedEntity,
                                 playedEpisodes = playedCount,
                                 seriesStatus = seriesStatus,
-                                seasons = seasons,
+                                seasons = syncedSeasons,
                                 episodes = episodes,
                                 selectedSeasonId = selectedSeasonId,
                                 nextUpEpisode = nextUpEpisode,
                                 isLoadingEpisodes = false,
                                 isPlayed = updatedEntity.isEffectiveSeriesPlayed()
                             )
-                        }
-                        nextUpEpisode?.id?.let { targetEpId ->
-                            launch {
-                                loadPlayableVersions(
-                                    targetItemId = targetEpId,
-                                    baseUrl = baseUrl,
-                                    userId = prefs.jellyfinUserId,
-                                    token = token
-                                )
-                            }
                         }
                     }
                 } else if (isTv && finalEntity.type.equals("Episode", ignoreCase = true) && !finalEntity.seriesId.isNullOrBlank()) {
@@ -389,7 +398,8 @@ class DetailViewModel @Inject constructor(
                             targetItemId = finalEntity.id,
                             baseUrl = baseUrl,
                             userId = prefs.jellyfinUserId,
-                            token = token
+                            token = token,
+                            isSeriesContext = true
                         )
                     }
                     launch {
@@ -400,9 +410,14 @@ class DetailViewModel @Inject constructor(
                         val episodes = if (selectedSeasonId != null) {
                             mediaRepository.getEpisodes(baseUrl, prefs.jellyfinUserId, token, sId, selectedSeasonId)
                         } else emptyList()
+                        val syncedSeasons = SeriesDetailStateHelper.syncSeasonCountsFromEpisodes(
+                            seasons = seasons,
+                            seasonId = selectedSeasonId,
+                            episodes = episodes
+                        )
                         (_uiState.value as? DetailUiState.Success)?.let { curr ->
                             _uiState.value = curr.copy(
-                                seasons = seasons,
+                                seasons = syncedSeasons,
                                 episodes = episodes,
                                 selectedSeasonId = selectedSeasonId,
                                 isLoadingEpisodes = false
@@ -415,7 +430,8 @@ class DetailViewModel @Inject constructor(
                             targetItemId = finalEntity.id,
                             baseUrl = baseUrl,
                             userId = prefs.jellyfinUserId,
-                            token = token
+                            token = token,
+                            isSeriesContext = false
                         )
                     }
                 }
@@ -505,25 +521,140 @@ class DetailViewModel @Inject constructor(
         }
     }
 
+    private data class PlayableVersionsPayload(
+        val availableVersions: List<JellyfinMediaSourceDto>,
+        val classifiedVersions: List<ClassifiedMediaVersion>,
+        val medusaVersions: List<MedusaVersionDto>,
+        val recommendedVersionId: String?,
+        val defaultVersionId: String?
+    )
+
+    private val episodeVersionsCache = mutableMapOf<String, PlayableVersionsPayload>()
+
     fun selectVersion(mediaSourceId: String) {
         val curr = _uiState.value as? DetailUiState.Success ?: return
         if (curr.availableVersions.none { it.id == mediaSourceId }) return
         _uiState.value = curr.copy(selectedVersionId = mediaSourceId)
     }
 
+    fun selectEpisodeVersion(episodeId: String, mediaSourceId: String) {
+        val curr = _uiState.value as? DetailUiState.Success ?: return
+        _uiState.value = curr.copy(
+            selectedEpisodeVersions = curr.selectedEpisodeVersions + (episodeId to mediaSourceId),
+            episodeVersionsModal = curr.episodeVersionsModal?.takeIf { it.episode.id == episodeId }
+                ?.copy(selectedVersionId = mediaSourceId)
+        )
+    }
+
+    fun openEpisodeVersions(episode: EpisodeItem) {
+        val curr = _uiState.value as? DetailUiState.Success ?: return
+        val existingSelection = curr.selectedEpisodeVersions[episode.id]
+        val cached = episodeVersionsCache[episode.id]
+        if (cached != null) {
+            _uiState.value = curr.copy(
+                episodeVersionsModal = EpisodeVersionsUiState(
+                    episode = episode,
+                    isLoading = false,
+                    versions = cached.classifiedVersions,
+                    selectedVersionId = existingSelection ?: cached.defaultVersionId ?: cached.recommendedVersionId
+                )
+            )
+            return
+        }
+
+        _uiState.value = curr.copy(
+            episodeVersionsModal = EpisodeVersionsUiState(
+                episode = episode,
+                isLoading = true,
+                selectedVersionId = existingSelection
+            )
+        )
+
+        viewModelScope.launch {
+            val prefs = userPreferencesRepository.userPreferencesFlow.first()
+            val payload = fetchPlayableVersions(
+                targetItemId = episode.id,
+                baseUrl = prefs.jellyfinServerUrl,
+                userId = prefs.jellyfinUserId,
+                token = prefs.jellyfinAccessToken,
+                isSeriesContext = true
+            )
+            (_uiState.value as? DetailUiState.Success)?.let { latest ->
+                if (latest.episodeVersionsModal?.episode?.id != episode.id) return@let
+                if (payload != null) {
+                    episodeVersionsCache[episode.id] = payload
+                    val selectedId = latest.selectedEpisodeVersions[episode.id]
+                        ?: payload.defaultVersionId
+                        ?: payload.recommendedVersionId
+                    _uiState.value = latest.copy(
+                        episodeVersionsModal = latest.episodeVersionsModal.copy(
+                            isLoading = false,
+                            versions = payload.classifiedVersions,
+                            selectedVersionId = selectedId,
+                            errorMessage = null
+                        )
+                    )
+                } else {
+                    _uiState.value = latest.copy(
+                        episodeVersionsModal = latest.episodeVersionsModal.copy(
+                            isLoading = false,
+                            errorMessage = context.getString(R.string.detail_episode_versions_empty)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissEpisodeVersions() {
+        val curr = _uiState.value as? DetailUiState.Success ?: return
+        if (curr.episodeVersionsModal == null) return
+        _uiState.value = curr.copy(episodeVersionsModal = null)
+    }
+
     private suspend fun loadPlayableVersions(
         targetItemId: String,
         baseUrl: String,
         userId: String,
-        token: String
+        token: String,
+        isSeriesContext: Boolean
     ) {
-        if (targetItemId.isBlank() || baseUrl.isBlank() || userId.isBlank()) return
-        runCatching {
+        val payload = fetchPlayableVersions(
+            targetItemId = targetItemId,
+            baseUrl = baseUrl,
+            userId = userId,
+            token = token,
+            isSeriesContext = isSeriesContext
+        ) ?: return
+
+        (_uiState.value as? DetailUiState.Success)?.let { curr ->
+            val keptSelection = curr.selectedVersionId?.takeIf { sel ->
+                payload.availableVersions.any { it.id == sel }
+            }
+            _uiState.value = curr.copy(
+                availableVersions = payload.availableVersions,
+                classifiedVersions = payload.classifiedVersions,
+                medusaVersions = payload.medusaVersions,
+                recommendedVersionId = payload.recommendedVersionId,
+                selectedVersionId = keptSelection ?: payload.defaultVersionId
+            )
+        }
+    }
+
+    private suspend fun fetchPlayableVersions(
+        targetItemId: String,
+        baseUrl: String,
+        userId: String,
+        token: String,
+        isSeriesContext: Boolean
+    ): PlayableVersionsPayload? {
+        if (targetItemId.isBlank() || baseUrl.isBlank() || userId.isBlank()) return null
+        return runCatching {
             val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
             val authHeader = buildJellyfinAuthHeader(token = token)
             val detail = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = targetItemId)
             val sources = detail.mediaSources
-            if (sources.isEmpty()) return@runCatching
+            if (sources.isEmpty()) return@runCatching null
 
             val supports4K = withContext(Dispatchers.Default) { JellyfinDeviceProfileBuilder.supportsDevice4kHevc() }
             val supportsDv = withContext(Dispatchers.Default) { JellyfinDeviceProfileBuilder.supportsDeviceDolbyVision() }
@@ -573,22 +704,32 @@ class DetailViewModel @Inject constructor(
                         supportsDolbyVision = supportsDv
                     )?.id
             val defaultId = if (isCatalog) mainStrmId else recommendedId
+            val classified = MediaVersionClassifier.classifyAndOrderVersions(
+                sources = orderedSources,
+                medusaVersions = medusaStatus?.versions ?: emptyList(),
+                recommendedVersionId = recommendedId,
+                supports4K = supports4K,
+                supportsDolbyVision = supportsDv,
+                isSeriesContext = isSeriesContext
+            )
 
-            (_uiState.value as? DetailUiState.Success)?.let { curr ->
-                val keptSelection = curr.selectedVersionId?.takeIf { sel -> orderedSources.any { it.id == sel } }
-                _uiState.value = curr.copy(
-                    availableVersions = orderedSources,
-                    medusaVersions = medusaStatus?.versions ?: emptyList(),
-                    recommendedVersionId = recommendedId,
-                    selectedVersionId = keptSelection ?: defaultId
-                )
-            }
-        }
+            PlayableVersionsPayload(
+                availableVersions = orderedSources,
+                classifiedVersions = classified,
+                medusaVersions = medusaStatus?.versions ?: emptyList(),
+                recommendedVersionId = recommendedId,
+                defaultVersionId = defaultId
+            )
+        }.getOrNull()
     }
 
     fun selectSeason(seasonId: String) {
         val state = _uiState.value as? DetailUiState.Success ?: return
         if (state.selectedSeasonId == seasonId) return
+
+        val seriesTargetId = if (state.entity.type.equals("Episode", ignoreCase = true) && !state.entity.seriesId.isNullOrBlank()) {
+            state.entity.seriesId
+        } else state.entity.id
 
         _uiState.value = state.copy(selectedSeasonId = seasonId, isLoadingEpisodes = true)
         viewModelScope.launch {
@@ -598,13 +739,21 @@ class DetailViewModel @Inject constructor(
                     serverUrl = prefs.jellyfinServerUrl,
                     userId = prefs.jellyfinUserId,
                     token = prefs.jellyfinAccessToken,
-                    seriesId = state.entity.id,
+                    seriesId = seriesTargetId,
                     seasonId = seasonId
                 )
-                _uiState.value = (_uiState.value as? DetailUiState.Success)?.copy(
-                    episodes = episodes,
-                    isLoadingEpisodes = false
-                ) ?: _uiState.value
+                (_uiState.value as? DetailUiState.Success)?.let { curr ->
+                    val syncedSeasons = SeriesDetailStateHelper.syncSeasonCountsFromEpisodes(
+                        seasons = curr.seasons,
+                        seasonId = seasonId,
+                        episodes = episodes
+                    )
+                    _uiState.value = curr.copy(
+                        seasons = syncedSeasons,
+                        episodes = episodes,
+                        isLoadingEpisodes = false
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.value = (_uiState.value as? DetailUiState.Success)?.copy(isLoadingEpisodes = false) ?: _uiState.value
             }
@@ -645,34 +794,187 @@ class DetailViewModel @Inject constructor(
     fun togglePlayed() {
         val state = _uiState.value as? DetailUiState.Success ?: return
         val newPlayedStatus = !state.isPlayed
-        val updatedEntity = state.entity.copy(
-            isPlayed = newPlayedStatus,
-            playbackPositionTicks = 0L,
-            unplayedItemCount = if (newPlayedStatus) 0 else state.entity.totalItemCount
-        )
-        _uiState.value = state.copy(
-            isPlayed = newPlayedStatus,
-            entity = updatedEntity
-        )
+        val isSeries = state.entity.type.equals("Series", ignoreCase = true)
+        val optimisticState = if (isSeries) {
+            SeriesDetailStateHelper.applySeriesPlayed(state, newPlayedStatus)
+        } else {
+            val updatedEntity = state.entity.copy(
+                isPlayed = newPlayedStatus,
+                playbackPositionTicks = 0L,
+                unplayedItemCount = if (newPlayedStatus) 0 else state.entity.totalItemCount
+            )
+            state.copy(isPlayed = newPlayedStatus, entity = updatedEntity)
+        }
+        _uiState.value = optimisticState
 
         viewModelScope.launch {
             try {
                 val prefs = userPreferencesRepository.userPreferencesFlow.first()
-                mediaRepository.togglePlayed(
+                val episodeIdsInView = if (isSeries) state.episodes.flatMap { it.duplicateIds } else emptyList()
+                mediaRepository.toggleItemsPlayed(
                     serverUrl = prefs.jellyfinServerUrl,
                     userId = prefs.jellyfinUserId,
                     token = prefs.jellyfinAccessToken,
-                    itemId = state.entity.id,
+                    remoteIds = listOf(state.entity.id),
+                    localIdsToSync = listOf(state.entity.id) + episodeIdsInView,
                     makePlayed = newPlayedStatus
-                )
+                ).getOrThrow()
+                if (isSeries) {
+                    refreshSeriesProgressFromServer(state.entity.id, state.selectedSeasonId)
+                } else {
+                    invalidateHomeCaches()
+                }
             } catch (e: Exception) {
-                // Revert on error
-                _uiState.value = state.copy(
-                    isPlayed = !newPlayedStatus,
-                    entity = state.entity
+                _uiState.value = state
+            }
+        }
+    }
+
+    fun toggleSeasonPlayed(seasonId: String) {
+        val state = _uiState.value as? DetailUiState.Success ?: return
+        val targetSeason = state.seasons.firstOrNull { it.id == seasonId } ?: return
+        val makePlayed = !targetSeason.isPlayed
+        _uiState.value = SeriesDetailStateHelper.applySeasonPlayed(state, seasonId, makePlayed)
+
+        val seriesTargetId = if (state.entity.type.equals("Episode", ignoreCase = true) && !state.entity.seriesId.isNullOrBlank()) {
+            state.entity.seriesId
+        } else state.entity.id
+
+        viewModelScope.launch {
+            try {
+                val prefs = userPreferencesRepository.userPreferencesFlow.first()
+                val episodeIdsInSeason = if (state.selectedSeasonId == seasonId) {
+                    state.episodes.flatMap { it.duplicateIds }
+                } else emptyList()
+                mediaRepository.toggleItemsPlayed(
+                    serverUrl = prefs.jellyfinServerUrl,
+                    userId = prefs.jellyfinUserId,
+                    token = prefs.jellyfinAccessToken,
+                    remoteIds = listOf(seasonId),
+                    localIdsToSync = listOf(seasonId) + episodeIdsInSeason,
+                    makePlayed = makePlayed
+                ).getOrThrow()
+                refreshSeriesProgressFromServer(seriesTargetId, state.selectedSeasonId)
+            } catch (e: Exception) {
+                _uiState.value = state
+            }
+        }
+    }
+
+    fun toggleEpisodePlayed(episode: EpisodeItem) {
+        val state = _uiState.value as? DetailUiState.Success ?: return
+        val makePlayed = !episode.isPlayed
+        _uiState.value = SeriesDetailStateHelper.applyEpisodePlayed(state, episode, makePlayed)
+
+        val seriesTargetId = if (state.entity.type.equals("Episode", ignoreCase = true) && !state.entity.seriesId.isNullOrBlank()) {
+            state.entity.seriesId
+        } else state.entity.id
+
+        viewModelScope.launch {
+            try {
+                val prefs = userPreferencesRepository.userPreferencesFlow.first()
+                val targetIds = episode.duplicateIds.ifEmpty { listOf(episode.id) }
+                mediaRepository.toggleItemsPlayed(
+                    serverUrl = prefs.jellyfinServerUrl,
+                    userId = prefs.jellyfinUserId,
+                    token = prefs.jellyfinAccessToken,
+                    remoteIds = targetIds,
+                    localIdsToSync = targetIds,
+                    makePlayed = makePlayed
+                ).getOrThrow()
+                refreshSeriesProgressFromServer(seriesTargetId, state.selectedSeasonId)
+            } catch (e: Exception) {
+                _uiState.value = state
+            }
+        }
+    }
+
+    fun clearEpisodeProgress(episode: EpisodeItem) {
+        val state = _uiState.value as? DetailUiState.Success ?: return
+        _uiState.value = SeriesDetailStateHelper.applyEpisodeProgressCleared(state, episode)
+
+        val seriesTargetId = if (state.entity.type.equals("Episode", ignoreCase = true) && !state.entity.seriesId.isNullOrBlank()) {
+            state.entity.seriesId
+        } else state.entity.id
+
+        viewModelScope.launch {
+            try {
+                val prefs = userPreferencesRepository.userPreferencesFlow.first()
+                for (epId in episode.duplicateIds.ifEmpty { listOf(episode.id) }) {
+                    mediaRepository.clearPlaybackPosition(
+                        serverUrl = prefs.jellyfinServerUrl,
+                        userId = prefs.jellyfinUserId,
+                        token = prefs.jellyfinAccessToken,
+                        itemId = epId
+                    )
+                }
+                refreshSeriesProgressFromServer(seriesTargetId, state.selectedSeasonId)
+            } catch (e: Exception) {
+                _uiState.value = state
+            }
+        }
+    }
+
+    private suspend fun refreshSeriesProgressFromServer(seriesId: String, selectedSeasonId: String?) {
+        invalidateHomeCaches()
+        val prefs = userPreferencesRepository.userPreferencesFlow.first()
+        val baseUrl = prefs.jellyfinServerUrl
+        val userId = prefs.jellyfinUserId
+        val token = prefs.jellyfinAccessToken
+        if (baseUrl.isBlank() || userId.isBlank() || token.isBlank()) return
+
+        runCatching {
+            val seasonsDeferred = viewModelScope.async {
+                mediaRepository.getSeasons(baseUrl, userId, token, seriesId)
+            }
+            val statsDeferred = viewModelScope.async {
+                mediaRepository.getSeriesEpisodeStats(baseUrl, userId, token, seriesId)
+            }
+            val nextUpDeferred = viewModelScope.async {
+                mediaRepository.getNextUpEpisode(baseUrl, userId, token, seriesId)
+            }
+            val episodesDeferred = viewModelScope.async {
+                if (!selectedSeasonId.isNullOrBlank()) {
+                    mediaRepository.getEpisodes(baseUrl, userId, token, seriesId, selectedSeasonId)
+                } else null
+            }
+
+            val seasons = seasonsDeferred.await()
+            val stats = statsDeferred.await()
+            val nextUp = nextUpDeferred.await()
+            val episodes = episodesDeferred.await()
+
+            (_uiState.value as? DetailUiState.Success)?.let { curr ->
+                val resolvedEpisodes = episodes ?: curr.episodes
+                val syncedSeasons = SeriesDetailStateHelper.syncSeasonCountsFromEpisodes(
+                    seasons = seasons.ifEmpty { curr.seasons },
+                    seasonId = curr.selectedSeasonId,
+                    episodes = resolvedEpisodes
+                )
+                val isSeries = curr.entity.type.equals("Series", ignoreCase = true)
+                val updatedEntity = if (isSeries && stats != null) {
+                    curr.entity.copy(
+                        totalItemCount = stats.totalUniqueEpisodes,
+                        unplayedItemCount = stats.unplayedUniqueEpisodes,
+                        isPlayed = stats.unplayedUniqueEpisodes == 0 && stats.totalUniqueEpisodes > 0
+                    )
+                } else curr.entity
+
+                _uiState.value = curr.copy(
+                    entity = updatedEntity,
+                    playedEpisodes = if (isSeries && stats != null) stats.playedUniqueEpisodes else curr.playedEpisodes,
+                    seasons = syncedSeasons,
+                    episodes = resolvedEpisodes,
+                    nextUpEpisode = nextUp ?: if (!updatedEntity.isPlayed) resolvedEpisodes.firstOrNull { !it.isPlayed } else null,
+                    isPlayed = if (isSeries) updatedEntity.isEffectiveSeriesPlayed() else curr.isPlayed
                 )
             }
         }
+    }
+
+    private fun invalidateHomeCaches() {
+        GetHomeFeedUseCase.invalidateFeedCache()
+        MediaRepository.invalidateServerCaches()
     }
 
     private fun JellyfinMediaEntity.toMediaItem(baseUrl: String, token: String, source: MediaSource): MediaItem {

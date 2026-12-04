@@ -784,4 +784,26 @@
     <string name="player_error_close">Close error</string>
     <string name="medusa_remove_active_filter">Remove this filter</string>
 
+    <!-- Series, seasons, episodes and version management -->
+    <string name="detail_season_mark_watched">Mark season watched</string>
+    <string name="detail_season_watched">Season watched</string>
+    <string name="detail_episode_choose_version">Choose version (Pack / Episode)</string>
+    <string name="detail_episode_versions_short">Versions</string>
+    <string name="detail_episode_reset_progress">Reset progress</string>
+    <string name="detail_episode_open_detail">View episode details</string>
+    <string name="detail_episode_hint_long_press">Hold OK on an episode for more options</string>
+    <string name="detail_episode_versions_title">Versions · %1$s</string>
+    <string name="detail_episode_versions_loading">Loading episode versions…</string>
+    <string name="detail_episode_versions_empty">No alternative versions available for this episode.</string>
+    <string name="detail_mark_series_watched">Mark series watched</string>
+    <string name="detail_series_watched">Series watched</string>
+    <string name="version_scope_auto">AUTO</string>
+    <string name="version_scope_pack">PACK</string>
+    <string name="version_scope_episode">EPISODE</string>
+    <string name="version_scope_group_auto">Automatic selection</string>
+    <string name="version_scope_group_pack">Season packs</string>
+    <string name="version_scope_group_episode">Single episodes</string>
+    <string name="version_scope_group_other">Other versions</string>
+    <string name="version_unavailable">Unavailable</string>
+
 </resources>

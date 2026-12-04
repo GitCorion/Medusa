@@ -122,7 +122,7 @@ interface JellyfinApiService {
         @Header("Authorization") authHeader: String,
         @Path("seriesId") seriesId: String,
         @Query("UserId") userId: String,
-        @Query("Fields") fields: String = "ItemCounts,PrimaryImageTag,Overview"
+        @Query("Fields") fields: String = "ItemCounts,PrimaryImageTag,Overview,UserData,RecursiveItemCount"
     ): JellyfinItemsResponse
 
     @GET("Shows/{seriesId}/Episodes")

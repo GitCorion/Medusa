@@ -438,15 +438,37 @@ class JellyfinMediaRemoteRepository(
         }
     }
 
-    suspend fun togglePlayed(serverUrl: String, userId: String, token: String, itemId: String, makePlayed: Boolean): Result<Boolean> {
+    suspend fun togglePlayed(serverUrl: String, userId: String, token: String, itemId: String, makePlayed: Boolean): Result<Boolean> =
+        toggleItemsPlayed(
+            serverUrl = serverUrl,
+            userId = userId,
+            token = token,
+            remoteIds = listOf(itemId),
+            localIdsToSync = listOf(itemId),
+            makePlayed = makePlayed
+        )
+
+    suspend fun toggleItemsPlayed(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        remoteIds: List<String>,
+        localIdsToSync: List<String> = remoteIds,
+        makePlayed: Boolean
+    ): Result<Boolean> {
         return runCatching {
-            if (serverUrl.isNotBlank() && token.isNotBlank() && userId.isNotBlank()) {
+            val uniqueRemoteIds = remoteIds.filter { it.isNotBlank() }.distinct()
+            if (serverUrl.isNotBlank() && token.isNotBlank() && userId.isNotBlank() && uniqueRemoteIds.isNotEmpty()) {
                 val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
                 val authHeader = buildJellyfinAuthHeader(token = token)
-                if (makePlayed) api.markPlayed(authHeader, userId, itemId)
-                else api.unmarkPlayed(authHeader, userId, itemId)
+                for (id in uniqueRemoteIds) {
+                    if (makePlayed) api.markPlayed(authHeader, userId, id)
+                    else api.unmarkPlayed(authHeader, userId, id)
+                }
             }
-            jellyfinDao.updatePlayedStatus(itemId, makePlayed)
+            for (localId in localIdsToSync.filter { it.isNotBlank() }.distinct()) {
+                jellyfinDao.updatePlayedStatus(localId, makePlayed)
+            }
             MediaCaches.invalidateServerCaches()
             makePlayed
         }
@@ -677,10 +699,16 @@ class JellyfinMediaRemoteRepository(
                 val defaultName = appContext?.let {
                     if (seasonNum == 0) it.getString(R.string.season_specials) else it.getString(R.string.season_default, seasonNum)
                 } ?: ""
+                val epCount = (item.effectiveItemCount ?: 0).coerceAtLeast(0)
+                val unplayedCount = item.userData?.unplayedItemCount
+                val played = item.userData?.isPlayed == true || (epCount > 0 && unplayedCount == 0)
                 SeasonItem(
                     id = item.id,
                     name = item.name ?: defaultName,
-                    seasonNumber = seasonNum
+                    seasonNumber = seasonNum,
+                    episodeCount = epCount,
+                    unplayedEpisodeCount = unplayedCount,
+                    isPlayed = played
                 )
             }.sortedWith(compareBy({ if (it.seasonNumber == 0) 9999 else it.seasonNumber }))
         }.getOrDefault(emptyList())
@@ -805,7 +833,9 @@ class JellyfinMediaRemoteRepository(
                     imageUrl = imageUrl,
                     durationMinutes = durationMin,
                     isPlayed = item.userData?.isPlayed ?: false,
-                    playbackPositionTicks = item.userData?.playbackPositionTicks ?: 0L
+                    playbackPositionTicks = item.userData?.playbackPositionTicks ?: 0L,
+                    runTimeTicks = item.runTimeTicks,
+                    duplicateIds = listOf(item.id)
                 )
             }
 
@@ -836,7 +866,9 @@ class JellyfinMediaRemoteRepository(
                             playbackPositionTicks = maxTicks,
                             overview = cleanTitleItem.overview ?: duplicates.firstNotNullOfOrNull { it.overview },
                             imageUrl = cleanTitleItem.imageUrl ?: duplicates.firstNotNullOfOrNull { it.imageUrl },
-                            durationMinutes = cleanTitleItem.durationMinutes ?: duplicates.firstNotNullOfOrNull { it.durationMinutes }
+                            durationMinutes = cleanTitleItem.durationMinutes ?: duplicates.firstNotNullOfOrNull { it.durationMinutes },
+                            runTimeTicks = cleanTitleItem.runTimeTicks ?: duplicates.firstNotNullOfOrNull { it.runTimeTicks },
+                            duplicateIds = duplicates.map { it.id }.distinct()
                         )
                     }
                 }

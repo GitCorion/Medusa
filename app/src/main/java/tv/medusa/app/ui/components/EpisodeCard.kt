@@ -63,6 +63,8 @@ import tv.medusa.app.ui.theme.TvPill
 fun EpisodeCard(
     episode: EpisodeItem,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    onFocus: () -> Unit = {},
     accentColor: String = ACCENT_CYAN,
     modifier: Modifier = Modifier
 ) {
@@ -76,6 +78,7 @@ fun EpisodeCard(
 
     Card(
         onClick = onClick,
+        onLongClick = onLongClick,
         colors = CardDefaults.colors(
             containerColor = Color(0xFF0C1017),
             focusedContainerColor = Color(0xFF141B26)
@@ -90,10 +93,13 @@ fun EpisodeCard(
             )
         ),
         modifier = modifier
-            .handleTouchClick { onClick() }
+            .handleTouchClick(onLongClick = onLongClick, onClick = onClick)
             .width(230.dp)
             .zIndex(if (isFocused) 10f else 0f)
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged {
+                isFocused = it.isFocused
+                if (it.isFocused) onFocus()
+            }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Thumbnail
@@ -173,7 +179,8 @@ fun EpisodeCard(
 
                 // Progress bar
                 if (!episode.isPlayed && episode.playbackPositionTicks > 0) {
-                    val durationTicks = episode.durationMinutes?.let { it.toLong() * 600_000_000L }
+                    val durationTicks = episode.runTimeTicks?.takeIf { it > 0L }
+                        ?: episode.durationMinutes?.let { it.toLong() * 600_000_000L }
                     val progressFraction = if (durationTicks != null && durationTicks > 0L) {
                         (episode.playbackPositionTicks.toFloat() / durationTicks.toFloat()).coerceIn(0.05f, 0.98f)
                     } else 0.40f

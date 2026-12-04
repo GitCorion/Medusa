@@ -69,8 +69,18 @@ data class SeasonItem(
     val id: String,
     val name: String,
     val seasonNumber: Int,
-    val episodeCount: Int = 0
-)
+    val episodeCount: Int = 0,
+    val unplayedEpisodeCount: Int? = null,
+    val isPlayed: Boolean = false
+) {
+    val playedEpisodeCount: Int
+        get() = when {
+            episodeCount > 0 && unplayedEpisodeCount != null ->
+                (episodeCount - unplayedEpisodeCount).coerceIn(0, episodeCount)
+            isPlayed && episodeCount > 0 -> episodeCount
+            else -> 0
+        }
+}
 
 @Immutable
 data class EpisodeItem(
@@ -82,7 +92,9 @@ data class EpisodeItem(
     val imageUrl: String? = null,
     val durationMinutes: Int? = null,
     val isPlayed: Boolean = false,
-    val playbackPositionTicks: Long = 0L
+    val playbackPositionTicks: Long = 0L,
+    val runTimeTicks: Long? = null,
+    val duplicateIds: List<String> = listOf(id)
 ) {
     val displayCode: String get() = "T${seasonNumber}:E${episodeNumber}"
     val formattedDuration: String? get() = durationMinutes?.takeIf { it > 0 }?.let { "$it min" }

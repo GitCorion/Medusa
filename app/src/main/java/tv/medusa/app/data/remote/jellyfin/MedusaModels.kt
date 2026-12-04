@@ -102,7 +102,9 @@ data class MedusaVersionDto(
     @SerialName("dolby_vision") val dolbyVision: Boolean = false,
     @SerialName("available") val available: Boolean = false,
     @SerialName("compatible") val compatible: Boolean = true,
-    @SerialName("recommended") val recommended: Boolean = false
+    @SerialName("recommended") val recommended: Boolean = false,
+    @SerialName("is_pack") val isPack: Boolean? = null,
+    @SerialName("scope") val scope: String? = null
 )
 
 /** Resultado de la negociación de versiones que el plugin devuelve junto al estado. */

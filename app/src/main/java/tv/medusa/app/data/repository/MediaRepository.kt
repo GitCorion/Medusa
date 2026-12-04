@@ -192,6 +192,16 @@ class MediaRepository(
     suspend fun togglePlayed(serverUrl: String, userId: String, token: String, itemId: String, makePlayed: Boolean): Result<Boolean> =
         jellyfinRemote.togglePlayed(serverUrl, userId, token, itemId, makePlayed)
 
+    suspend fun toggleItemsPlayed(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        remoteIds: List<String>,
+        localIdsToSync: List<String> = remoteIds,
+        makePlayed: Boolean
+    ): Result<Boolean> =
+        jellyfinRemote.toggleItemsPlayed(serverUrl, userId, token, remoteIds, localIdsToSync, makePlayed)
+
     suspend fun clearPlaybackPosition(serverUrl: String, userId: String, token: String, itemId: String): Result<Unit> =
         jellyfinRemote.clearPlaybackPosition(serverUrl, userId, token, itemId)
 
