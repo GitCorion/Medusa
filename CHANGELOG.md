@@ -10,6 +10,19 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.14] - 2026-12-04
+
+### Corregido
+
+- Overlay de preparación de torrents (`TorrentPreparationOverlay`): la alternativa rápida de
+  versión ya no aparece ni recibe el foco al iniciar una carga normal (solo se ofrece ante
+  error, fuente no disponible o 10 s sin progreso) y se ignoran pulsaciones duplicadas en
+  curso para evitar descargas accidentales en el servidor.
+- Diseño del overlay en Android TV: ampliado el contenedor, sustituida la fila de acciones
+  por `FlowRow` con ancho máximo para la alternativa y texto de botones en una sola línea
+  para evitar que «Cancelar» se parta en vertical; añadida pastilla de fase y tarjeta
+  translúcida con motivo, barra de progreso y tiempo estimado restante (`ETA`).
+
 ## [2.5.13] - 2026-12-04
 
 ### Corregido

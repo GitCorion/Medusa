@@ -279,4 +279,48 @@ class TorrentBufferMathTest {
             )
         )
     }
+
+    @Test
+    fun `shouldOfferQuickAlternative no muestra alternativa al iniciar carga normal`() {
+        assertFalse(
+            shouldOfferQuickAlternative(
+                isError = false,
+                isUnavailable = false,
+                isZeroProgressFor10s = false,
+                recommendedMediaSourceId = "alt-ms-1"
+            )
+        )
+        assertTrue(
+            shouldOfferQuickAlternative(
+                isError = false,
+                isUnavailable = false,
+                isZeroProgressFor10s = true,
+                recommendedMediaSourceId = "alt-ms-1"
+            )
+        )
+        assertTrue(
+            shouldOfferQuickAlternative(
+                isError = false,
+                isUnavailable = true,
+                isZeroProgressFor10s = false,
+                recommendedMediaSourceId = "alt-ms-1"
+            )
+        )
+        assertTrue(
+            shouldOfferQuickAlternative(
+                isError = true,
+                isUnavailable = false,
+                isZeroProgressFor10s = false,
+                recommendedMediaSourceId = "alt-ms-1"
+            )
+        )
+        assertFalse(
+            shouldOfferQuickAlternative(
+                isError = true,
+                isUnavailable = true,
+                isZeroProgressFor10s = true,
+                recommendedMediaSourceId = null
+            )
+        )
+    }
 }

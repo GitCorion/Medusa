@@ -8,12 +8,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,8 +28,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -83,7 +88,7 @@ import tv.medusa.app.ui.theme.TextSecondary
  * - Medidores precisos de búfer contiguo, velocidad y ETA
  * - Selector integrado de versiones / releases si hay más de una fuente disponible
  */
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TorrentPreparationOverlay(
     state: TorrentOverlayUiState,
@@ -95,8 +100,24 @@ fun TorrentPreparationOverlay(
     modifier: Modifier = Modifier
 ) {
     var showVersionSelector by remember { mutableStateOf(false) }
+    var versionSelectionInFlight by remember(state.itemId, state.currentMediaSourceId) { mutableStateOf(false) }
     val primaryButtonFocusRequester = remember { FocusRequester() }
+    val cancelButtonFocusRequester = remember { FocusRequester() }
     val versionsButtonFocusRequester = remember { FocusRequester() }
+
+    val hasAlternative = shouldOfferQuickAlternative(
+        isError = state.isError,
+        isUnavailable = state.isUnavailable,
+        isZeroProgressFor10s = state.isZeroProgressFor10s,
+        recommendedMediaSourceId = state.recommendedMediaSourceId
+    )
+
+    val safeSelectVersion: (String) -> Unit = { versionId ->
+        if (!versionSelectionInFlight && versionId != state.currentMediaSourceId) {
+            versionSelectionInFlight = true
+            onSelectVersion(versionId)
+        }
+    }
 
     // Manejo de tecla Atrás: si el selector de versión está abierto, cerrarlo; si no, cancelar
     BackHandler(enabled = true) {
@@ -107,10 +128,16 @@ fun TorrentPreparationOverlay(
         }
     }
 
-    LaunchedEffect(state.isError, state.isUnavailable, state.recommendedMediaSourceId) {
+    // Foco seguro: durante la carga normal el foco recae en Cancelar para evitar que pulsaciones
+    // rápidas cambien de versión y disparen múltiples descargas en el servidor.
+    LaunchedEffect(state.isError, state.isUnavailable, hasAlternative) {
         delay(120)
         try {
-            primaryButtonFocusRequester.requestFocus()
+            if (state.isError || state.isUnavailable || hasAlternative) {
+                primaryButtonFocusRequester.requestFocus()
+            } else {
+                cancelButtonFocusRequester.requestFocus()
+            }
         } catch (_: Exception) {}
     }
 
@@ -126,14 +153,14 @@ fun TorrentPreparationOverlay(
             .background(Color(0xFF04060A)),
         contentAlignment = Alignment.Center
     ) {
-        // 1. Fondo y scrim, sin tarjeta contenedora
+        // 1. Fondo y scrim cinematográfico
         if (!state.backdropUrl.isNullOrBlank()) {
             AsyncImage(
                 model = state.backdropUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                alpha = 0.18f
+                alpha = 0.22f
             )
         }
 
@@ -143,32 +170,75 @@ fun TorrentPreparationOverlay(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xF204060A),
-                            Color(0xFA04060A),
+                            Color(0xE804060A),
+                            Color(0xF604060A),
                             Color(0xFF04060A)
                         )
                     )
                 )
         )
 
-        // 2. Contenido directo sobre el fondo: sin caja, sin iconos decorativos
+        // 2. Bloque central amplio para no comprimir texto ni botones
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.56f)
-                .padding(horizontal = 8.dp),
+                .fillMaxWidth(0.76f)
+                .widthIn(max = 760.dp)
+                .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val phaseLabel = when {
+                state.isUnavailable -> stringResource(R.string.torrent_unavailable)
+                state.isError -> stringResource(R.string.torrent_error)
+                state.isZeroProgressFor10s -> stringResource(R.string.torrent_connecting_swarm)
+                state.speedBps > 0L -> stringResource(R.string.torrent_buffer_title)
+                else -> stringResource(R.string.torrent_preparing)
+            }
+            val phaseTint = when {
+                state.isUnavailable -> Color(0xFFF59E0B)
+                state.isError -> Color(0xFFFCA5A5)
+                state.isZeroProgressFor10s -> Color(0xFFFBBF24)
+                else -> focusColor
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(phaseTint.copy(alpha = 0.12f))
+                    .border(1.dp, phaseTint.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(phaseTint)
+                )
+                Text(
+                    text = phaseLabel.uppercase(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                    color = phaseTint,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             if (state.title.isNotBlank()) {
                 Text(
                     text = state.title,
-                    fontSize = 24.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             val metaParts = buildList {
@@ -181,12 +251,15 @@ fun TorrentPreparationOverlay(
             if (metaParts.isNotEmpty()) {
                 Text(
                     text = metaParts.joinToString("  ·  "),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = TextSecondary,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(28.dp))
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             if (!state.isError && !state.isUnavailable) {
                 val downloadedStr = TodFormatUtils.formatBytes(state.downloadedBytes)
@@ -199,101 +272,155 @@ fun TorrentPreparationOverlay(
                 } else {
                     stringResource(R.string.torrent_starting_download)
                 }
-
-                Text(
-                    text = state.statusText,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextPrimary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "$downloadedStr / $targetStr",
-                        fontSize = 12.sp,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = "$pct %",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = focusColor
-                    )
+                val etaFormatted = TodFormatUtils.formatEta(state.etaSeconds)
+                val etaText = if (state.speedBps > 0 && etaFormatted.isNotBlank()) {
+                    stringResource(R.string.torrent_eta_remaining, etaFormatted)
+                } else {
+                    null
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp)
-                        .background(Color(0x24FFFFFF))
+                        .widthIn(max = 560.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0x8A0B101D))
+                        .border(1.dp, Color(0x1EFFFFFF), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Text(
+                        text = state.statusText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    if (state.reasonText.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = state.reasonText,
+                            fontSize = 12.sp,
+                            color = tv.medusa.app.ui.theme.TvPalette.TextMuted,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "$downloadedStr / $targetStr",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "$pct %",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = focusColor
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(animatedProgress)
-                            .fillMaxHeight()
-                            .background(focusColor)
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0x24FFFFFF))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedProgress)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(focusColor)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                Text(
-                    text = speedText,
-                    fontSize = 12.sp,
-                    color = TextSecondary
-                )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = speedText,
+                            fontSize = 12.sp,
+                            color = TextSecondary
+                        )
+                        if (etaText != null) {
+                            Text(
+                                text = etaText,
+                                fontSize = 12.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
             }
 
             if (state.isError || state.isUnavailable) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = state.errorMessage ?: state.statusText.takeIf { it.isNotBlank() }
-                        ?: stringResource(R.string.torrent_prepare_failed),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (state.isUnavailable) Color(0xFFF59E0B) else Color(0xFFFCA5A5),
-                    textAlign = TextAlign.Center
-                )
+                val statusAccent = if (state.isUnavailable) Color(0xFFF59E0B) else Color(0xFFFCA5A5)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(statusAccent.copy(alpha = 0.08f))
+                        .border(1.dp, statusAccent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = state.errorMessage ?: state.statusText.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.torrent_prepare_failed),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = statusAccent,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Spacer(modifier = Modifier.height(26.dp))
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val hasAlternative = !state.recommendedMediaSourceId.isNullOrBlank()
                 if (hasAlternative) {
                     val altText = state.recommendedVersionLabel?.takeIf { it.isNotBlank() }?.let { label ->
                         stringResource(R.string.torrent_use_alternative_label, label)
                     } ?: stringResource(R.string.torrent_use_alternative)
                     TorrentTextButton(
                         text = altText,
-                        onClick = { onSelectVersion(state.recommendedMediaSourceId!!) },
+                        onClick = { safeSelectVersion(state.recommendedMediaSourceId!!) },
                         focusColor = focusColor,
                         focusContent = focusContent,
-                        focusRequester = primaryButtonFocusRequester
+                        focusRequester = primaryButtonFocusRequester,
+                        isPrimary = true,
+                        modifier = Modifier.widthIn(max = 340.dp)
                     )
                 }
-                if (state.isError && !hasAlternative) {
+                if (state.isError) {
                     TorrentTextButton(
                         text = stringResource(R.string.torrent_retry),
                         onClick = onRetry,
                         focusColor = focusColor,
                         focusContent = focusContent,
-                        focusRequester = primaryButtonFocusRequester
-                    )
-                } else if (state.isError) {
-                    TorrentTextButton(
-                        text = stringResource(R.string.torrent_retry),
-                        onClick = onRetry,
-                        focusColor = focusColor,
-                        focusContent = focusContent
+                        focusRequester = if (!hasAlternative) primaryButtonFocusRequester else null,
+                        isPrimary = !hasAlternative
                     )
                 }
                 if (state.availableVersions.size > 1) {
@@ -310,11 +437,7 @@ fun TorrentPreparationOverlay(
                     onClick = onCancel,
                     focusColor = focusColor,
                     focusContent = focusContent,
-                    focusRequester = if (state.availableVersions.size <= 1 && !state.isError && !hasAlternative) {
-                        primaryButtonFocusRequester
-                    } else {
-                        null
-                    }
+                    focusRequester = cancelButtonFocusRequester
                 )
             }
         }
@@ -332,7 +455,7 @@ fun TorrentPreparationOverlay(
                 focusContent = focusContent,
                 onSelectVersion = { versionId ->
                     showVersionSelector = false
-                    onSelectVersion(versionId)
+                    safeSelectVersion(versionId)
                 },
                 onClose = { showVersionSelector = false }
             )
@@ -341,7 +464,8 @@ fun TorrentPreparationOverlay(
 }
 
 /**
- * Acción sobria: sin contenedor en reposo; el foco pinta la cápsula de acento.
+ * Botón de acción en una sola línea (nunca envuelve texto en vertical) con superficie sutil
+ * en reposo y cápsula de acento al enfocar.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -351,28 +475,42 @@ private fun TorrentTextButton(
     focusColor: Color,
     focusContent: Color,
     focusRequester: FocusRequester? = null,
+    isPrimary: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Button(
         onClick = onClick,
         modifier = modifier
+            .widthIn(min = 112.dp)
             .handleTouchClick { onClick() }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         colors = ButtonDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = TextSecondary,
+            containerColor = if (isPrimary) focusColor.copy(alpha = 0.22f) else Color(0x18FFFFFF),
+            contentColor = if (isPrimary) TextPrimary else TextSecondary,
             focusedContainerColor = focusColor,
             focusedContentColor = focusContent
         ),
-        scale = ButtonDefaults.scale(scale = 1f, focusedScale = 1f),
-        shape = ButtonDefaults.shape(RoundedCornerShape(8.dp)),
-        border = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+        scale = ButtonDefaults.scale(scale = 1f, focusedScale = 1.03f),
+        shape = ButtonDefaults.shape(RoundedCornerShape(10.dp)),
+        border = ButtonDefaults.border(
+            border = Border(
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isPrimary) focusColor.copy(alpha = 0.45f) else Color(0x28FFFFFF)
+                ),
+                shape = RoundedCornerShape(10.dp)
+            ),
+            focusedBorder = Border.None
+        ),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
     ) {
         Text(
             text = text,
             fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

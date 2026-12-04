@@ -404,6 +404,7 @@ class PlayerViewModel @Inject constructor(
 
     fun selectVersion(mediaSourceId: String) {
         if (currentPlayableId.isBlank()) return
+        if (manualVersionSelectionPending && activeMediaSourceId == mediaSourceId) return
         // Una elección manual invalida el estado de la versión anterior: si no limpiamos la
         // generación, el watcher interpretaría el stream_ready viejo como si ya sirviera a la
         // versión recién elegida y el overlay desaparecería antes de prepararla.
@@ -2344,8 +2345,8 @@ class PlayerViewModel @Inject constructor(
                 reasonText = appContext.getString(R.string.torrent_buffering_desc),
                 availableVersions = availableVersions,
                 currentMediaSourceId = currentMediaSourceId,
-                recommendedMediaSourceId = recommendedMediaSourceId,
-                recommendedVersionLabel = recommendedVersionLabel
+                recommendedMediaSourceId = null,
+                recommendedVersionLabel = null
             )
             return
         }
@@ -2406,6 +2407,12 @@ class PlayerViewModel @Inject constructor(
 
         val isUnavailable = status.state.equals("UNAVAILABLE", ignoreCase = true)
         val isError = status.state.equals("ERROR", ignoreCase = true)
+        val offerQuickAlternative = shouldOfferQuickAlternative(
+            isError = isError,
+            isUnavailable = isUnavailable,
+            isZeroProgressFor10s = isZeroProgressFor10s,
+            recommendedMediaSourceId = recommendedMediaSourceId
+        )
 
         _torrentOverlayState.value = TorrentOverlayUiState(
             itemId = playableId,
@@ -2431,8 +2438,8 @@ class PlayerViewModel @Inject constructor(
             errorMessage = if (isError || isUnavailable) statusText else null,
             availableVersions = availableVersions,
             currentMediaSourceId = currentMediaSourceId,
-            recommendedMediaSourceId = recommendedMediaSourceId,
-            recommendedVersionLabel = recommendedVersionLabel
+            recommendedMediaSourceId = if (offerQuickAlternative) recommendedMediaSourceId else null,
+            recommendedVersionLabel = if (offerQuickAlternative) recommendedVersionLabel else null
         )
     }
 

@@ -159,3 +159,18 @@ internal fun shouldRecoverOnDemandError(
     }
     return isLastCandidate && (httpCode in 500..599 || isTimeoutOrSeekError)
 }
+
+/**
+ * El botón rápido de alternativa solo debe ofrecerse si la fuente actual falló, no está
+ * disponible o lleva >= 10 s sin progreso: mostrarlo desde el segundo 0 hace que pulsaciones
+ * rápidas disparen descargas innecesarias de otras versiones en el servidor.
+ */
+internal fun shouldOfferQuickAlternative(
+    isError: Boolean,
+    isUnavailable: Boolean,
+    isZeroProgressFor10s: Boolean,
+    recommendedMediaSourceId: String?
+): Boolean {
+    if (recommendedMediaSourceId.isNullOrBlank()) return false
+    return isError || isUnavailable || isZeroProgressFor10s
+}
