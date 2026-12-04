@@ -137,13 +137,13 @@ class JellyfinMediaRemoteRepository(
             coroutineScope {
                 val resumeDeferred = async {
                     runCatching {
-                        api.getResumeItems(authHeader = authHeader, userId = userId).items.map { it.toEntity() }
-                    }.getOrDefault(emptyList())
+                        api.getResumeItems(authHeader = authHeader, userId = userId, limit = CONTINUE_WATCHING_REMOTE_LIMIT).items.map { it.toEntity() }
+                    }
                 }
                 val nextUpDeferred = async {
                     runCatching {
-                        api.getNextUpItems(authHeader = authHeader, userId = userId).items.map { it.toEntity() }
-                    }.getOrDefault(emptyList())
+                        api.getNextUpItems(authHeader = authHeader, userId = userId, limit = CONTINUE_WATCHING_REMOTE_LIMIT).items.map { it.toEntity() }
+                    }
                 }
                 val recentlyPlayedDeferred = async {
                     runCatching {
@@ -151,9 +151,18 @@ class JellyfinMediaRemoteRepository(
                     }.getOrDefault(emptyList())
                 }
 
-                val resumeEntities = resumeDeferred.await()
-                val nextUpEntities = nextUpDeferred.await()
+                val resumeResult = resumeDeferred.await()
+                val nextUpResult = nextUpDeferred.await()
                 val recentlyPlayedEntities = recentlyPlayedDeferred.await()
+
+                if (resumeResult.isFailure && nextUpResult.isFailure) {
+                    throw resumeResult.exceptionOrNull()
+                        ?: nextUpResult.exceptionOrNull()
+                        ?: IllegalStateException("Failed to fetch continue watching")
+                }
+
+                val resumeEntities = resumeResult.getOrDefault(emptyList())
+                val nextUpEntities = nextUpResult.getOrDefault(emptyList())
 
                 // Fechas reales por serie: las que traen los propios "Continuar viendo" (Resume),
                 // las de los capítulos recién terminados (RecentlyPlayed) y las guardadas en Room.
@@ -177,13 +186,37 @@ class JellyfinMediaRemoteRepository(
                     allowSyntheticPriority = false
                 )
 
+                // Deduplicar por id dando prioridad a Resume ("Seguir viendo") para que NextUp
+                // ("A continuación") nunca sobrescriba en Room el episodio a medias.
+                val uniqueToPersist = (resumeEntities + nextUpEntities).distinctBy { it.id }
+
                 // Guardar en Room con la fecha real (propia o heredada de la serie) y sin pisar con un
                 // 0 la que ya hubiera: `insertOrUpdateAll` es un REPLACE.
                 val toPersist = jellyfinDao.preserveKnownLastPlayedDates(
-                    continueWatchingEntitiesToPersist(resumeEntities + nextUpEntities, seriesDates)
+                    continueWatchingEntitiesToPersist(uniqueToPersist, seriesDates)
                 )
                 if (toPersist.isNotEmpty()) {
                     jellyfinDao.insertOrUpdateAll(toPersist)
+                }
+
+                // Si ambas consultas al servidor tuvieron éxito, limpiar episodios/ítems obsoletos
+                // de Continuar viendo local (p. ej. capítulos vistos o quitados desde otro cliente).
+                if (resumeResult.isSuccess && nextUpResult.isSuccess) {
+                    val activeIds = uniqueToPersist.map { it.id }.distinct()
+                    if (activeIds.isEmpty()) {
+                        jellyfinDao.clearAllContinueWatchingLocal()
+                    } else if (resumeEntities.size < CONTINUE_WATCHING_REMOTE_LIMIT &&
+                        nextUpEntities.size < CONTINUE_WATCHING_REMOTE_LIMIT
+                    ) {
+                        jellyfinDao.clearStaleContinueWatchingExcept(activeIds.take(500))
+                    } else {
+                        val activeSeriesIds = uniqueToPersist.mapNotNull { it.seriesId }.distinct()
+                        if (activeSeriesIds.isNotEmpty() && activeIds.size <= 400) {
+                            activeSeriesIds.chunked(400).forEach { seriesBatch ->
+                                jellyfinDao.clearStaleEpisodesForSeries(seriesBatch, activeIds)
+                            }
+                        }
+                    }
                 }
 
                 // La fecha sintética "ahora" solo existe en memoria para ordenar NextUp al frente.
@@ -849,6 +882,7 @@ class JellyfinMediaRemoteRepository(
 const val JELLYFIN_CLIENT_NAME = "Medusa"
 const val JELLYFIN_DEVICE_NAME = "AndroidTV"
 const val JELLYFIN_DEVICE_ID = "MedusaTV"
+private const val CONTINUE_WATCHING_REMOTE_LIMIT = 20
 /** Versión real del build; Jellyfin la muestra en la sesión para distinguir la build instalada. */
 val JELLYFIN_VERSION: String = tv.medusa.app.BuildConfig.VERSION_NAME
 

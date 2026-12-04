@@ -257,12 +257,12 @@ class FakeJellyfinDao : JellyfinDao {
     }
 
     override suspend fun getContinueWatchingLocal(limit: Int): List<JellyfinMediaEntity> {
-        // Réplica de la consulta SQL: lo que está a medias o tiene fecha de reproducción (NextUp),
-        // sin filas de serie; en empate de fecha gana el que está a medias.
+        // Réplica de la consulta SQL: lo que está a medias o episodios NextUp con fecha de reproducción,
+        // sin filas de serie ni películas con progreso 0; en empate de fecha gana el que está a medias.
         return localDb.filter { item ->
             !item.isPlayed && (
                 item.playbackPositionTicks > 0L ||
-                    (item.lastPlayedTicks > 0L && item.type != "Series")
+                    (item.lastPlayedTicks > 0L && item.type == "Episode")
                 )
         }
             .sortedWith(
@@ -285,6 +285,33 @@ class FakeJellyfinDao : JellyfinDao {
                 isPlayed = isPlayed,
                 lastPlayedTicks = lastPlayedTicks
             )
+        }
+    }
+
+    override suspend fun clearStaleEpisodesForSeries(seriesIds: Collection<String>, activeIds: Collection<String>) {
+        for (i in localDb.indices) {
+            val item = localDb[i]
+            if (item.type == "Episode" && !item.isPlayed && item.seriesId in seriesIds && item.id !in activeIds) {
+                localDb[i] = item.copy(playbackPositionTicks = 0L, lastPlayedTicks = 0L)
+            }
+        }
+    }
+
+    override suspend fun clearStaleContinueWatchingExcept(activeIds: Collection<String>) {
+        for (i in localDb.indices) {
+            val item = localDb[i]
+            if (!item.isPlayed && item.type in listOf("Movie", "Episode") && item.id !in activeIds) {
+                localDb[i] = item.copy(playbackPositionTicks = 0L, lastPlayedTicks = 0L)
+            }
+        }
+    }
+
+    override suspend fun clearAllContinueWatchingLocal() {
+        for (i in localDb.indices) {
+            val item = localDb[i]
+            if (!item.isPlayed && item.type in listOf("Movie", "Episode")) {
+                localDb[i] = item.copy(playbackPositionTicks = 0L, lastPlayedTicks = 0L)
+            }
         }
     }
 

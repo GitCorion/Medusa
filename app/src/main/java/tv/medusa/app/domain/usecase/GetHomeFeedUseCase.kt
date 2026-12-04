@@ -296,10 +296,13 @@ class GetHomeFeedUseCase(
             localNewReleases = newReleasesJob.await()
         }
 
-        if (localContinueWatching.isNotEmpty()) {
+        val initialContinueWatching = tv.medusa.app.data.repository.MediaCaches.serverContinueWatchingCache
+            .get("${prefs.jellyfinServerUrl}-${prefs.jellyfinUserId}")
+            ?: localContinueWatching
+        if (initialContinueWatching.isNotEmpty()) {
             updateOrAddSection(HomeSection(
                 title = "Continuar Viendo",
-                items = localContinueWatching.take(20).map { it.toOptimizedMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken, MediaSource.JELLYFIN) },
+                items = initialContinueWatching.take(15).map { it.toOptimizedMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken, MediaSource.JELLYFIN) },
                 kind = HomeSectionKind.CONTINUE_WATCHING
             ))
         }
@@ -429,19 +432,29 @@ class GetHomeFeedUseCase(
             // prioridad al insertarlas, el orden de la Home no depende de cuál llegue antes.
             // ---------------------------------------------------------------------
             launch {
-                val resumeItems = runCatching {
-                    mediaRepository.getContinueWatching(prefs.jellyfinServerUrl, prefs.jellyfinUserId, prefs.jellyfinAccessToken).getOrNull() ?: emptyList()
-                }.getOrDefault(emptyList())
-                if (resumeItems.isNotEmpty()) {
-                    sharedResumeReference = resumeItems.firstOrNull { it.tmdbId != null }
-                    shownMediaIds.addAll(resumeItems.map { it.id })
-                    postSection(
-                        HomeSection(
-                            title = "Continuar Viendo",
-                            items = resumeItems.take(15).map { it.toOptimizedMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken, MediaSource.JELLYFIN) },
-                            kind = HomeSectionKind.CONTINUE_WATCHING
+                val cwResult = runCatching {
+                    mediaRepository.getContinueWatching(prefs.jellyfinServerUrl, prefs.jellyfinUserId, prefs.jellyfinAccessToken)
+                }.getOrNull()
+                val resumeItems = cwResult?.getOrNull()
+                if (resumeItems != null) {
+                    if (resumeItems.isNotEmpty()) {
+                        sharedResumeReference = resumeItems.firstOrNull { it.tmdbId != null }
+                        shownMediaIds.addAll(resumeItems.map { it.id })
+                        postSection(
+                            HomeSection(
+                                title = "Continuar Viendo",
+                                items = resumeItems.take(15).map { it.toOptimizedMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken, MediaSource.JELLYFIN) },
+                                kind = HomeSectionKind.CONTINUE_WATCHING
+                            )
                         )
-                    )
+                    } else if (cwResult.isSuccess) {
+                        feedMutex.withLock {
+                            val removed = sections.removeAll {
+                                it.kind == HomeSectionKind.CONTINUE_WATCHING || it.title.equals("Continuar Viendo", ignoreCase = true)
+                            }
+                            if (removed) emitFeed(sections, false)
+                        }
+                    }
                 }
             }
 

@@ -165,6 +165,9 @@ class MediaRepository(
     suspend fun getContinueWatching(serverUrl: String, userId: String, token: String): Result<List<JellyfinMediaEntity>> =
         jellyfinRemote.getContinueWatching(serverUrl, userId, token)
 
+    fun getCachedContinueWatching(serverUrl: String, userId: String): List<JellyfinMediaEntity>? =
+        MediaCaches.serverContinueWatchingCache.get("$serverUrl-$userId")
+
     suspend fun getNextUp(serverUrl: String, userId: String, token: String): Result<List<JellyfinMediaEntity>> =
         jellyfinRemote.getNextUp(serverUrl, userId, token)
 

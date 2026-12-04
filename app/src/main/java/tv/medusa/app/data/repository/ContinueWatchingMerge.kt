@@ -23,13 +23,30 @@ internal fun mergeContinueWatching(
     nextUp: List<JellyfinMediaEntity>,
     seriesDates: Map<String, Long> = emptyMap()
 ): List<JellyfinMediaEntity> {
+    val resumeKeys = HashSet<String>(resume.size)
+    val nextUpFallbackDates = HashMap<String, Long>(nextUp.size)
+    nextUp.forEach { item ->
+        val key = item.seriesId ?: item.id
+        val date = item.resolvedLastPlayed(seriesDates)
+        if (date > 0L) {
+            nextUpFallbackDates[key] = maxOf(nextUpFallbackDates[key] ?: 0L, date)
+        }
+    }
+
     val ranked = ArrayList<RankedContinueWatchingItem>(resume.size + nextUp.size)
     resume.forEachIndexed { index, item ->
-        val date = item.resolvedLastPlayed(seriesDates)
+        val key = item.seriesId ?: item.id
+        resumeKeys.add(key)
+        val ownOrSeriesDate = item.resolvedLastPlayed(seriesDates)
+        val date = if (ownOrSeriesDate > 0L) ownOrSeriesDate else (nextUpFallbackDates[key] ?: 0L)
         val entity = if (date > 0L && item.lastPlayedTicks != date) item.copy(lastPlayedTicks = date) else item
         ranked += RankedContinueWatchingItem(entity, date, SOURCE_RESUME, index)
     }
     nextUp.forEachIndexed { index, item ->
+        val key = item.seriesId ?: item.id
+        // Si la serie/ítem ya está en Resume ("Seguir viendo"), NextUp ("A continuación") no
+        // puede sobrescribir el episodio que el usuario dejó a medias.
+        if (key in resumeKeys) return@forEachIndexed
         val date = item.resolvedLastPlayed(seriesDates)
         val entity = if (date > 0L && item.lastPlayedTicks != date) item.copy(lastPlayedTicks = date) else item
         ranked += RankedContinueWatchingItem(entity, date, SOURCE_NEXT_UP, index)
@@ -39,11 +56,15 @@ internal fun mergeContinueWatching(
         .filter { it.date > 0L }
         .sortedWith(
             compareByDescending<RankedContinueWatchingItem> { it.date }
+                .thenBy { it.source }
                 .thenBy { it.position }
         )
     val undated = ranked
         .filter { it.date <= 0L }
-        .sortedWith(compareBy<RankedContinueWatchingItem> { it.position })
+        .sortedWith(
+            compareBy<RankedContinueWatchingItem> { it.source }
+                .thenBy { it.position }
+        )
 
     val seenKeys = HashSet<String>(dated.size + undated.size)
     return (dated + undated)
@@ -120,15 +141,20 @@ internal fun seriesLastPlayedDates(
     // 4. Si el episodio de NextUp es un CAPÍTULO NUEVO o TEMPORADA NUEVA:
     // (p. ej. Season > 1 y Episode == 1, o fecha de estreno posterior a la última reproducción):
     // Se prioriza al frente para que el usuario no se pierda la nueva temporada ni un capítulo nuevo.
+    // Nunca se aplica a series que ya tienen un episodio a medias en Resume.
+    val resumeSeriesIds = resume.mapNotNull { it.seriesId }.toSet()
     val maxResumeTime = resume.maxOfOrNull { it.lastPlayedTicks } ?: 0L
     val priorityTopTime = maxOf(nowMs, maxResumeTime + 1000L)
 
     if (allowSyntheticPriority) {
         nextUp.forEach { item ->
             val seriesId = item.seriesId ?: return@forEach
+            if (seriesId in resumeSeriesIds) return@forEach
             val lastPlayed = dates[seriesId] ?: 0L
             if (item.isNewSeasonOrPremiere(lastPlayed, nowMs)) {
-                val epPremiere = item.premiereDateMs?.takeIf { it in (lastPlayed + 1)..nowMs }
+                val epPremiere = item.premiereDateMs?.takeIf {
+                    (lastPlayed <= 0L || it > lastPlayed) && it <= nowMs
+                }
                 val resolvedDate = epPremiere ?: priorityTopTime
                 dates[seriesId] = maxOf(dates[seriesId] ?: 0L, resolvedDate)
             }
@@ -136,7 +162,10 @@ internal fun seriesLastPlayedDates(
     }
 
     // 5. Para series en NextUp que no tienen fecha conocida y no son capítulos nuevos:
-    // Se ordenan en el PASADO (por debajo de cualquier reproducción real conocida)
+    // Se ordenan en el PASADO (por debajo de cualquier reproducción real conocida), solo en memoria.
+    // Al persistir en Room (`allowSyntheticPriority = false`) nunca se inventan fechas sintéticas.
+    if (!allowSyntheticPriority) return dates
+
     val seriesList = nextUp.mapNotNull { it.seriesId }.distinct()
     if (seriesList.isEmpty()) return dates
 
@@ -165,7 +194,7 @@ internal fun JellyfinMediaEntity.isNewSeasonOrPremiere(lastPlayedDate: Long, now
     if (!type.equals("Episode", ignoreCase = true)) return false
 
     // 1. Temporada nueva: Season > 1 y Episode == 1 (ej: T2:E1 de una serie terminada antes)
-    val isNewSeason = (seasonNumber ?: 1) > 1 && (episodeNumber == null || episodeNumber <= 1)
+    val isNewSeason = (seasonNumber ?: 1) > 1 && episodeNumber == 1
     if (isNewSeason) return true
 
     // 2. Episodio emitido o añadido posteriormente a la última reproducción de la serie
@@ -173,9 +202,9 @@ internal fun JellyfinMediaEntity.isNewSeasonOrPremiere(lastPlayedDate: Long, now
         return true
     }
 
-    // 3. Estreno muy reciente (últimos 14 días)
+    // 3. Sin fecha previa conocida, estreno muy reciente (últimos 14 días)
     val fourteenDaysAgo = nowMs - 14L * 86_400_000L
-    if (premiereDateMs != null && premiereDateMs > fourteenDaysAgo) {
+    if (lastPlayedDate <= 0L && premiereDateMs != null && premiereDateMs > fourteenDaysAgo) {
         return true
     }
 

@@ -123,11 +123,22 @@ class LocalMediaRepository(
         } else {
             jellyfinDao.getContinueWatchingLocal(limit * 2)
         }
-        val seenKeys = mutableSetOf<String>()
-        val filtered = raw.filter { item ->
+        // Si una serie tiene un episodio a medias (Resume) y otro sin empezar (NextUp) en Room,
+        // siempre debe prevalecer el episodio en curso para esa serie.
+        val bestPerKey = LinkedHashMap<String, JellyfinMediaEntity>(raw.size)
+        for (item in raw) {
             val key = item.seriesId ?: item.id
-            seenKeys.add(key)
-        }.take(limit)
+            val existing = bestPerKey[key]
+            if (existing == null || (existing.playbackPositionTicks <= 0L && item.playbackPositionTicks > 0L)) {
+                bestPerKey[key] = item
+            }
+        }
+        val filtered = bestPerKey.values
+            .sortedWith(
+                compareByDescending<JellyfinMediaEntity> { it.lastPlayedTicks }
+                    .thenByDescending { it.playbackPositionTicks > 0L }
+            )
+            .take(limit)
         return filtered.deduplicateMediaEntities()
     }
 

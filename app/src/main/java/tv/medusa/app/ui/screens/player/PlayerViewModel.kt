@@ -1399,11 +1399,13 @@ class PlayerViewModel @Inject constructor(
 
             // 1. Actualizar Room localmente de inmediato
             runCatching {
+                val existing = database.jellyfinDao().getItemById(itemId)
+                val updatedLastPlayed = if (isTooShort) existing?.lastPlayedTicks ?: 0L else nowMs
                 database.jellyfinDao().updatePlaybackPosition(
                     itemId = itemId,
                     positionTicks = finalTicks,
                     isPlayed = isPlayed,
-                    lastPlayedTicks = nowMs
+                    lastPlayedTicks = updatedLastPlayed
                 )
             }
 

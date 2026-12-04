@@ -285,14 +285,30 @@ class HomeViewModel @Inject constructor(
     }
 
     fun refreshContinueWatching() {
-        val current = _uiState.value as? HomeUiState.Success ?: return
+        if (_uiState.value !is HomeUiState.Success) return
         viewModelScope.launch(Dispatchers.IO) {
             val prefs = userPreferencesRepository.userPreferencesFlow.first()
             if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank()) return@launch
 
-            // 1. Refresco inmediato desde Room local (<10ms)
+            // Si la caché del servidor sigue vigente, aplicarla directamente sin pisar el orden con Room.
+            val cachedServer = mediaRepository.getCachedContinueWatching(
+                prefs.jellyfinServerUrl,
+                prefs.jellyfinUserId
+            )
+            if (cachedServer != null) {
+                withContext(Dispatchers.Main.immediate) {
+                    updateContinueWatchingSection(cachedServer, prefs, allowRemoveWhenEmpty = true)
+                }
+                return@launch
+            }
+
+            // 1. Refresco inmediato desde Room local (<10ms) cuando la caché remota se invalidó (p. ej. tras reproducir)
             val localItems = runCatching { mediaRepository.getContinueWatchingLocal(20) }.getOrDefault(emptyList())
-            updateContinueWatchingSection(localItems, prefs)
+            if (localItems.isNotEmpty()) {
+                withContext(Dispatchers.Main.immediate) {
+                    updateContinueWatchingSection(localItems, prefs, allowRemoveWhenEmpty = false)
+                }
+            }
 
             // 2. Refresco remoto desde Jellyfin (detecta nuevo capítulo NextUp o progreso sincronizado)
             val serverResult = mediaRepository.getContinueWatching(
@@ -302,26 +318,27 @@ class HomeViewModel @Inject constructor(
             ).getOrNull()
 
             if (serverResult != null) {
-                updateContinueWatchingSection(serverResult, prefs)
+                withContext(Dispatchers.Main.immediate) {
+                    updateContinueWatchingSection(serverResult, prefs, allowRemoveWhenEmpty = true)
+                }
             }
         }
     }
 
     private fun updateContinueWatchingSection(
         entities: List<JellyfinMediaEntity>,
-        prefs: UserPreferences
+        prefs: UserPreferences,
+        allowRemoveWhenEmpty: Boolean = true
     ) {
         val current = _uiState.value as? HomeUiState.Success ?: return
-        val currentSections = current.sections.toMutableList()
-        val sectionIndex = currentSections.indexOfFirst { it.title == "Continuar Viendo" }
+        val baseSections = (lastSections ?: current.sections).toMutableList()
+        val sectionIndex = baseSections.indexOfFirst {
+            it.kind == HomeSectionKind.CONTINUE_WATCHING || it.title.equals("Continuar Viendo", ignoreCase = true)
+        }
 
         if (entities.isEmpty()) {
-            if (sectionIndex != -1) {
-                currentSections.removeAt(sectionIndex)
-                _uiState.value = current.copy(sections = currentSections)
-                lastSections = currentSections
-                lastStaticSections = currentSections
-            }
+            if (!allowRemoveWhenEmpty || sectionIndex == -1) return
+            baseSections.removeAt(sectionIndex)
         } else {
             val newItems = entities.take(15).map {
                 it.toOptimizedMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken, MediaSource.JELLYFIN)
@@ -332,14 +349,19 @@ class HomeViewModel @Inject constructor(
                 kind = HomeSectionKind.CONTINUE_WATCHING
             )
             if (sectionIndex != -1) {
-                currentSections[sectionIndex] = newSection
+                baseSections[sectionIndex] = newSection
             } else {
-                currentSections.add(0, newSection)
+                baseSections.add(0, newSection)
             }
-            _uiState.value = current.copy(sections = currentSections)
-            lastSections = currentSections
-            lastStaticSections = currentSections
         }
+
+        lastSections = baseSections
+        lastStaticSections = baseSections
+        val filtered = filterSections(baseSections, _selectedFormat.value)
+        val validFocused = current.focusedItem?.takeIf { focused ->
+            filtered.any { section -> section.items.any { it.id == focused.id } }
+        }
+        _uiState.value = current.copy(sections = filtered, focusedItem = validFocused)
     }
 
     private fun loadFeedForPrefs(

@@ -282,10 +282,10 @@ interface JellyfinDao {
      * En empate de fecha gana el que está a medias (el capítulo que dejaste por la mitad) frente al
      * siguiente capítulo de la misma serie; el desduplicado por serie lo hace después el repositorio.
      */
-    @Query("SELECT * FROM jellyfin_media WHERE isPlayed = 0 AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type IN ('Movie', 'Episode'))) AND type IN ('Movie', 'Episode', 'Series') ORDER BY lastPlayedTicks DESC, (playbackPositionTicks > 0) DESC, rowid DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE isPlayed = 0 AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type = 'Episode')) AND type IN ('Movie', 'Episode', 'Series') ORDER BY lastPlayedTicks DESC, (playbackPositionTicks > 0) DESC, rowid DESC LIMIT :limit")
     suspend fun getContinueWatchingLocal(limit: Int = 20): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE isPlayed = 0 AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type IN ('Movie', 'Episode'))) AND type IN ('Movie', 'Episode', 'Series') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY lastPlayedTicks DESC, (playbackPositionTicks > 0) DESC, rowid DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE isPlayed = 0 AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type = 'Episode')) AND type IN ('Movie', 'Episode', 'Series') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY lastPlayedTicks DESC, (playbackPositionTicks > 0) DESC, rowid DESC LIMIT :limit")
     suspend fun getContinueWatchingLocalRestricted(limit: Int = 20): List<JellyfinMediaEntity>
 
     /**
@@ -329,6 +329,42 @@ interface JellyfinDao {
 
     @Query("UPDATE jellyfin_media SET playbackPositionTicks = :positionTicks, isPlayed = :isPlayed, lastPlayedTicks = :lastPlayedTicks WHERE id = :itemId")
     suspend fun updatePlaybackPosition(itemId: String, positionTicks: Long, isPlayed: Boolean, lastPlayedTicks: Long = System.currentTimeMillis())
+
+    @Query(
+        """
+        UPDATE jellyfin_media
+        SET playbackPositionTicks = 0, lastPlayedTicks = 0
+        WHERE type = 'Episode'
+          AND isPlayed = 0
+          AND seriesId IN (:seriesIds)
+          AND id NOT IN (:activeIds)
+          AND (playbackPositionTicks > 0 OR lastPlayedTicks > 0)
+        """
+    )
+    suspend fun clearStaleEpisodesForSeries(seriesIds: Collection<String>, activeIds: Collection<String>)
+
+    @Query(
+        """
+        UPDATE jellyfin_media
+        SET playbackPositionTicks = 0, lastPlayedTicks = 0
+        WHERE isPlayed = 0
+          AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type = 'Episode'))
+          AND type IN ('Movie', 'Episode')
+          AND id NOT IN (:activeIds)
+        """
+    )
+    suspend fun clearStaleContinueWatchingExcept(activeIds: Collection<String>)
+
+    @Query(
+        """
+        UPDATE jellyfin_media
+        SET playbackPositionTicks = 0, lastPlayedTicks = 0
+        WHERE isPlayed = 0
+          AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type = 'Episode'))
+          AND type IN ('Movie', 'Episode')
+        """
+    )
+    suspend fun clearAllContinueWatchingLocal()
 
     // "Añadido recientemente" = orden de incorporación al servidor (rowid), no año de estreno.
     @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') ORDER BY rowid DESC LIMIT :limit")

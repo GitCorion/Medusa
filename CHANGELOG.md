@@ -10,6 +10,18 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.12] - 2026-12-04
+
+### Corregido
+
+- Continuar viendo: eliminado el solapamiento entre **Seguir viendo** (`Resume`) y
+  **A continuación** (`NextUp`) que provocaba que un episodio siguiente sin reproducir
+  sobrescribiera al capítulo pausado o alterara el orden real de reproducción.
+- Persistencia y caché local: deduplicación dando prioridad a `Resume` al guardar en Room,
+  sin inventar fechas sintéticas al persistir, limpieza de episodios obsoletos ya vistos o
+  quitados en otro cliente, exclusión de películas con progreso `0` en la consulta local y
+  refresco de Home sin sobrescribir la caché vigente del servidor.
+
 ## [2.5.11] - 2026-11-30
 
 ### Corregido

@@ -234,4 +234,46 @@ class GetHomeFeedUseCaseTest {
         assertEquals("ep-nextup", localCW[0].id)
         assertEquals("movie-paused", localCW[1].id)
     }
+
+    @Test
+    fun `continueWatching local prefers paused Resume episode over unstarted NextUp episode for same series`() = runTest {
+        val now = System.currentTimeMillis()
+        val pausedEpisode = JellyfinMediaEntity(
+            id = "ep-resume",
+            title = "Episodio Pausado",
+            type = "Episode",
+            seriesId = "series-1",
+            seriesName = "Serie",
+            seasonNumber = 1,
+            episodeNumber = 3,
+            playbackPositionTicks = 500_000_000L,
+            lastPlayedTicks = now - 60_000L,
+            isPlayed = false
+        )
+        val staleNextUp = JellyfinMediaEntity(
+            id = "ep-nextup-stale",
+            title = "Siguiente Episodio Obsoleto",
+            type = "Episode",
+            seriesId = "series-1",
+            seriesName = "Serie",
+            seasonNumber = 1,
+            episodeNumber = 4,
+            playbackPositionTicks = 0L,
+            lastPlayedTicks = now - 10_000L,
+            isPlayed = false
+        )
+        val unpausedMovie = JellyfinMediaEntity(
+            id = "movie-unstarted",
+            title = "Película sin progreso",
+            type = "Movie",
+            playbackPositionTicks = 0L,
+            lastPlayedTicks = now,
+            isPlayed = false
+        )
+
+        fakeDao.setLocalItems(listOf(unpausedMovie, staleNextUp, pausedEpisode))
+
+        val localCW = repository.getContinueWatchingLocal(20)
+        assertEquals(listOf("ep-resume"), localCW.map { it.id })
+    }
 }

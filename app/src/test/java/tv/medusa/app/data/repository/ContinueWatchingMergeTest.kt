@@ -292,4 +292,77 @@ class ContinueWatchingMergeTest {
         assertTrue(seriesDates["SerieA"]!! < 100_000L)
         assertTrue(seriesDates["SerieB"]!! < seriesDates["SerieA"]!!)
     }
+
+    @Test
+    fun `en empate de fecha gana Resume aunque NextUp vaya antes por indice`() {
+        val merged = mergeContinueWatching(
+            resume = listOf(
+                movie("peli-1", 900L),
+                movie("peli-2", 800L),
+                episode("cap-pausado", seriesId = "A", lastPlayed = 700L, positionTicks = 42L)
+            ),
+            nextUp = listOf(episode("cap-siguiente", seriesId = "A")),
+            seriesDates = mapOf("A" to 700L)
+        )
+
+        assertEquals(listOf("peli-1", "peli-2", "cap-pausado"), merged.map { it.id })
+    }
+
+    @Test
+    fun `NextUp con nueva temporada no sobrescribe episodio a medias en Resume de la misma serie`() {
+        val pausedEp = episode("cap-s1e8", seriesId = "A", lastPlayed = 1_000L, positionTicks = 42L, seasonNumber = 1, episodeNumber = 8)
+        val nextUpNewSeason = episode("cap-s2e1", seriesId = "A", seasonNumber = 2, episodeNumber = 1)
+
+        val seriesDates = seriesLastPlayedDates(
+            resume = listOf(pausedEp),
+            nextUp = listOf(nextUpNewSeason),
+            nowMs = 200_000L
+        )
+        val merged = mergeContinueWatching(
+            resume = listOf(pausedEp),
+            nextUp = listOf(nextUpNewSeason),
+            seriesDates = seriesDates
+        )
+
+        assertEquals(1_000L, seriesDates["A"])
+        assertEquals(listOf("cap-s1e8"), merged.map { it.id })
+    }
+
+    @Test
+    fun `episodio ya emitido antes de la ultima reproduccion reciente no salta al frente`() {
+        val pausedMovie = movie("peli-hoy", lastPlayed = 100_000L)
+        val alreadyOutEp = episode(
+            "cap-semanal",
+            seriesId = "SerieSemanal",
+            seasonNumber = 1,
+            episodeNumber = 6,
+            premiereDateMs = 50_000L // Estrenado antes de ver el capitulo anterior (80_000)
+        )
+
+        val seriesDates = seriesLastPlayedDates(
+            resume = listOf(pausedMovie),
+            nextUp = listOf(alreadyOutEp),
+            knownFromDb = mapOf("SerieSemanal" to 80_000L),
+            nowMs = 200_000L
+        )
+        val merged = mergeContinueWatching(
+            resume = listOf(pausedMovie),
+            nextUp = listOf(alreadyOutEp),
+            seriesDates = seriesDates
+        )
+
+        assertEquals(80_000L, seriesDates["SerieSemanal"])
+        assertEquals(listOf("peli-hoy", "cap-semanal"), merged.map { it.id })
+    }
+
+    @Test
+    fun `allowSyntheticPriority false no inventa fechas fallback para persistir en Room`() {
+        val seriesDates = seriesLastPlayedDates(
+            resume = listOf(movie("peli-hoy", lastPlayed = 100_000L)),
+            nextUp = listOf(episode("cap-sin-fecha", seriesId = "SerieSinFecha")),
+            allowSyntheticPriority = false
+        )
+
+        assertEquals(null, seriesDates["SerieSinFecha"])
+    }
 }

@@ -297,6 +297,13 @@ class MediaSyncRepository(
             var playedEntities: List<JellyfinMediaEntity> = emptyList()
 
             coroutineScope {
+                val recentlyPlayedDeferred = async {
+                    runCatching {
+                        val playedResponse = api.getRecentlyPlayedItems(authHeader = authHeader, userId = userId, limit = 100)
+                        jellyfinDao.preserveKnownLastPlayedDates(playedResponse.items.map { it.toEntity() })
+                    }.getOrDefault(emptyList())
+                }
+
                 // 1. Sync Continue Watching (Resume + NextUp Items)
                 launch {
                     try {
@@ -338,27 +345,31 @@ class MediaSyncRepository(
                         }
                         val resumeEntities = resumeDeferred.await()
                         val nextUpEntities = nextUpDeferred.await()
+                        val recentlyPlayedEntities = recentlyPlayedDeferred.await()
                         // Los capítulos de NextUp vienen sin fecha (todavía no se han reproducido): se
                         // hereda la de su serie para que ordenen bien, y nunca se escribe una fecha
-                        // inventada. La fecha de la serie se deduce del máximo de sus capítulos ya
-                        // vistos que ya estén en Room: Jellyfin no fecha las series, así que su fila
-                        // nunca sirve. `preserveKnownLastPlayedDates` evita pisar con un 0 (el insert
-                        // es un REPLACE) la fecha que ya hubiera.
+                        // inventada. La fecha de la serie se deduce de Resume, RecentlyPlayed o del
+                        // máximo de sus capítulos ya vistos que estén en Room.
                         val seriesMissingDate = nextUpEntities
                             .mapNotNull { it.seriesId }
                             .distinct()
-                            .filter { seriesId -> resumeEntities.none { it.seriesId == seriesId && it.lastPlayedTicks > 0L } }
+                            .filter { seriesId ->
+                                resumeEntities.none { it.seriesId == seriesId && it.lastPlayedTicks > 0L } &&
+                                recentlyPlayedEntities.none { (it.seriesId ?: it.id) == seriesId && it.lastPlayedTicks > 0L }
+                            }
                         val knownFromDb = if (seriesMissingDate.isEmpty()) {
                             emptyMap()
                         } else {
                             jellyfinDao.getKnownSeriesLastPlayedTicks(seriesMissingDate).associate { it.id to it.lastPlayedTicks }
                         }
+                        val uniqueToPersist = (resumeEntities + nextUpEntities).distinctBy { it.id }
                         val allEntities = jellyfinDao.preserveKnownLastPlayedDates(
                             continueWatchingEntitiesToPersist(
-                                items = resumeEntities + nextUpEntities,
+                                items = uniqueToPersist,
                                 seriesDates = seriesLastPlayedDates(
                                     resume = resumeEntities,
                                     nextUp = nextUpEntities,
+                                    recentlyPlayed = recentlyPlayedEntities,
                                     knownFromDb = knownFromDb,
                                     allowSyntheticPriority = false
                                 )
@@ -422,8 +433,7 @@ class MediaSyncRepository(
                 // 4. Sync Recently Played items (Fast, marks watched/progress in local DB)
                 launch {
                     try {
-                        val playedResponse = api.getRecentlyPlayedItems(authHeader = authHeader, userId = userId, limit = 100)
-                        playedEntities = jellyfinDao.preserveKnownLastPlayedDates(playedResponse.items.map { it.toEntity() })
+                        playedEntities = recentlyPlayedDeferred.await()
                         if (playedEntities.isNotEmpty()) {
                             jellyfinDao.insertOrUpdateAll(playedEntities)
                         }
