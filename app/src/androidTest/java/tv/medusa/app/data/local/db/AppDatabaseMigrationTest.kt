@@ -176,4 +176,22 @@ class AppDatabaseMigrationTest {
             assertEquals(1, cursor.getInt(0))
         }
     }
+
+    @Test
+    fun migrate23To24_addsRunTimeTicksColumn() {
+        helper.createDatabase(TEST_DB, 23).apply {
+            execSQL(
+                "INSERT INTO jellyfin_media (id, title, type, isPlayed, playbackPositionTicks, isFavorite) " +
+                    "VALUES ('m1', 'Test Movie', 'Movie', 0, 1000, 0)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 24, true, AppDatabase.MIGRATION_23_24)
+
+        db.query("SELECT runTimeTicks FROM jellyfin_media WHERE id = 'm1'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue(cursor.isNull(0))
+        }
+    }
 }

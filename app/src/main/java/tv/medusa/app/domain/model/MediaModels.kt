@@ -35,7 +35,8 @@ data class MediaItem(
     val seriesId: String? = null,
     val seriesName: String? = null,
     val premiereDateMs: Long? = null,
-    val dateCreatedMs: Long? = null
+    val dateCreatedMs: Long? = null,
+    val runTimeTicks: Long? = null
 )
 
 /**

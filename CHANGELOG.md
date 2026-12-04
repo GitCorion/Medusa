@@ -10,6 +10,24 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.13] - 2026-12-04
+
+### Corregido
+
+- Continuar viendo (progreso real): persistido `runTimeTicks` en Room (`MIGRATION_23_24`),
+  codec de snapshot y `MediaItem` (con fallback a `MediaSources`, `PlayedPercentage` y la
+  duración real detectada por ExoPlayer) para que la barra de progreso de las tarjetas y del
+  menú contextual muestre el porcentaje real reproducido en vez de quedar fija a la mitad;
+  además se oculta en episodios de *A continuación* aún sin empezar.
+- Reproductor (`.strm` y reanudación): sustituido `ClippingConfiguration` por
+  `setMediaItem(..., startPositionMs)` para conservar la línea de tiempo real y evitar
+  dobles saltos al reanudar o borrado de progreso al salir rápido. Protegido frente a
+  `STATE_ENDED` prematuros, duraciones anómalas `< 60 s`, salidas `< 30 s` y errores fatales
+  (incluido el botón «Volver» del overlay de error).
+- Continuar viendo (orden y refresco): las temporadas antiguas (`T2:E1` ya emitidas antes
+  de la última reproducción) dejan de saltar por delante de lo pausado hoy en *Seguir viendo*,
+  y la Home espera brevemente al envío de `PlaybackStopped` antes de recargar la fila.
+
 ## [2.5.12] - 2026-12-04
 
 ### Corregido

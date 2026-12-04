@@ -916,6 +916,16 @@ internal fun JellyfinItemDto.toEntity(): JellyfinMediaEntity {
     val premiereMs = parseIsoToEpochMs(premiereDate).takeIf { it > 0L }
         ?: parseIsoToEpochMs(dateCreated).takeIf { it > 0L }
     val createdMs = parseIsoToEpochMs(dateCreated).takeIf { it > 0L }
+    val posTicks = userData?.effectivePositionTicks ?: 0L
+    val effectiveRunTimeTicks = runTimeTicks?.takeIf { it > 0L }
+        ?: mediaSources.firstNotNullOfOrNull { it.runTimeTicks?.takeIf { t -> t > 0L } }
+        ?: userData?.playedPercentage?.let { pct ->
+            if (posTicks > 0L && pct > 0.0 && pct < 100.0) {
+                ((posTicks * 100.0) / pct).toLong().takeIf { it > posTicks }
+            } else {
+                null
+            }
+        }
 
     return JellyfinMediaEntity(
         id = id,
@@ -934,7 +944,7 @@ internal fun JellyfinItemDto.toEntity(): JellyfinMediaEntity {
         officialRating = officialRating,
         tags = tags?.joinToString(", "),
         isPlayed = playedStatus,
-        playbackPositionTicks = userData?.effectivePositionTicks ?: 0L,
+        playbackPositionTicks = posTicks,
         isFavorite = userData?.effectiveIsFavorite ?: false,
         seriesId = seriesId,
         seriesName = seriesName,
@@ -945,6 +955,7 @@ internal fun JellyfinItemDto.toEntity(): JellyfinMediaEntity {
         unplayedItemCount = unplayedCount,
         lastPlayedTicks = lastPlayedMs,
         premiereDateMs = premiereMs,
-        dateCreatedMs = createdMs
+        dateCreatedMs = createdMs,
+        runTimeTicks = effectiveRunTimeTicks
     )
 }

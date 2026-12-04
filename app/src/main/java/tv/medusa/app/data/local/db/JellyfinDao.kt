@@ -222,7 +222,8 @@ interface JellyfinDao {
                0 AS lastPlayedTicks,
                '' AS titleLower, '' AS originalTitleLower, '' AS seriesNameLower,
                NULL AS premiereDateMs,
-               NULL AS dateCreatedMs
+               NULL AS dateCreatedMs,
+               NULL AS runTimeTicks
         FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type IN ('Movie', 'Series')
@@ -250,7 +251,8 @@ interface JellyfinDao {
                0 AS lastPlayedTicks,
                '' AS titleLower, '' AS originalTitleLower, '' AS seriesNameLower,
                NULL AS premiereDateMs,
-               NULL AS dateCreatedMs
+               NULL AS dateCreatedMs,
+               NULL AS runTimeTicks
         FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type IN ('Movie', 'Series')
@@ -296,6 +298,9 @@ interface JellyfinDao {
     @Query("SELECT id, lastPlayedTicks FROM jellyfin_media WHERE lastPlayedTicks > 0 AND id IN (:ids)")
     suspend fun getKnownLastPlayedTicks(ids: Collection<String>): List<LastPlayedTicksRow>
 
+    @Query("SELECT id, runTimeTicks FROM jellyfin_media WHERE runTimeTicks IS NOT NULL AND runTimeTicks > 0 AND id IN (:ids)")
+    suspend fun getKnownRunTimeTicks(ids: Collection<String>): List<RunTimeTicksRow>
+
     @Query("SELECT id FROM jellyfin_media WHERE isFavorite = 1 AND id IN (:ids)")
     suspend fun getKnownFavoriteIds(ids: Collection<String>): List<String>
 
@@ -329,6 +334,9 @@ interface JellyfinDao {
 
     @Query("UPDATE jellyfin_media SET playbackPositionTicks = :positionTicks, isPlayed = :isPlayed, lastPlayedTicks = :lastPlayedTicks WHERE id = :itemId")
     suspend fun updatePlaybackPosition(itemId: String, positionTicks: Long, isPlayed: Boolean, lastPlayedTicks: Long = System.currentTimeMillis())
+
+    @Query("UPDATE jellyfin_media SET runTimeTicks = :runTimeTicks WHERE id = :itemId AND (runTimeTicks IS NULL OR runTimeTicks <= 0)")
+    suspend fun updateRunTimeTicksIfMissing(itemId: String, runTimeTicks: Long)
 
     @Query(
         """
@@ -917,11 +925,17 @@ data class LastPlayedTicksRow(
     val lastPlayedTicks: Long
 )
 
+/** Proyección mínima para leer duraciones ya conocidas sin cargar la fila entera. */
+data class RunTimeTicksRow(
+    val id: String,
+    val runTimeTicks: Long
+)
+
 /**
- * Evita que un ítem que llega **sin** fecha o sin estado de favorito del servidor borre los datos ya guardados en Room:
+ * Evita que un ítem que llega **sin** fecha, sin duración o sin estado de favorito del servidor borre los datos ya guardados en Room:
  * `insertOrUpdateAll` es un REPLACE, así que un `lastPlayedTicks = 0` o un `isFavorite = false` pisaría el valor real.
  *
- * Solo copia fechas y favoritos que **ya existían**: nunca inventa nuevos. Los ids se consultan en bloques
+ * Solo copia fechas, duraciones y favoritos que **ya existían**: nunca inventa nuevos. Los ids se consultan en bloques
  * para no acercarse al límite de variables de SQLite (999).
  */
 internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
@@ -930,12 +944,20 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
     if (items.isEmpty()) return items
 
     val undated = items.filter { it.lastPlayedTicks <= 0L }
+    val missingRuntime = items.filter { (it.runTimeTicks ?: 0L) <= 0L }
     val unfavorited = items.filter { !it.isFavorite }
 
     val known = HashMap<String, Long>()
     if (undated.isNotEmpty()) {
         undated.map { it.id }.distinct().chunked(MAX_SQL_IDS_PER_QUERY).forEach { batch ->
             getKnownLastPlayedTicks(batch).forEach { known[it.id] = it.lastPlayedTicks }
+        }
+    }
+
+    val knownRuntimes = HashMap<String, Long>()
+    if (missingRuntime.isNotEmpty()) {
+        missingRuntime.map { it.id }.distinct().chunked(MAX_SQL_IDS_PER_QUERY).forEach { batch ->
+            getKnownRunTimeTicks(batch).forEach { knownRuntimes[it.id] = it.runTimeTicks }
         }
     }
 
@@ -946,13 +968,17 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
         }
     }
 
-    if (known.isEmpty() && knownFavs.isEmpty()) return items
+    if (known.isEmpty() && knownRuntimes.isEmpty() && knownFavs.isEmpty()) return items
 
     return items.map { item ->
         var updated = item
         val saved = known[item.id]
         if (item.lastPlayedTicks <= 0L && saved != null && saved > 0L) {
             updated = updated.copy(lastPlayedTicks = saved)
+        }
+        val savedRuntime = knownRuntimes[item.id]
+        if ((item.runTimeTicks ?: 0L) <= 0L && savedRuntime != null && savedRuntime > 0L) {
+            updated = updated.copy(runTimeTicks = savedRuntime)
         }
         if (!item.isFavorite && knownFavs.contains(item.id)) {
             updated = updated.copy(isFavorite = true)

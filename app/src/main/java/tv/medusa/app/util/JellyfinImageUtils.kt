@@ -252,6 +252,7 @@ fun JellyfinMediaEntity.toOptimizedMediaItem(
         seriesId = seriesId,
         seriesName = seriesName,
         premiereDateMs = premiereDateMs,
-        dateCreatedMs = dateCreatedMs
+        dateCreatedMs = dateCreatedMs,
+        runTimeTicks = runTimeTicks
     )
 }

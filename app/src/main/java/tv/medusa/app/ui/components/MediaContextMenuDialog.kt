@@ -366,6 +366,8 @@ fun MediaContextMenuDialog(
                             }
 
                             if (item.playbackPositionTicks > 0) {
+                                val progressFraction = computeContinueWatchingProgressFraction(item)
+                                    .takeIf { it > 0f } ?: 0.45f
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -375,7 +377,7 @@ fun MediaContextMenuDialog(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxWidth(0.5f)
+                                            .fillMaxWidth(progressFraction)
                                             .fillMaxHeight()
                                             .background(focusColor)
                                     )

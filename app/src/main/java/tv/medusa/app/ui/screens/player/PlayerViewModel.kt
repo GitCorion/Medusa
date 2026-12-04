@@ -249,6 +249,22 @@ class PlayerViewModel @Inject constructor(
     private var currentPlayableTitle: String = ""
     private var currentPlayableBackdropUrl: String? = null
 
+    companion object {
+        @Volatile
+        private var pendingStopJob: kotlinx.coroutines.Job? = null
+
+        /**
+         * Espera brevemente a que termine el último `PlaybackStopped` / guardado local antes de
+         * refrescar "Continuar viendo" en la Home, evitando leer el estado previo del servidor.
+         */
+        suspend fun awaitPendingPlaybackStop(timeoutMs: Long = 3_500L) {
+            val job = pendingStopJob ?: return
+            if (job.isActive) {
+                kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { job.join() }
+            }
+        }
+    }
+
     fun cancelTorrentPreparation() {
         Log.i("PlayerViewModel", "Torrent preparation cancelled by user")
         loadStreamJob?.cancel()
@@ -1300,6 +1316,11 @@ class PlayerViewModel @Inject constructor(
         lastDispatchedPositionMs = positionMs
 
         progressJob = reportScope.launch {
+            if (durationMs >= MIN_COMPLETABLE_DURATION_MS) {
+                runCatching {
+                    database.jellyfinDao().updateRunTimeTicksIfMissing(currentPlayableId, durationMs * 10_000L)
+                }
+            }
             nowPlaying?.let { item ->
                 if (positionMs > 0L && durationMs > 0L) {
                     runCatching { TvChannelManager.publishToWatchNext(appContext, item, positionMs, durationMs) }
@@ -1338,8 +1359,8 @@ class PlayerViewModel @Inject constructor(
      * Detiene la sesión de reproducción una sola vez. Es idempotente: las llamadas
      * posteriores (onDispose, onCleared, STATE_ENDED) no duplican el Stopped.
      */
-    fun reportStopped(positionMs: Long, durationMs: Long = 0L) {
-        finishPlayback(positionMs, durationMs)
+    fun reportStopped(positionMs: Long, durationMs: Long = 0L, allowCompletion: Boolean = true) {
+        finishPlayback(positionMs, durationMs, allowCompletion)
     }
 
     /**
@@ -1365,7 +1386,7 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    fun finishPlayback(positionMs: Long, durationMs: Long = 0L) {
+    fun finishPlayback(positionMs: Long, durationMs: Long = 0L, allowCompletion: Boolean = true) {
         generationJob?.cancel()
         generationJob = null
         segmentRefreshJob?.cancel()
@@ -1377,23 +1398,33 @@ class PlayerViewModel @Inject constructor(
         releaseMedusaLeaseAsync()
         val itemId = currentPlayableId
         if (itemId.isBlank()) return
-        // No crear una sesión fantasma si el usuario sale antes de que empiece la reproducción.
-        if (!hasReportedStart && lastReportedPositionMs <= 0L && positionMs <= 0L) return
+        // No crear una sesión fantasma ni sobrescribir progreso si el usuario sale antes de reproducir.
+        if (!hasReportedStart && lastReportedPositionMs <= 0L && (!allowCompletion || positionMs <= 0L)) return
 
         sessionFinished = true
         hasReportedStart = false
         lastReportedPositionMs = positionMs
         if (durationMs > 0L) lastDurationMs = durationMs
 
+        // Invalidar cachés síncronamente antes de volver a Home para evitar servir el orden previo.
+        GetHomeFeedUseCase.invalidateFeedCache()
+        MediaRepository.invalidateServerCaches()
+
+        val effectiveAllowCompletion = allowCompletion && _fatalPlaybackError.value == null
         val baseUrl = jellyfinBaseUrl
         val authHeader = jellyfinAuthHeader
         val sessionId = activePlaySessionId
         val msId = activeMediaSourceId
 
-        reportScope.launch {
-            val isCompleted = durationMs > 0L && positionMs >= (durationMs * 0.90).toLong()
-            val isTooShort = positionMs < 30_000L && !isCompleted
-            val finalTicks = if (isCompleted || isTooShort) 0L else positionMs * 10_000L
+        val stopJob = reportScope.launch {
+            val stopDecision = evaluatePlaybackStop(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                allowCompletion = effectiveAllowCompletion
+            )
+            val isCompleted = stopDecision.isCompleted
+            val isTooShort = stopDecision.isTooShort
+            val finalTicks = stopDecision.finalTicks
             val isPlayed = isCompleted
             val nowMs = System.currentTimeMillis()
 
@@ -1407,6 +1438,9 @@ class PlayerViewModel @Inject constructor(
                     isPlayed = isPlayed,
                     lastPlayedTicks = updatedLastPlayed
                 )
+                if (durationMs >= MIN_COMPLETABLE_DURATION_MS) {
+                    database.jellyfinDao().updateRunTimeTicksIfMissing(itemId, durationMs * 10_000L)
+                }
             }
 
             if (isCompleted) {
@@ -1455,6 +1489,7 @@ class PlayerViewModel @Inject constructor(
                 }
             }
         }
+        pendingStopJob = stopJob
     }
 
     override fun onCleared() {
@@ -1466,7 +1501,11 @@ class PlayerViewModel @Inject constructor(
         progressJob?.cancel()
         progressJob = null
         if (!sessionFinished && hasReportedStart && currentPlayableId.isNotBlank() && jellyfinBaseUrl.isNotBlank()) {
-            finishPlayback(lastReportedPositionMs, lastDurationMs)
+            finishPlayback(
+                positionMs = lastReportedPositionMs,
+                durationMs = lastDurationMs,
+                allowCompletion = _fatalPlaybackError.value == null
+            )
         }
     }
 

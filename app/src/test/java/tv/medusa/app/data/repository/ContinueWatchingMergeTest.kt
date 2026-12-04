@@ -365,4 +365,31 @@ class ContinueWatchingMergeTest {
 
         assertEquals(null, seriesDates["SerieSinFecha"])
     }
+
+    @Test
+    fun `temporada 2 antigua ya emitida antes de ver temporada 1 no salta por delante de lo pausado hoy`() {
+        val pausedMovie = movie("peli-hoy", lastPlayed = 100_000L)
+        val oldSeasonTwoEp = episode(
+            "cap-s2e1-vieja",
+            seriesId = "SerieVieja",
+            seasonNumber = 2,
+            episodeNumber = 1,
+            premiereDateMs = 10_000L // Estrenada hace años, antes de que el usuario viera S01 en 50_000L
+        )
+
+        val seriesDates = seriesLastPlayedDates(
+            resume = listOf(pausedMovie),
+            nextUp = listOf(oldSeasonTwoEp),
+            knownFromDb = mapOf("SerieVieja" to 50_000L),
+            nowMs = 200_000L
+        )
+        val merged = mergeContinueWatching(
+            resume = listOf(pausedMovie),
+            nextUp = listOf(oldSeasonTwoEp),
+            seriesDates = seriesDates
+        )
+
+        assertEquals(50_000L, seriesDates["SerieVieja"])
+        assertEquals(listOf("peli-hoy", "cap-s2e1-vieja"), merged.map { it.id })
+    }
 }

@@ -432,6 +432,7 @@ class GetHomeFeedUseCase(
             // prioridad al insertarlas, el orden de la Home no depende de cuál llegue antes.
             // ---------------------------------------------------------------------
             launch {
+                tv.medusa.app.ui.screens.player.PlayerViewModel.awaitPendingPlaybackStop()
                 val cwResult = runCatching {
                     mediaRepository.getContinueWatching(prefs.jellyfinServerUrl, prefs.jellyfinUserId, prefs.jellyfinAccessToken)
                 }.getOrNull()

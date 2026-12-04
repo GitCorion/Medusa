@@ -193,9 +193,13 @@ internal fun seriesLastPlayedDates(
 internal fun JellyfinMediaEntity.isNewSeasonOrPremiere(lastPlayedDate: Long, nowMs: Long = System.currentTimeMillis()): Boolean {
     if (!type.equals("Episode", ignoreCase = true)) return false
 
-    // 1. Temporada nueva: Season > 1 y Episode == 1 (ej: T2:E1 de una serie terminada antes)
+    // 1. Temporada nueva: Season > 1 y Episode == 1 (solo si es reciente o posterior a la
+    // última reproducción conocida; una temporada antigua que ya existía hace años no debe
+    // saltar por delante de lo que el usuario pausó hoy).
     val isNewSeason = (seasonNumber ?: 1) > 1 && episodeNumber == 1
-    if (isNewSeason) return true
+    if (isNewSeason) {
+        return premiereDateMs == null || lastPlayedDate <= 0L || premiereDateMs > lastPlayedDate
+    }
 
     // 2. Episodio emitido o añadido posteriormente a la última reproducción de la serie
     if (premiereDateMs != null && lastPlayedDate > 0L && premiereDateMs > lastPlayedDate) {

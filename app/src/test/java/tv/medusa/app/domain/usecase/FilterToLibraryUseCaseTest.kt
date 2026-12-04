@@ -4,6 +4,7 @@ import tv.medusa.app.data.local.db.JellyfinDao
 import tv.medusa.app.data.local.db.JellyfinMediaEntity
 import tv.medusa.app.data.local.db.LastPlayedTicksRow
 import tv.medusa.app.data.local.db.LibraryStats
+import tv.medusa.app.data.local.db.RunTimeTicksRow
 import tv.medusa.app.data.remote.tmdb.TmdbItemDto
 import tv.medusa.app.data.remote.trakt.TraktIdsDto
 import tv.medusa.app.data.remote.trakt.TraktMediaDto
@@ -288,6 +289,13 @@ class FakeJellyfinDao : JellyfinDao {
         }
     }
 
+    override suspend fun updateRunTimeTicksIfMissing(itemId: String, runTimeTicks: Long) {
+        val index = localDb.indexOfFirst { it.id == itemId }
+        if (index >= 0 && (localDb[index].runTimeTicks ?: 0L) <= 0L) {
+            localDb[index] = localDb[index].copy(runTimeTicks = runTimeTicks)
+        }
+    }
+
     override suspend fun clearStaleEpisodesForSeries(seriesIds: Collection<String>, activeIds: Collection<String>) {
         for (i in localDb.indices) {
             val item = localDb[i]
@@ -363,6 +371,10 @@ class FakeJellyfinDao : JellyfinDao {
     override suspend fun getKnownLastPlayedTicks(ids: Collection<String>): List<LastPlayedTicksRow> =
         localDb.filter { it.id in ids && it.lastPlayedTicks > 0L }
             .map { LastPlayedTicksRow(id = it.id, lastPlayedTicks = it.lastPlayedTicks) }
+
+    override suspend fun getKnownRunTimeTicks(ids: Collection<String>): List<RunTimeTicksRow> =
+        localDb.filter { it.id in ids && (it.runTimeTicks ?: 0L) > 0L }
+            .map { RunTimeTicksRow(id = it.id, runTimeTicks = it.runTimeTicks!!) }
 
     override suspend fun getKnownSeriesLastPlayedTicks(seriesIds: Collection<String>): List<LastPlayedTicksRow> =
         localDb.asSequence()

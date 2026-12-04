@@ -809,14 +809,6 @@ private fun PlayerContent(
                 }
                 val mediaItem = MediaItem.Builder()
                     .setUri(candidates.first())
-                    // La posición de reanudación va en el MediaItem: un seekTo
-                    // antes de prepare() hace que ExoPlayer interprete mal el
-                    // contenedor MKV al saltar a minutos (container malformed).
-                    .setClippingConfiguration(
-                        MediaItem.ClippingConfiguration.Builder()
-                            .setStartPositionMs(chosenStartPositionMs.coerceAtLeast(0L))
-                            .build()
-                    )
                     .setSubtitleConfigurations(subtitleConfigurations)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
@@ -826,7 +818,14 @@ private fun PlayerContent(
                     )
                     .build()
 
-                setMediaItem(mediaItem)
+                // Se entrega startPositionMs en setMediaItem en lugar de ClippingConfiguration
+                // (que recortaba la línea de tiempo a [0..restante]) ni seekTo() previo a prepare().
+                val initialStartMs = if (resumeDecisionMade) chosenStartPositionMs.coerceAtLeast(0L) else 0L
+                if (initialStartMs > 0L) {
+                    setMediaItem(mediaItem, initialStartMs)
+                } else {
+                    setMediaItem(mediaItem)
+                }
 
                 addListener(object : Player.Listener {
                     override fun onIsPlayingChanged(playing: Boolean) {
@@ -1032,11 +1031,6 @@ private fun PlayerContent(
 
                             val fallbackItem = MediaItem.Builder()
                                 .setUri(nextUrl)
-                                .setClippingConfiguration(
-                                    MediaItem.ClippingConfiguration.Builder()
-                                        .setStartPositionMs(effectivePos.coerceAtLeast(0L))
-                                        .build()
-                                )
                                 .setMediaMetadata(
                                     MediaMetadata.Builder()
                                         .setTitle(info.title)
@@ -1044,7 +1038,11 @@ private fun PlayerContent(
                                         .build()
                                 )
                                 .build()
-                            setMediaItem(fallbackItem)
+                            if (effectivePos > 0L) {
+                                setMediaItem(fallbackItem, effectivePos.coerceAtLeast(0L))
+                            } else {
+                                setMediaItem(fallbackItem)
+                            }
                             prepare()
                             playWhenReady = true
                         } else {
@@ -1094,9 +1092,15 @@ private fun PlayerContent(
     fun exitPlayer() {
         isExitingPlayer = true
         exoPlayer.pause()
-        val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+        val rawPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+        val pos = if (!hasEverBeenReady) {
+            info.startPositionMs.coerceAtLeast(0L)
+        } else {
+            resolveEffectiveErrorPositionMs(rawPos, lastKnownPositionMs)
+        }
         val dur = exoPlayer.duration.takeIf { it > 0 } ?: info.durationMs.coerceAtLeast(0L)
-        viewModel.finishPlayback(pos, dur)
+        val allowCompletion = hasEverBeenReady && playerErrorMessage == null
+        viewModel.finishPlayback(pos, dur, allowCompletion = allowCompletion)
         onBack()
     }
 
@@ -1181,9 +1185,15 @@ private fun PlayerContent(
                 Lifecycle.Event.ON_STOP -> {
                     // Spec: la sesión se cierra al pasar a segundo plano.
                     exoPlayer.pause()
-                    val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    val rawPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    val pos = if (!hasEverBeenReady) {
+                        info.startPositionMs.coerceAtLeast(0L)
+                    } else {
+                        resolveEffectiveErrorPositionMs(rawPos, lastKnownPositionMs)
+                    }
                     val dur = exoPlayer.duration.takeIf { it > 0 } ?: info.durationMs.coerceAtLeast(0L)
-                    viewModel.finishPlayback(pos, dur)
+                    val allowCompletion = hasEverBeenReady && playerErrorMessage == null
+                    viewModel.finishPlayback(pos, dur, allowCompletion = allowCompletion)
                 }
                 Lifecycle.Event.ON_START -> viewModel.resumeSessionAfterBackground()
                 else -> Unit
@@ -1575,8 +1585,34 @@ private fun PlayerContent(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
-                    val dur = exoPlayer.duration.takeIf { it > 0 } ?: info.durationMs.coerceAtLeast(1L)
-                    markPlaybackEnded(dur)
+                    val actualPos = resolveEffectiveErrorPositionMs(
+                        exoPositionMs = exoPlayer.currentPosition,
+                        lastKnownPositionMs = lastKnownPositionMs
+                    )
+                    val actualDur = exoPlayer.duration.takeIf { it > 0L }
+                        ?: duration.takeIf { it > 0L }
+                        ?: info.durationMs.coerceAtLeast(0L)
+                    if (shouldCompleteOnStateEnded(
+                            hasEverBeenReady = hasEverBeenReady,
+                            playbackEnded = playbackEnded,
+                            positionMs = actualPos,
+                            durationMs = actualDur
+                        )
+                    ) {
+                        markPlaybackEnded(actualDur)
+                    } else if (!playbackEnded) {
+                        // EOF prematuro (habitual en .strm cuando el origen corta el stream):
+                        // no marcar como visto ni avanzar al final.
+                        Log.w(
+                            "PlayerScreen",
+                            "Ignoring premature STATE_ENDED on stream (ready=$hasEverBeenReady pos=${actualPos}ms dur=${actualDur}ms)"
+                        )
+                        isBuffering = false
+                        isPlaying = false
+                        if (playerErrorMessage == null) {
+                            playerErrorMessage = context.getString(R.string.player_error_network)
+                        }
+                    }
                 }
             }
         }
@@ -1946,7 +1982,11 @@ private fun PlayerContent(
                     showResumeDialog = false
                     resumeDecisionMade = true
                     chosenStartPositionMs = info.startPositionMs
-                    performSeek(info.startPositionMs)
+                    currentPosition = info.startPositionMs
+                    lastKnownPositionMs = info.startPositionMs
+                    exoPlayer.currentMediaItem?.let { item ->
+                        exoPlayer.setMediaItem(item, info.startPositionMs)
+                    }
                     exoPlayer.prepare()
                     exoPlayer.play()
                 },
@@ -1954,7 +1994,11 @@ private fun PlayerContent(
                     showResumeDialog = false
                     resumeDecisionMade = true
                     chosenStartPositionMs = 0L
-                    performSeek(0L)
+                    currentPosition = 0L
+                    lastKnownPositionMs = 0L
+                    exoPlayer.currentMediaItem?.let { item ->
+                        exoPlayer.setMediaItem(item, 0L)
+                    }
                     exoPlayer.prepare()
                     exoPlayer.play()
                 }
@@ -2057,7 +2101,7 @@ private fun PlayerContent(
                             }
                         }
                         Button(
-                            onClick = onBack,
+                            onClick = { exitPlayer() },
                             modifier = Modifier
                                 .then(if (errorIsUnavailable) Modifier.focusRequester(retryFocusRequester) else Modifier)
                                 .handleTouchClick { exitPlayer() },

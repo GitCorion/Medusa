@@ -120,4 +120,78 @@ class PlayerPlaybackGuardsTest {
             )
         )
     }
+
+    @Test
+    fun `shouldCompleteOnStateEnded ignora EOF prematuros en strm`() {
+        assertFalse(
+            shouldCompleteOnStateEnded(
+                hasEverBeenReady = false,
+                playbackEnded = false,
+                positionMs = 5_000_000L,
+                durationMs = 5_400_000L
+            )
+        )
+        assertFalse(
+            shouldCompleteOnStateEnded(
+                hasEverBeenReady = true,
+                playbackEnded = false,
+                positionMs = 15_000L,
+                durationMs = 5_400_000L
+            )
+        )
+        assertFalse(
+            shouldCompleteOnStateEnded(
+                hasEverBeenReady = true,
+                playbackEnded = false,
+                positionMs = 1_200_000L, // 20 min de 90 min
+                durationMs = 5_400_000L
+            )
+        )
+        assertFalse(
+            shouldCompleteOnStateEnded(
+                hasEverBeenReady = true,
+                playbackEnded = false,
+                positionMs = 9_500L, // strm con duracion corrupta < 60s
+                durationMs = 10_000L
+            )
+        )
+        assertTrue(
+            shouldCompleteOnStateEnded(
+                hasEverBeenReady = true,
+                playbackEnded = false,
+                positionMs = 4_900_000L, // > 90%
+                durationMs = 5_400_000L
+            )
+        )
+    }
+
+    @Test
+    fun `evaluatePlaybackStop no marca visto si duracion es corta, salida rapida o hubo error`() {
+        val corruptShortStrm = evaluatePlaybackStop(positionMs = 4_800L, durationMs = 5_000L)
+        assertFalse(corruptShortStrm.isCompleted)
+        assertTrue(corruptShortStrm.isTooShort)
+        assertEquals(0L, corruptShortStrm.finalTicks)
+
+        val quickExit = evaluatePlaybackStop(positionMs = 12_000L, durationMs = 5_400_000L)
+        assertFalse(quickExit.isCompleted)
+        assertTrue(quickExit.isTooShort)
+        assertEquals(0L, quickExit.finalTicks)
+
+        val resumedPartial = evaluatePlaybackStop(positionMs = 1_860_000L, durationMs = 5_400_000L)
+        assertFalse(resumedPartial.isCompleted)
+        assertFalse(resumedPartial.isTooShort)
+        assertEquals(1_860_000L * 10_000L, resumedPartial.finalTicks)
+
+        val erroredNearEnd = evaluatePlaybackStop(
+            positionMs = 5_000_000L,
+            durationMs = 5_400_000L,
+            allowCompletion = false
+        )
+        assertFalse(erroredNearEnd.isCompleted)
+        assertEquals(5_000_000L * 10_000L, erroredNearEnd.finalTicks)
+
+        val genuineEnd = evaluatePlaybackStop(positionMs = 5_000_000L, durationMs = 5_400_000L)
+        assertTrue(genuineEnd.isCompleted)
+        assertEquals(0L, genuineEnd.finalTicks)
+    }
 }

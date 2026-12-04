@@ -290,6 +290,9 @@ class HomeViewModel @Inject constructor(
             val prefs = userPreferencesRepository.userPreferencesFlow.first()
             if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank()) return@launch
 
+            // Esperar brevemente si acaba de cerrarse el reproductor para no leer caché/servidor previos al Stopped.
+            tv.medusa.app.ui.screens.player.PlayerViewModel.awaitPendingPlaybackStop()
+
             // Si la caché del servidor sigue vigente, aplicarla directamente sin pisar el orden con Room.
             val cachedServer = mediaRepository.getCachedContinueWatching(
                 prefs.jellyfinServerUrl,

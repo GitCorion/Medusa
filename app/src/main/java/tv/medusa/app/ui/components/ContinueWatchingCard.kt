@@ -309,33 +309,49 @@ fun ContinueWatchingCard(
             }
 
             // Barra de progreso flotando con padding(horizontal = 12.dp, bottom = 10.dp)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
-                    .height(3.5.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0x80000000))
-            ) {
-                val progressFraction = remember(item) {
-                    when {
-                        item.totalEpisodes != null && (item.totalEpisodes ?: 0) > 0 && item.playedEpisodes != null -> {
-                            (item.playedEpisodes!!.toFloat() / item.totalEpisodes!!.toFloat()).coerceIn(0.08f, 0.95f)
-                        }
-                        item.playbackPositionTicks > 0L -> 0.45f
-                        else -> 0.35f
-                    }
-                }
-
+            val progressFraction = remember(item) {
+                computeContinueWatchingProgressFraction(item)
+            }
+            if (progressFraction > 0f) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(progressFraction)
-                        .fillMaxHeight()
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+                        .height(3.5.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(if (isFocused) TextPrimary else focusColor)
-                )
+                        .background(Color(0x80000000))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progressFraction)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (isFocused) TextPrimary else focusColor)
+                    )
+                }
             }
         }
+    }
+}
+
+/**
+ * Calcula la fracción real de progreso (0f..1f) para tarjetas de Continuar viendo:
+ * - Si hay `playbackPositionTicks` y `runTimeTicks` válidos, usa el porcentaje real reproducido.
+ * - Si no hay progreso de reproducción pero es una serie con episodios vistos/totales, usa esa proporción.
+ * - Si hay `playbackPositionTicks > 0` pero sin duración conocida, usa 0.45f como respaldo visual.
+ * - Si todavía no se ha empezado (`0`), devuelve 0f para no mostrar una barra falsa.
+ */
+internal fun computeContinueWatchingProgressFraction(item: MediaItem): Float {
+    val runtime = item.runTimeTicks ?: 0L
+    return when {
+        item.playbackPositionTicks > 0L && runtime > 0L -> {
+            (item.playbackPositionTicks.toFloat() / runtime.toFloat()).coerceIn(0.02f, 0.98f)
+        }
+        item.totalEpisodes != null && item.totalEpisodes > 0 && item.playedEpisodes != null -> {
+            (item.playedEpisodes.toFloat() / item.totalEpisodes.toFloat()).coerceIn(0.08f, 0.95f)
+        }
+        item.playbackPositionTicks > 0L -> 0.45f
+        else -> 0f
     }
 }
