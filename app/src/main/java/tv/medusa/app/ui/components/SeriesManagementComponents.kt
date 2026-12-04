@@ -71,6 +71,7 @@ import tv.medusa.app.R
 import tv.medusa.app.data.remote.jellyfin.ClassifiedMediaVersion
 import tv.medusa.app.data.remote.jellyfin.VersionScope
 import tv.medusa.app.domain.model.EpisodeItem
+import tv.medusa.app.domain.model.SeasonItem
 import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.BorderSubtle
 import tv.medusa.app.ui.theme.TextPrimary
@@ -303,8 +304,9 @@ fun EpisodeActionDialog(
     onDismiss: () -> Unit
 ) {
     val firstFocusRequester = remember { FocusRequester() }
+    val dialogOpenedTime = remember(episode.id) { android.os.SystemClock.uptimeMillis() }
     LaunchedEffect(episode.id) {
-        delay(60)
+        delay(80)
         runCatching { firstFocusRequester.requestFocus() }
     }
 
@@ -325,10 +327,19 @@ fun EpisodeActionDialog(
                 .fillMaxSize()
                 .background(Color(0xCC06080E))
                 .onPreviewKeyEvent { ev ->
+                    val native = ev.nativeKeyEvent
                     if (ev.type == KeyEventType.KeyUp && (ev.key == Key.Back || ev.key == Key.Escape)) {
                         onDismiss()
-                        true
-                    } else false
+                        return@onPreviewKeyEvent true
+                    }
+                    val isSelect = native.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                        native.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                        native.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ||
+                        native.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A
+                    if (isSelect && native.downTime <= dialogOpenedTime) {
+                        return@onPreviewKeyEvent true
+                    }
+                    false
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -466,6 +477,136 @@ fun EpisodeActionDialog(
                             onOpenDetail()
                         }
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Menú contextual de temporada abierto con pulsación larga sobre un chip de temporada:
+ * permite marcarla completa como vista / no vista o mostrar sus capítulos.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun SeasonActionDialog(
+    season: SeasonItem,
+    isCurrentSeason: Boolean,
+    focusColor: Color,
+    focusContent: Color,
+    onTogglePlayed: () -> Unit,
+    onSelectSeason: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val firstFocusRequester = remember { FocusRequester() }
+    val dialogOpenedTime = remember(season.id) { android.os.SystemClock.uptimeMillis() }
+    LaunchedEffect(season.id) {
+        delay(80)
+        runCatching { firstFocusRequester.requestFocus() }
+    }
+
+    BackHandler { onDismiss() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xCC06080E))
+                .onPreviewKeyEvent { ev ->
+                    val native = ev.nativeKeyEvent
+                    if (ev.type == KeyEventType.KeyUp && (ev.key == Key.Back || ev.key == Key.Escape)) {
+                        onDismiss()
+                        return@onPreviewKeyEvent true
+                    }
+                    val isSelect = native.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                        native.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                        native.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ||
+                        native.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A
+                    if (isSelect && native.downTime <= dialogOpenedTime) {
+                        return@onPreviewKeyEvent true
+                    }
+                    false
+                }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onDismiss() },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .adaptiveDialogWidth(440.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(AbyssVoid.copy(alpha = 0.96f))
+                    .border(BorderStroke(0.5.dp, BorderSubtle), RoundedCornerShape(18.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {}
+                    .padding(24.dp)
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = season.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (season.isPlayed) {
+                            TvPill(
+                                text = stringResource(R.string.detail_season_watched),
+                                containerColor = Color(0x2E34D399),
+                                textColor = Color(0xFF34D399)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    EpisodeActionRowButton(
+                        label = if (season.isPlayed) {
+                            stringResource(R.string.detail_season_mark_unwatched)
+                        } else {
+                            stringResource(R.string.detail_season_mark_watched)
+                        },
+                        icon = if (season.isPlayed) Icons.Rounded.VisibilityOff else Icons.Rounded.Check,
+                        focusColor = focusColor,
+                        focusContent = focusContent,
+                        onClick = {
+                            onDismiss()
+                            onTogglePlayed()
+                        },
+                        modifier = Modifier.focusRequester(firstFocusRequester)
+                    )
+
+                    if (!isCurrentSeason) {
+                        EpisodeActionRowButton(
+                            label = stringResource(R.string.detail_season_view_episodes),
+                            icon = Icons.Rounded.PlayArrow,
+                            focusColor = focusColor,
+                            focusContent = focusContent,
+                            onClick = {
+                                onDismiss()
+                                onSelectSeason()
+                            }
+                        )
+                    }
                 }
             }
         }

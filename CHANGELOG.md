@@ -10,6 +10,16 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.18] - 2026-12-04
+
+### Mejorado
+
+- Temporadas en Series (`DetailScreen` y `SeasonActionDialog`): retirado el botón suelto de
+  marcar temporada de la cabecera de `Capítulos`; al mantener pulsado **OK** sobre cualquier
+  chip de temporada (solo visible en series con más de una temporada) se abre un menú
+  limpio para marcarla vista/no vista o ver sus capítulos, con protección frente a clics
+  accidentales al soltar la pulsación larga.
+
 ## [2.5.17] - 2026-12-04
 
 ### Mejorado

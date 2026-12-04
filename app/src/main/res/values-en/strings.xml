@@ -787,7 +787,9 @@
     <!-- Series, seasons, episodes and version management -->
     <string name="detail_episodes_title">Episodes</string>
     <string name="detail_season_mark_watched">Mark season watched</string>
+    <string name="detail_season_mark_unwatched">Mark season unwatched</string>
     <string name="detail_season_watched">Season watched</string>
+    <string name="detail_season_view_episodes">View episodes</string>
     <string name="detail_episode_choose_version">Choose version</string>
     <string name="detail_episode_versions_short">Versions</string>
     <string name="detail_episode_options">Options</string>

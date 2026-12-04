@@ -786,7 +786,9 @@
     <!-- Gestión avanzada de series, temporadas, episodios y versiones -->
     <string name="detail_episodes_title">Capítulos</string>
     <string name="detail_season_mark_watched">Marcar temporada vista</string>
+    <string name="detail_season_mark_unwatched">Marcar temporada no vista</string>
     <string name="detail_season_watched">Temporada vista</string>
+    <string name="detail_season_view_episodes">Ver capítulos</string>
     <string name="detail_episode_choose_version">Elegir versión</string>
     <string name="detail_episode_versions_short">Versiones</string>
     <string name="detail_episode_options">Opciones</string>
