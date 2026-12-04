@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000195,
-  "versionName": "2.5.16",
+  "versionCode": 1000196,
+  "versionName": "2.5.17",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Ficha de detalle (`DetailScreen`, `MasterFilmTrigger`): respetados los tres modos de\n  apariencia de botones (**Solo iconos**, **Solo texto**, **Iconos y texto**) tanto en las\n  acciones secundarias del Hero (Ir a serie, Favoritos, Tráiler, Visto) como en los controles\n  de temporada y de episodio.\n- Limpieza visual de series y diálogos: retirado el texto de ayuda bajo el título de\n  episodios, eliminados los conteos de relleno en la cabecera y chips de temporada (conservando\n  el check discreto al completarse), y eliminados los bordes en reposo de las filas del menú\n  de episodio.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.16/Medusa.apk",
-  "apkSha256": "9be21a7baaee8fa488e3745ffa2589f690745e5fae8e8d5b634de2471fa3570d",
+  "releaseNotes": "### Mejorado\n\n- Ergonomía en Series (`DetailScreen` y `SeriesManagementComponents`): eliminada la barra\n  inferior bajo el carrusel de capítulos; el botón **Marcar temporada vista / Temporada\n  vista** pasa al margen izquierdo bajo el título `Capítulos` (y se habilita pulsación larga\n  en chips de temporada); pulsar un capítulo abre directamente su panel centrado con\n  sinopsis breve, foco inicial en **Reproducir / Reanudar** y acceso inmediato a versiones\n  (`Auto / Pack / Capítulo`) y marcado de visto.\n\n### Corregido\n\n- *Shaking* en botones del Hero (`MasterFilmTrigger`, `CinemaOrbitDial`, `DetailScreen`):\n  eliminadas las animaciones de escala al enfocar (`1.02f` / `1.06f`) y limitado\n  `animateScrollTo(0)` a cuando el foco entra al Hero desde secciones inferiores.\n- Navegación en Ajustes (`SettingsScreen`): limitado `upRequester` únicamente al primer\n  elemento de la barra lateral (*Jellyfin*) para evitar que pulsar **Arriba** en las demás\n  categorías salte directamente al menú superior; fijada escala estática `1.0f`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.17/Medusa.apk",
+  "apkSha256": "53c06929ed6547807ea42610107340b446279cd6a51d8a736cce708a487a3670",
   "signatures": []
 }
