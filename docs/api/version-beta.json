@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000194,
-  "versionName": "2.5.15",
+  "versionCode": 1000195,
+  "versionName": "2.5.16",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Mejorado\n\n- Gestión de series frente a películas (`DetailScreen` y `DetailViewModel`): retirada la tira\n  genérica de versiones del Hero en series; las versiones se eligen y cargan bajo demanda por\n  episodio desde la barra rápida inferior o mediante pulsación larga (`onLongClick`) sobre\n  cualquier tarjeta de episodio.\n- Clasificación clara de fuentes (`MediaVersionClassifier` y selector compartido en detalle y\n  reproductor): agrupación e insignias diferenciadas para **Selección automática** (`AUTO`),\n  **Packs de temporada** (`PACK`) y **Capítulos individuales** (`CAPÍTULO`), además de\n  metadatos técnicos y tamaño.\n- Marcado de visto por temporada y episodio: progreso y check (`✓`) en cada chip de temporada,\n  botón **Marcar temporada vista / Temporada vista** junto a la cabecera de capítulos, menú\n  contextual de episodio (reproducir, reanudar, elegir versión, marcar visto, reiniciar\n  progreso y ver ficha) y refresco sincronizado de `NextUp` y progreso total de la serie.\n\n### Corregido\n\n- Contraste de foco y selección en Android TV: eliminada la anulación de color en chips de\n  versión/temporada y ajustado el contraste del icono, texto secundario e insignias en las\n  listas de versiones para que el elemento seleccionado siga siendo legible al enfocarse.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.15/Medusa.apk",
-  "apkSha256": "289c27771dd3be063efe0d640b7eec76e9d14f855e687e175d74f56f67c4b5d6",
+  "releaseNotes": "### Corregido\n\n- Ficha de detalle (`DetailScreen`, `MasterFilmTrigger`): respetados los tres modos de\n  apariencia de botones (**Solo iconos**, **Solo texto**, **Iconos y texto**) tanto en las\n  acciones secundarias del Hero (Ir a serie, Favoritos, Tráiler, Visto) como en los controles\n  de temporada y de episodio.\n- Limpieza visual de series y diálogos: retirado el texto de ayuda bajo el título de\n  episodios, eliminados los conteos de relleno en la cabecera y chips de temporada (conservando\n  el check discreto al completarse), y eliminados los bordes en reposo de las filas del menú\n  de episodio.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.16/Medusa.apk",
+  "apkSha256": "9be21a7baaee8fa488e3745ffa2589f690745e5fae8e8d5b634de2471fa3570d",
   "signatures": []
 }
