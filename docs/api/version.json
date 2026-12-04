@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000193,
-  "versionName": "2.5.14",
+  "versionCode": 1000194,
+  "versionName": "2.5.15",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Overlay de preparación de torrents (`TorrentPreparationOverlay`): la alternativa rápida de\n  versión ya no aparece ni recibe el foco al iniciar una carga normal (solo se ofrece ante\n  error, fuente no disponible o 10 s sin progreso) y se ignoran pulsaciones duplicadas en\n  curso para evitar descargas accidentales en el servidor.\n- Diseño del overlay en Android TV: ampliado el contenedor, sustituida la fila de acciones\n  por `FlowRow` con ancho máximo para la alternativa y texto de botones en una sola línea\n  para evitar que «Cancelar» se parta en vertical; añadida pastilla de fase y tarjeta\n  translúcida con motivo, barra de progreso y tiempo estimado restante (`ETA`).",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.14/Medusa.apk",
-  "apkSha256": "9c6dead6ff7581ff6305823e5d77e72f5e4a3ac38fa920b1f97557d7002c53cf",
+  "releaseNotes": "### Mejorado\n\n- Gestión de series frente a películas (`DetailScreen` y `DetailViewModel`): retirada la tira\n  genérica de versiones del Hero en series; las versiones se eligen y cargan bajo demanda por\n  episodio desde la barra rápida inferior o mediante pulsación larga (`onLongClick`) sobre\n  cualquier tarjeta de episodio.\n- Clasificación clara de fuentes (`MediaVersionClassifier` y selector compartido en detalle y\n  reproductor): agrupación e insignias diferenciadas para **Selección automática** (`AUTO`),\n  **Packs de temporada** (`PACK`) y **Capítulos individuales** (`CAPÍTULO`), además de\n  metadatos técnicos y tamaño.\n- Marcado de visto por temporada y episodio: progreso y check (`✓`) en cada chip de temporada,\n  botón **Marcar temporada vista / Temporada vista** junto a la cabecera de capítulos, menú\n  contextual de episodio (reproducir, reanudar, elegir versión, marcar visto, reiniciar\n  progreso y ver ficha) y refresco sincronizado de `NextUp` y progreso total de la serie.\n\n### Corregido\n\n- Contraste de foco y selección en Android TV: eliminada la anulación de color en chips de\n  versión/temporada y ajustado el contraste del icono, texto secundario e insignias en las\n  listas de versiones para que el elemento seleccionado siga siendo legible al enfocarse.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.15/Medusa.apk",
+  "apkSha256": "289c27771dd3be063efe0d640b7eec76e9d14f855e687e175d74f56f67c4b5d6",
   "signatures": []
 }
