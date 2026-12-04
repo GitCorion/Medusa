@@ -189,17 +189,13 @@ fun ClassifiedVersionList(
                         focusedContentColor = focusContent
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = Border(
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) focusColor.copy(alpha = 0.45f) else TvPalette.GlassSubtle
-                            ),
-                            shape = RoundedCornerShape(10.dp)
-                        ),
-                        focusedBorder = Border(
-                            border = BorderStroke(2.dp, focusColor),
-                            shape = RoundedCornerShape(10.dp)
-                        )
+                        border = if (isSelected) {
+                            Border(
+                                border = BorderStroke(1.dp, focusColor.copy(alpha = 0.40f)),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                        } else Border.None,
+                        focusedBorder = Border.None
                     ),
                     modifier = Modifier
                         .handleTouchClick { onSelectVersion(item.mediaSource.id) }
@@ -464,16 +460,13 @@ private fun EpisodeActionRowButton(
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x12FFFFFF),
+            containerColor = Color.Transparent,
             contentColor = TextPrimary,
             focusedContainerColor = focusColor,
             focusedContentColor = focusContent
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(1.dp, TvPalette.GlassSubtle),
-                shape = RoundedCornerShape(10.dp)
-            ),
+            border = Border.None,
             focusedBorder = Border.None
         ),
         modifier = modifier

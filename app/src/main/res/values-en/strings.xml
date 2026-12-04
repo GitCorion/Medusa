@@ -785,13 +785,14 @@
     <string name="medusa_remove_active_filter">Remove this filter</string>
 
     <!-- Series, seasons, episodes and version management -->
+    <string name="detail_episodes_title">Episodes</string>
     <string name="detail_season_mark_watched">Mark season watched</string>
     <string name="detail_season_watched">Season watched</string>
-    <string name="detail_episode_choose_version">Choose version (Pack / Episode)</string>
+    <string name="detail_episode_choose_version">Choose version</string>
     <string name="detail_episode_versions_short">Versions</string>
+    <string name="detail_episode_options">Options</string>
     <string name="detail_episode_reset_progress">Reset progress</string>
     <string name="detail_episode_open_detail">View episode details</string>
-    <string name="detail_episode_hint_long_press">Hold OK on an episode for more options</string>
     <string name="detail_episode_versions_title">Versions · %1$s</string>
     <string name="detail_episode_versions_loading">Loading episode versions…</string>
     <string name="detail_episode_versions_empty">No alternative versions available for this episode.</string>

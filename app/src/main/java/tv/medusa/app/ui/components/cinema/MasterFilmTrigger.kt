@@ -75,7 +75,8 @@ fun MasterFilmTrigger(
     focusRequester: FocusRequester? = null,
     showIcon: Boolean = true,
     showText: Boolean = true,
-    buttonStyle: String? = null
+    buttonStyle: String? = null,
+    isActive: Boolean = false
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -112,9 +113,9 @@ fun MasterFilmTrigger(
             contentPadding = PaddingValues(0.dp),
             scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
             colors = ButtonDefaults.colors(
-                // En reposo, neutro como el resto de acciones; el acento queda para el foco.
-                containerColor = tv.medusa.app.ui.theme.AbyssSurface,
-                contentColor = TextPrimary,
+                // En reposo, neutro como el resto de acciones; el acento queda para activo o foco.
+                containerColor = if (isActive) focusColor.copy(alpha = 0.22f) else tv.medusa.app.ui.theme.AbyssSurface,
+                contentColor = if (isActive) focusColor else TextPrimary,
                 focusedContainerColor = focusColor,
                 focusedContentColor = focusContentColor
             ),
@@ -161,7 +162,11 @@ fun MasterFilmTrigger(
                             style = CinematicTypography.TriggerButton,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isFocused) focusContentColor else TextPrimary
+                            color = when {
+                                isFocused -> focusContentColor
+                                isActive -> focusColor
+                                else -> TextPrimary
+                            }
                         )
                     }
                 }

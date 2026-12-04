@@ -10,6 +10,19 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.16] - 2026-12-04
+
+### Corregido
+
+- Ficha de detalle (`DetailScreen`, `MasterFilmTrigger`): respetados los tres modos de
+  apariencia de botones (**Solo iconos**, **Solo texto**, **Iconos y texto**) tanto en las
+  acciones secundarias del Hero (Ir a serie, Favoritos, Tráiler, Visto) como en los controles
+  de temporada y de episodio.
+- Limpieza visual de series y diálogos: retirado el texto de ayuda bajo el título de
+  episodios, eliminados los conteos de relleno en la cabecera y chips de temporada (conservando
+  el check discreto al completarse), y eliminados los bordes en reposo de las filas del menú
+  de episodio.
+
 ## [2.5.15] - 2026-12-04
 
 ### Mejorado

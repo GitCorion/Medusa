@@ -80,6 +80,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -600,22 +601,9 @@ fun DetailScreen(
                             }
 
                             Spacer(modifier = Modifier.height(16.dp))
-                            val showIcons = state.buttonStyle != BUTTON_STYLE_TEXT_ONLY
-                            val showText = state.buttonStyle != BUTTON_STYLE_ICONS_ONLY
 
-                            val actionButtonPadding = if (!showText) {
-                                PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-                            } else {
-                                // Balance óptico: lado del icono con 2-4dp menos de padding que el lado del texto
-                                if (showIcons) PaddingValues(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp)
-                                else PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                            }
-
-                            // Action Buttons Row (Adapts dynamically to buttonStyle)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
+                            // Action Buttons Row (Adapts dynamically to buttonStyle: ICONS_ONLY / TEXT_ONLY / ICONS_AND_TEXT)
+                            run {
                                 val playTargetId = when {
                                     state.isCollection && state.collectionItems.isNotEmpty() -> state.collectionItems.first().id
                                     isTvSeries && state.nextUpEpisode != null -> state.nextUpEpisode.id
@@ -635,9 +623,10 @@ fun DetailScreen(
                                 }
                                 val playIcon = Icons.Rounded.PlayArrow
 
-                                Row(
+                                FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
                                     // 1. Master Film Trigger (Gatillo Principal de Proyección)
                                     MasterFilmTrigger(
@@ -669,51 +658,57 @@ fun DetailScreen(
                                         } else {
                                             stringResource(R.string.detail_go_to_series)
                                         }
-                                        CinemaOrbitDial(
+                                        DetailHeroSecondaryAction(
+                                            label = goToSeriesLabel,
                                             icon = Icons.Rounded.Tv,
-                                            contentDescription = goToSeriesLabel,
-                                            onClick = { onNavigateToDetail(entity.seriesId) },
+                                            buttonStyle = state.buttonStyle,
+                                            isActive = false,
                                             focusColor = focusColor,
-                                            focusContentColor = focusContent
+                                            focusContentColor = focusContent,
+                                            onClick = { onNavigateToDetail(entity.seriesId) }
                                         )
                                     }
 
-                                    // 3. Pulsador de Favorito (Órbita)
+                                    // 3. Favorito
                                     val favLabel = if (state.isFavorite) stringResource(R.string.detail_in_favorites) else stringResource(R.string.detail_add_favorites)
-                                    CinemaOrbitDial(
+                                    DetailHeroSecondaryAction(
+                                        label = favLabel,
                                         icon = if (state.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = favLabel,
+                                        buttonStyle = state.buttonStyle,
                                         isActive = state.isFavorite,
-                                        onClick = { viewModel.toggleFavorite() },
                                         focusColor = focusColor,
-                                        focusContentColor = focusContent
+                                        focusContentColor = focusContent,
+                                        onClick = { viewModel.toggleFavorite() }
                                     )
 
-                                    // 4. Pulsador de Tráiler (Órbita)
+                                    // 4. Tráiler
                                     if (state.trailerUrl != null) {
-                                        CinemaOrbitDial(
+                                        DetailHeroSecondaryAction(
+                                            label = stringResource(R.string.detail_watch_trailer),
                                             icon = Icons.Rounded.Movie,
-                                            contentDescription = stringResource(R.string.detail_watch_trailer),
-                                            onClick = { isShowingTrailer = true },
+                                            buttonStyle = state.buttonStyle,
+                                            isActive = false,
                                             focusColor = focusColor,
-                                            focusContentColor = focusContent
+                                            focusContentColor = focusContent,
+                                            onClick = { isShowingTrailer = true }
                                         )
                                     }
 
-                                    // 5. Pulsador de Visto / Marcar Visto (Órbita)
+                                    // 5. Visto / Marcar Visto
                                     val watchedLabel = when {
                                         isTvSeries && state.isPlayed -> stringResource(R.string.detail_series_watched)
                                         isTvSeries -> stringResource(R.string.detail_mark_series_watched)
                                         state.isPlayed -> stringResource(R.string.detail_watched)
                                         else -> stringResource(R.string.detail_mark_watched)
                                     }
-                                    CinemaOrbitDial(
+                                    DetailHeroSecondaryAction(
+                                        label = watchedLabel,
                                         icon = if (state.isPlayed) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
-                                        contentDescription = watchedLabel,
+                                        buttonStyle = state.buttonStyle,
                                         isActive = state.isPlayed,
-                                        onClick = { viewModel.togglePlayed() },
                                         focusColor = focusColor,
-                                        focusContentColor = focusContent
+                                        focusContentColor = focusContent,
+                                        onClick = { viewModel.togglePlayed() }
                                     )
                                 }
                             }
@@ -839,12 +834,6 @@ fun DetailScreen(
                                     contentType = { "season_chip" }
                                 ) { season ->
                                     val isSelected = season.id == state.selectedSeasonId
-                                    val seasonChipText = when {
-                                        season.isPlayed -> "✓ ${season.name}"
-                                        season.playedEpisodeCount > 0 && season.episodeCount > 0 ->
-                                            "${season.name} · ${season.playedEpisodeCount}/${season.episodeCount}"
-                                        else -> season.name
-                                    }
                                     Button(
                                         onClick = { viewModel.selectSeason(season.id) },
                                         modifier = Modifier
@@ -861,12 +850,24 @@ fun DetailScreen(
                                         border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
                                         shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
                                     ) {
-                                        Text(
-                                            text = seasonChipText,
-                                            style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (season.isPlayed) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = season.name,
+                                                style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -880,63 +881,28 @@ fun DetailScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = TvSpacing.ScreenSafeHorizontal)
                         ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.detail_episodes_count, state.episodes.size),
-                                    style = CinematicTypography.SectionTitle,
-                                    color = TextPrimary
-                                )
-                                if (state.episodes.isNotEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.detail_episode_hint_long_press),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool
-                                    )
-                                }
-                            }
+                            Text(
+                                text = stringResource(R.string.detail_episodes_title),
+                                style = CinematicTypography.SectionTitle,
+                                color = TextPrimary
+                            )
 
                             if (activeSeason != null) {
                                 val isSeasonWatched = activeSeason.isPlayed
-                                Button(
-                                    onClick = { viewModel.toggleSeasonPlayed(activeSeason.id) },
-                                    modifier = Modifier
-                                        .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                                        .handleTouchClick { viewModel.toggleSeasonPlayed(activeSeason.id) },
-                                    scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-                                    contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
-                                    colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
-                                        isSelected = isSeasonWatched,
-                                        isMonochrome = isMonochrome,
-                                        focusColor = focusColor,
-                                        focusContent = focusContent
-                                    ),
-                                    border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-                                    shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isSeasonWatched) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = if (isSeasonWatched) {
-                                                stringResource(R.string.detail_season_watched)
-                                            } else {
-                                                stringResource(R.string.detail_season_mark_watched)
-                                            },
-                                            style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
+                                DetailActionChip(
+                                    label = if (isSeasonWatched) {
+                                        stringResource(R.string.detail_season_watched)
+                                    } else {
+                                        stringResource(R.string.detail_season_mark_watched)
+                                    },
+                                    icon = if (isSeasonWatched) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
+                                    isSelected = isSeasonWatched,
+                                    buttonStyle = state.buttonStyle,
+                                    isMonochrome = isMonochrome,
+                                    focusColor = focusColor,
+                                    focusContent = focusContent,
+                                    onClick = { viewModel.toggleSeasonPlayed(activeSeason.id) }
+                                )
                             }
                         }
                         Spacer(modifier = Modifier.height(12.dp))
@@ -1027,96 +993,38 @@ fun DetailScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Button(
-                                            onClick = { viewModel.openEpisodeVersions(activeEpisode) },
-                                            modifier = Modifier
-                                                .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                                                .handleTouchClick { viewModel.openEpisodeVersions(activeEpisode) },
-                                            scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-                                            contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
-                                            colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
-                                                isSelected = state.selectedEpisodeVersions.containsKey(activeEpisode.id),
-                                                isMonochrome = isMonochrome,
-                                                focusColor = focusColor,
-                                                focusContent = focusContent
-                                            ),
-                                            border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-                                            shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Layers,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                                Text(
-                                                    text = stringResource(R.string.detail_episode_versions_short),
-                                                    style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                        }
+                                        DetailActionChip(
+                                            label = stringResource(R.string.detail_episode_versions_short),
+                                            icon = Icons.Rounded.Layers,
+                                            isSelected = state.selectedEpisodeVersions.containsKey(activeEpisode.id),
+                                            buttonStyle = state.buttonStyle,
+                                            isMonochrome = isMonochrome,
+                                            focusColor = focusColor,
+                                            focusContent = focusContent,
+                                            onClick = { viewModel.openEpisodeVersions(activeEpisode) }
+                                        )
 
-                                        Button(
-                                            onClick = { viewModel.toggleEpisodePlayed(activeEpisode) },
-                                            modifier = Modifier
-                                                .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                                                .handleTouchClick { viewModel.toggleEpisodePlayed(activeEpisode) },
-                                            scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-                                            contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
-                                            colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
-                                                isSelected = activeEpisode.isPlayed,
-                                                isMonochrome = isMonochrome,
-                                                focusColor = focusColor,
-                                                focusContent = focusContent
-                                            ),
-                                            border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-                                            shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (activeEpisode.isPlayed) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                                Text(
-                                                    text = if (activeEpisode.isPlayed) stringResource(R.string.detail_watched) else stringResource(R.string.detail_mark_watched),
-                                                    style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                        }
+                                        DetailActionChip(
+                                            label = if (activeEpisode.isPlayed) stringResource(R.string.detail_watched) else stringResource(R.string.detail_mark_watched),
+                                            icon = if (activeEpisode.isPlayed) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
+                                            isSelected = activeEpisode.isPlayed,
+                                            buttonStyle = state.buttonStyle,
+                                            isMonochrome = isMonochrome,
+                                            focusColor = focusColor,
+                                            focusContent = focusContent,
+                                            onClick = { viewModel.toggleEpisodePlayed(activeEpisode) }
+                                        )
 
-                                        Button(
-                                            onClick = { contextMenuEpisode = activeEpisode },
-                                            modifier = Modifier
-                                                .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                                                .handleTouchClick { contextMenuEpisode = activeEpisode },
-                                            scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-                                            contentPadding = PaddingValues(horizontal = 10.dp),
-                                            colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
-                                                isSelected = false,
-                                                isMonochrome = isMonochrome,
-                                                focusColor = focusColor,
-                                                focusContent = focusContent
-                                            ),
-                                            border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-                                            shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.MoreHoriz,
-                                                contentDescription = stringResource(R.string.detail_episode_open_detail),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
+                                        DetailActionChip(
+                                            label = stringResource(R.string.detail_episode_options),
+                                            icon = Icons.Rounded.MoreHoriz,
+                                            isSelected = false,
+                                            buttonStyle = state.buttonStyle,
+                                            isMonochrome = isMonochrome,
+                                            focusColor = focusColor,
+                                            focusContent = focusContent,
+                                            onClick = { contextMenuEpisode = activeEpisode }
+                                        )
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -1370,6 +1278,99 @@ fun DetailScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailHeroSecondaryAction(
+    label: String,
+    icon: ImageVector,
+    buttonStyle: String,
+    isActive: Boolean,
+    focusColor: Color,
+    focusContentColor: Color,
+    onClick: () -> Unit
+) {
+    val showText = buttonStyle != BUTTON_STYLE_ICONS_ONLY
+    if (!showText) {
+        CinemaOrbitDial(
+            icon = icon,
+            contentDescription = label,
+            isActive = isActive,
+            onClick = onClick,
+            focusColor = focusColor,
+            focusContentColor = focusContentColor
+        )
+    } else {
+        MasterFilmTrigger(
+            label = label,
+            technicalSpec = null,
+            icon = icon,
+            focusColor = focusColor,
+            focusContentColor = focusContentColor,
+            buttonStyle = buttonStyle,
+            isActive = isActive,
+            onClick = onClick
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun DetailActionChip(
+    label: String,
+    icon: ImageVector,
+    isSelected: Boolean,
+    buttonStyle: String,
+    isMonochrome: Boolean,
+    focusColor: Color,
+    focusContent: Color,
+    onClick: () -> Unit
+) {
+    val showIcons = buttonStyle != BUTTON_STYLE_TEXT_ONLY
+    val showText = buttonStyle != BUTTON_STYLE_ICONS_ONLY
+    val effectiveShowIcon = showIcons || !showText
+
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
+            .handleTouchClick { onClick() },
+        scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
+        contentPadding = if (!showText) {
+            PaddingValues(horizontal = 12.dp)
+        } else {
+            tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding
+        },
+        colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
+            isSelected = isSelected,
+            isMonochrome = isMonochrome,
+            focusColor = focusColor,
+            focusContent = focusContent
+        ),
+        border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
+        shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(tv.medusa.app.ui.theme.TvChipDefaults.IconSpacing)
+        ) {
+            if (effectiveShowIcon) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = if (!showText) label else null,
+                    modifier = Modifier.size(tv.medusa.app.ui.theme.TvChipDefaults.IconSize)
+                )
+            }
+            if (showText) {
+                Text(
+                    text = label,
+                    style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }

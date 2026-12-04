@@ -784,13 +784,14 @@
     <string name="medusa_remove_active_filter">Quitar este filtro</string>
 
     <!-- Gestión avanzada de series, temporadas, episodios y versiones -->
+    <string name="detail_episodes_title">Capítulos</string>
     <string name="detail_season_mark_watched">Marcar temporada vista</string>
     <string name="detail_season_watched">Temporada vista</string>
-    <string name="detail_episode_choose_version">Elegir versión (Pack / Capítulo)</string>
+    <string name="detail_episode_choose_version">Elegir versión</string>
     <string name="detail_episode_versions_short">Versiones</string>
+    <string name="detail_episode_options">Opciones</string>
     <string name="detail_episode_reset_progress">Reiniciar progreso</string>
     <string name="detail_episode_open_detail">Ver ficha del capítulo</string>
-    <string name="detail_episode_hint_long_press">Mantén pulsado OK en un capítulo para más opciones</string>
     <string name="detail_episode_versions_title">Versiones · %1$s</string>
     <string name="detail_episode_versions_loading">Cargando versiones del capítulo…</string>
     <string name="detail_episode_versions_empty">No hay versiones alternativas disponibles para este capítulo.</string>
