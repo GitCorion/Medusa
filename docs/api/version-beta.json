@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000198,
-  "versionName": "2.5.19",
+  "versionCode": 1000199,
+  "versionName": "2.5.20",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- Temblor de pantalla en Detalle y Ajustes (`DetailScreen`, `SettingsScreen`,\n  `CalmBringIntoViewSpec`): sustituido `PivotBringIntoViewSpec` (activo por defecto en\n  Android TV al 30 % del viewport) por `CalmBringIntoViewSpec`, migrado el detalle a\n  `LazyColumn` con `heroBringIntoViewResponder` en el Hero para eliminar los reajustes\n  verticales al moverse entre controles visibles, y corregida la actualización prematura de\n  `lastPlayedEpisodeId` al abrir el menú del episodio.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.19/Medusa.apk",
-  "apkSha256": "1931f255a77fe9dcfc821e28acbbfe8fcf4d7164e9302778c95d40356ffc9d36",
+  "releaseNotes": "- **Sincronización incremental con el plugin de Medusa**: soporte para consultar cambios incrementales de biblioteca (`MedusaSyncApiService`, `MedusaSyncModels`, `MedusaSyncRepository`, `MediaRepository`, `MediaSyncRepository`) y comprobación en `HomeViewModel` mediante `checkLibraryChangesNow()` protegido con `Mutex` (disparada también en `ON_RESUME` desde `HomeScreen`).\n- **Ordenación de recientes por `DateCreated`**: incorporado el campo `DateCreated` en `getLatestItems`, `syncJellyfinLibrary` y `fetchCoverRows`, consultando `/Items` ordenado por `DateCreated` descendente en `JellyfinMediaRemoteRepository.fetchLatest` y ordenando `getLatestLocal`, `getLatestLocalRestricted` (`JellyfinDao`) y `mergedLatest` (`GetHomeFeedUseCase`) por `dateCreatedMs DESC`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.20/Medusa.apk",
+  "apkSha256": "ea733da0abe160faaa903e8ed923345fd2df520d0d53631c116150e73a935cb2",
   "signatures": []
 }
