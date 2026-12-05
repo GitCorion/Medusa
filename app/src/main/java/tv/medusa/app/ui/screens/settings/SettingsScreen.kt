@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -137,7 +140,7 @@ import tv.medusa.app.ui.theme.TextPrimary
 // PANTALLA DE AJUSTES: DISEÑO LIMPIO Y ELEGANTE TIPO APPLE TV / PLEX / NETFLIX
 // =============================================================================
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -181,6 +184,7 @@ fun SettingsScreen(
                 settingsFocusRequester = topBarSettingsFocusRequester
             )
 
+            CompositionLocalProvider(LocalBringIntoViewSpec provides tv.medusa.app.ui.theme.CalmBringIntoViewSpec) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -363,6 +367,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(24.dp))
                     }
                 }
+            }
             }
         }
 

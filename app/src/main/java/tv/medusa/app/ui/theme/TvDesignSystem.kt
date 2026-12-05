@@ -1,5 +1,7 @@
 package tv.medusa.app.ui.theme
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.runtime.compositionLocalOf
 import java.util.Locale
 import tv.medusa.app.data.local.ACCENT_AMBER
@@ -348,6 +350,39 @@ object TvButtonDefaults {
         focusedContainerColor = focusColor,
         focusedContentColor = focusContent
     )
+}
+
+/**
+ * Especificación calmada para Android TV que sustituye al `PivotBringIntoViewSpec` por defecto
+ * (el cual fuerza el 30 % en cada cambio de foco aunque el control ya sea visible y hace temblar
+ * la pantalla al navegar entre controles). Solo desplaza lo imprescindible cuando el elemento
+ * queda fuera o demasiado pegado al borde del viewport.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+object CalmBringIntoViewSpec : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (containerSize <= 0f) return 0f
+        val margin = minOf(containerSize * 0.12f, 80f)
+        val leadingEdge = offset
+        val trailingEdge = offset + size
+        val safeStart = margin
+        val safeEnd = containerSize - margin
+
+        if (size >= safeEnd - safeStart) {
+            return when {
+                leadingEdge >= 0f && trailingEdge <= containerSize -> 0f
+                leadingEdge < 0f && trailingEdge > containerSize -> 0f
+                kotlin.math.abs(leadingEdge) <= kotlin.math.abs(trailingEdge - containerSize) -> leadingEdge
+                else -> trailingEdge - containerSize
+            }
+        }
+
+        return when {
+            leadingEdge >= safeStart && trailingEdge <= safeEnd -> 0f
+            leadingEdge < safeStart -> leadingEdge - safeStart
+            else -> trailingEdge - safeEnd
+        }
+    }
 }
 
 

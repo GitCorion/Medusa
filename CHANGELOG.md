@@ -10,6 +10,17 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.19] - 2026-12-05
+
+### Corregido
+
+- Temblor de pantalla en Detalle y Ajustes (`DetailScreen`, `SettingsScreen`,
+  `CalmBringIntoViewSpec`): sustituido `PivotBringIntoViewSpec` (activo por defecto en
+  Android TV al 30 % del viewport) por `CalmBringIntoViewSpec`, migrado el detalle a
+  `LazyColumn` con `heroBringIntoViewResponder` en el Hero para eliminar los reajustes
+  verticales al moverse entre controles visibles, y corregida la actualización prematura de
+  `lastPlayedEpisodeId` al abrir el menú del episodio.
+
 ## [2.5.18] - 2026-12-04
 
 ### Mejorado

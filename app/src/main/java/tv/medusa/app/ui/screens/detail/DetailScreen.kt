@@ -1,7 +1,14 @@
 package tv.medusa.app.ui.screens.detail
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.relocation.bringIntoViewResponder
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -35,10 +42,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -111,6 +116,7 @@ import tv.medusa.app.ui.components.MediaCard
 import tv.medusa.app.ui.components.TvBackButton
 import tv.medusa.app.ui.components.cinema.MasterFilmTrigger
 import tv.medusa.app.ui.components.cinema.CinemaOrbitDial
+import tv.medusa.app.ui.theme.CalmBringIntoViewSpec
 import tv.medusa.app.ui.theme.CinematicTypography
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
@@ -121,7 +127,7 @@ import tv.medusa.app.ui.theme.TvSpacing
 import tv.medusa.app.util.DeviceUtils
 import tv.medusa.app.util.ThemeSongPlayerManager
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(
     itemId: String,
@@ -358,26 +364,45 @@ fun DetailScreen(
 
                 val context = LocalContext.current
                 val isTouchDevice = remember(context) { DeviceUtils.isTouchDevice(context) }
-                val detailScrollState = rememberScrollState()
+                val detailListState = rememberLazyListState()
                 val coroutineScope = rememberCoroutineScope()
                 var wasHeroFocused by remember { mutableStateOf(false) }
+                val sNum = entity.seasonNumber ?: 1
+                val eNum = entity.episodeNumber ?: 1
+                val sName = entity.seriesName ?: ""
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(detailScrollState)
-                        .padding(top = 40.dp, bottom = 64.dp)
+                @OptIn(ExperimentalFoundationApi::class)
+                val heroBringIntoViewResponder = remember(detailListState) {
+                    object : BringIntoViewResponder {
+                        override fun calculateRectForParent(localRect: Rect): Rect = Rect.Zero
+                        override suspend fun bringChildIntoView(localRect: () -> Rect?) {
+                            if (detailListState.firstVisibleItemIndex > 0 || detailListState.firstVisibleItemScrollOffset > 0) {
+                                detailListState.scrollToItem(0, 0)
+                            }
+                        }
+                    }
+                }
+
+                CompositionLocalProvider(LocalBringIntoViewSpec provides CalmBringIntoViewSpec) {
+                LazyColumn(
+                    state = detailListState,
+                    contentPadding = PaddingValues(top = 40.dp, bottom = 64.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     // Hero Section: Poster + Metadata + Action Buttons + Synopsis
+                    item(key = "detail_hero", contentType = "detail_hero") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .bringIntoViewResponder(heroBringIntoViewResponder)
                             .onFocusChanged { focusState ->
                                 val enteringFromBelow = focusState.hasFocus && !wasHeroFocused
                                 wasHeroFocused = focusState.hasFocus
-                                if (enteringFromBelow && detailScrollState.value > 0) {
+                                if (enteringFromBelow &&
+                                    (detailListState.firstVisibleItemIndex > 0 || detailListState.firstVisibleItemScrollOffset > 0)
+                                ) {
                                     coroutineScope.launch {
-                                        detailScrollState.animateScrollTo(0)
+                                        detailListState.animateScrollToItem(0, 0)
                                     }
                                 }
                             }
@@ -406,10 +431,6 @@ fun DetailScreen(
                         Column(
                             modifier = if (state.posterUrl != null) Modifier.weight(1f) else Modifier.fillMaxWidth()
                         ) {
-                            val isEpisode = entity.type.equals("Episode", ignoreCase = true)
-                            val sNum = entity.seasonNumber ?: 1
-                            val eNum = entity.episodeNumber ?: 1
-                            val sName = entity.seriesName ?: ""
 
                             if (isEpisode && sName.isNotBlank()) {
                                 Text(
@@ -808,140 +829,143 @@ fun DetailScreen(
                             }
                         }
                     }
+                    }
 
                     // Seasons and Episodes Section for Series or Episodes with Series parent
                     if ((isTvSeries || isEpisode) && state.seasons.isNotEmpty()) {
                         if (state.seasons.size > 1) {
-                            Spacer(modifier = Modifier.height(36.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.detail_seasons),
-                                    style = CinematicTypography.SectionTitle,
-                                    color = TextPrimary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal, vertical = 6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(
-                                    items = state.seasons,
-                                    key = { it.id },
-                                    contentType = { "season_chip" }
-                                ) { season ->
-                                    val isSelected = season.id == state.selectedSeasonId
-                                    Button(
-                                        onClick = { viewModel.selectSeason(season.id) },
-                                        onLongClick = { contextMenuSeason = season },
-                                        modifier = Modifier
-                                            .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                                            .handleTouchClick(
-                                                onLongClick = { contextMenuSeason = season },
-                                                onClick = { viewModel.selectSeason(season.id) }
-                                            ),
-                                        scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-                                        contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
-                                        colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
-                                            isSelected = isSelected,
-                                            isMonochrome = isMonochrome,
-                                            focusColor = focusColor,
-                                            focusContent = focusContent
-                                        ),
-                                        border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-                                        shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
+                            item(key = "detail_seasons", contentType = "detail_seasons") {
+                                Column {
+                                    Spacer(modifier = Modifier.height(36.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            if (season.isPlayed) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
+                                        Text(
+                                            text = stringResource(R.string.detail_seasons),
+                                            style = CinematicTypography.SectionTitle,
+                                            color = TextPrimary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal, vertical = 6.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        items(
+                                            items = state.seasons,
+                                            key = { it.id },
+                                            contentType = { "season_chip" }
+                                        ) { season ->
+                                            val isSelected = season.id == state.selectedSeasonId
+                                            Button(
+                                                onClick = { viewModel.selectSeason(season.id) },
+                                                onLongClick = { contextMenuSeason = season },
+                                                modifier = Modifier
+                                                    .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
+                                                    .handleTouchClick(
+                                                        onLongClick = { contextMenuSeason = season },
+                                                        onClick = { viewModel.selectSeason(season.id) }
+                                                    ),
+                                                scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
+                                                contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
+                                                colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
+                                                    isSelected = isSelected,
+                                                    isMonochrome = isMonochrome,
+                                                    focusColor = focusColor,
+                                                    focusContent = focusContent
+                                                ),
+                                                border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
+                                                shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    if (season.isPlayed) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Check,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = season.name,
+                                                        style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                }
                                             }
-                                            Text(
-                                                text = season.name,
-                                                style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
                                         }
                                     }
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(32.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.detail_episodes_title),
-                                style = CinematicTypography.SectionTitle,
-                                color = TextPrimary
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        if (state.isLoadingEpisodes) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(120.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.detail_loading_episodes),
-                                    color = tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool,
-                                    fontSize = 13.sp
-                                )
-                            }
-                        } else if (state.episodes.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.detail_no_episodes),
-                                color = tv.medusa.app.ui.theme.TvPalette.Placeholder,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
-                            )
-                        } else {
-                            LazyRow(
-                                state = episodesLazyListState,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                contentPadding = PaddingValues(
-                                    start = TvSpacing.ScreenSafeHorizontal,
-                                    end = TvSpacing.ScreenSafeHorizontal,
-                                    top = 16.dp,
-                                    bottom = 24.dp
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(
-                                    items = state.episodes,
-                                    key = { it.id },
-                                    contentType = { "episode_card" }
-                                ) { episode ->
-                                    val isTarget = episode.id == lastPlayedEpisodeId
-                                    EpisodeCard(
-                                        episode = episode,
-                                        onClick = {
-                                            lastPlayedEpisodeId = episode.id
-                                            contextMenuEpisode = episode
-                                        },
-                                        onLongClick = {
-                                            lastPlayedEpisodeId = episode.id
-                                            contextMenuEpisode = episode
-                                        },
-                                        accentColor = state.accentColor,
-                                        modifier = if (isTarget) Modifier.focusRequester(episodeFocusRequester) else Modifier
+                        item(key = "detail_episodes", contentType = "detail_episodes") {
+                            Column {
+                                Spacer(modifier = Modifier.height(32.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.detail_episodes_title),
+                                        style = CinematicTypography.SectionTitle,
+                                        color = TextPrimary
                                     )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                if (state.isLoadingEpisodes) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(120.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.detail_loading_episodes),
+                                            color = tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                } else if (state.episodes.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.detail_no_episodes),
+                                        color = tv.medusa.app.ui.theme.TvPalette.Placeholder,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
+                                    )
+                                } else {
+                                    LazyRow(
+                                        state = episodesLazyListState,
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        contentPadding = PaddingValues(
+                                            start = TvSpacing.ScreenSafeHorizontal,
+                                            end = TvSpacing.ScreenSafeHorizontal,
+                                            top = 16.dp,
+                                            bottom = 24.dp
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        items(
+                                            items = state.episodes,
+                                            key = { it.id },
+                                            contentType = { "episode_card" }
+                                        ) { episode ->
+                                            val isTarget = episode.id == lastPlayedEpisodeId
+                                            EpisodeCard(
+                                                episode = episode,
+                                                onClick = { contextMenuEpisode = episode },
+                                                onLongClick = { contextMenuEpisode = episode },
+                                                accentColor = state.accentColor,
+                                                modifier = if (isTarget) Modifier.focusRequester(episodeFocusRequester) else Modifier
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -949,130 +973,147 @@ fun DetailScreen(
 
                     // Collection Titles Section for Collections / BoxSets (Full-Width TV Carousel)
                     if (state.collectionItems.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(36.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.detail_collection_titles, state.collectionItems.size),
-                                style = CinematicTypography.SectionTitle,
-                                color = TextPrimary
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(
-                                start = TvSpacing.ScreenSafeHorizontal,
-                                end = TvSpacing.ScreenSafeHorizontal,
-                                top = 18.dp,
-                                bottom = 24.dp
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(
-                                items = state.collectionItems,
-                                key = { it.id },
-                                contentType = { "media_card" }
-                            ) { item ->
-                                MediaCard(
-                                    item = item,
-                                    onClick = {
-                                        viewModel.loadDetail(item.id)
+                        item(key = "detail_collection", contentType = "detail_collection") {
+                            Column {
+                                Spacer(modifier = Modifier.height(36.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.detail_collection_titles, state.collectionItems.size),
+                                        style = CinematicTypography.SectionTitle,
+                                        color = TextPrimary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    contentPadding = PaddingValues(
+                                        start = TvSpacing.ScreenSafeHorizontal,
+                                        end = TvSpacing.ScreenSafeHorizontal,
+                                        top = 18.dp,
+                                        bottom = 24.dp
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    items(
+                                        items = state.collectionItems,
+                                        key = { it.id },
+                                        contentType = { "media_card" }
+                                    ) { item ->
+                                        MediaCard(
+                                            item = item,
+                                            onClick = {
+                                                viewModel.loadDetail(item.id)
+                                            }
+                                        )
                                     }
-                                )
+                                }
                             }
                         }
                     }
 
                     // Discrete Recommendations Section (Full-Width TV Carousels with anti-collision spacing)
                     if (state.similarItems.isNotEmpty() || (state.genreItems.isNotEmpty() && !state.genreName.isNullOrBlank())) {
-                        Spacer(modifier = Modifier.height(40.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = TvSpacing.ScreenSafeHorizontal)
-                                .height(1.dp)
-                                .background(tv.medusa.app.ui.theme.TvPalette.GlassIdle)
-                        )
-                        Spacer(modifier = Modifier.height(28.dp))
+                        item(key = "detail_rec_divider", contentType = "detail_divider") {
+                            Column {
+                                Spacer(modifier = Modifier.height(40.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = TvSpacing.ScreenSafeHorizontal)
+                                        .height(1.dp)
+                                        .background(tv.medusa.app.ui.theme.TvPalette.GlassIdle)
+                                )
+                                Spacer(modifier = Modifier.height(28.dp))
+                            }
+                        }
 
                         if (state.similarItems.isNotEmpty()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.detail_similar_titles),
-                                    style = CinematicTypography.SectionTitle,
-                                    color = TextPrimary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                contentPadding = PaddingValues(
-                                    start = TvSpacing.ScreenSafeHorizontal,
-                                    end = TvSpacing.ScreenSafeHorizontal,
-                                    top = 18.dp,
-                                    bottom = 24.dp
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(
-                                    items = state.similarItems,
-                                    key = { it.id },
-                                    contentType = { "media_card" }
-                                ) { item ->
-                                    MediaCard(
-                                        item = item,
-                                        onClick = {
-                                            viewModel.loadDetail(item.id)
+                            item(key = "detail_similar", contentType = "detail_similar") {
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.detail_similar_titles),
+                                            style = CinematicTypography.SectionTitle,
+                                            color = TextPrimary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        contentPadding = PaddingValues(
+                                            start = TvSpacing.ScreenSafeHorizontal,
+                                            end = TvSpacing.ScreenSafeHorizontal,
+                                            top = 18.dp,
+                                            bottom = 24.dp
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        items(
+                                            items = state.similarItems,
+                                            key = { it.id },
+                                            contentType = { "media_card" }
+                                        ) { item ->
+                                            MediaCard(
+                                                item = item,
+                                                onClick = {
+                                                    viewModel.loadDetail(item.id)
+                                                }
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
 
                         if (state.genreItems.isNotEmpty() && !state.genreName.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(36.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.detail_more_from_genre, state.genreName!!.uppercase()),
-                                    style = CinematicTypography.SectionTitle,
-                                    color = TextPrimary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                contentPadding = PaddingValues(
-                                    start = TvSpacing.ScreenSafeHorizontal,
-                                    end = TvSpacing.ScreenSafeHorizontal,
-                                    top = 18.dp,
-                                    bottom = 24.dp
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(
-                                    items = state.genreItems,
-                                    key = { it.id },
-                                    contentType = { "media_card" }
-                                ) { item ->
-                                    MediaCard(
-                                        item = item,
-                                        onClick = {
-                                            viewModel.loadDetail(item.id)
+                            item(key = "detail_genre", contentType = "detail_genre") {
+                                Column {
+                                    Spacer(modifier = Modifier.height(36.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.detail_more_from_genre, state.genreName!!.uppercase()),
+                                            style = CinematicTypography.SectionTitle,
+                                            color = TextPrimary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        contentPadding = PaddingValues(
+                                            start = TvSpacing.ScreenSafeHorizontal,
+                                            end = TvSpacing.ScreenSafeHorizontal,
+                                            top = 18.dp,
+                                            bottom = 24.dp
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        items(
+                                            items = state.genreItems,
+                                            key = { it.id },
+                                            contentType = { "media_card" }
+                                        ) { item ->
+                                            MediaCard(
+                                                item = item,
+                                                onClick = {
+                                                    viewModel.loadDetail(item.id)
+                                                }
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
                     }
+                }
                 }
 
                 // Top scrim gradient para máxima legibilidad de botón volver y status bar
