@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000197,
-  "versionName": "2.5.18",
+  "versionCode": 1000198,
+  "versionName": "2.5.19",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Mejorado\n\n- Temporadas en Series (`DetailScreen` y `SeasonActionDialog`): retirado el botón suelto de\n  marcar temporada de la cabecera de `Capítulos`; al mantener pulsado **OK** sobre cualquier\n  chip de temporada (solo visible en series con más de una temporada) se abre un menú\n  limpio para marcarla vista/no vista o ver sus capítulos, con protección frente a clics\n  accidentales al soltar la pulsación larga.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.18/Medusa.apk",
-  "apkSha256": "a0a02eff73b1168bc6497920cf9d59e2b7fa54a0e82439b9a5124602fe6fc732",
+  "releaseNotes": "### Corregido\n\n- Temblor de pantalla en Detalle y Ajustes (`DetailScreen`, `SettingsScreen`,\n  `CalmBringIntoViewSpec`): sustituido `PivotBringIntoViewSpec` (activo por defecto en\n  Android TV al 30 % del viewport) por `CalmBringIntoViewSpec`, migrado el detalle a\n  `LazyColumn` con `heroBringIntoViewResponder` en el Hero para eliminar los reajustes\n  verticales al moverse entre controles visibles, y corregida la actualización prematura de\n  `lastPlayedEpisodeId` al abrir el menú del episodio.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.19/Medusa.apk",
+  "apkSha256": "1931f255a77fe9dcfc821e28acbbfe8fcf4d7164e9302778c95d40356ffc9d36",
   "signatures": []
 }
