@@ -10,6 +10,10 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.20] - 2026-12-05
+- **Sincronización incremental con el plugin de Medusa**: soporte para consultar cambios incrementales de biblioteca (`MedusaSyncApiService`, `MedusaSyncModels`, `MedusaSyncRepository`, `MediaRepository`, `MediaSyncRepository`) y comprobación en `HomeViewModel` mediante `checkLibraryChangesNow()` protegido con `Mutex` (disparada también en `ON_RESUME` desde `HomeScreen`).
+- **Ordenación de recientes por `DateCreated`**: incorporado el campo `DateCreated` en `getLatestItems`, `syncJellyfinLibrary` y `fetchCoverRows`, consultando `/Items` ordenado por `DateCreated` descendente en `JellyfinMediaRemoteRepository.fetchLatest` y ordenando `getLatestLocal`, `getLatestLocalRestricted` (`JellyfinDao`) y `mergedLatest` (`GetHomeFeedUseCase`) por `dateCreatedMs DESC`.
+
 ## [2.5.19] - 2026-12-05
 
 ### Corregido
