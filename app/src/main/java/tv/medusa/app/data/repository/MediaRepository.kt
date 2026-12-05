@@ -128,6 +128,14 @@ class MediaRepository(
     fun primeLocalCache(serverUrl: String, userId: String, token: String, force: Boolean = false) =
         sync.primeLocalCache(serverUrl, userId, token, force)
 
+    suspend fun applyRemoteLibraryChanges(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        upsertedIds: List<String>,
+        removedIds: List<String>
+    ): Result<Boolean> = sync.applyRemoteLibraryChanges(serverUrl, userId, token, upsertedIds, removedIds)
+
     suspend fun syncJellyfinLibrary(
         serverUrl: String,
         userId: String,

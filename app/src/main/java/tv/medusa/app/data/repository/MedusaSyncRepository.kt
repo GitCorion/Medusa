@@ -2,6 +2,7 @@ package tv.medusa.app.data.repository
 
 import tv.medusa.app.data.remote.NetworkClientFactory
 import tv.medusa.app.data.remote.medusa.MedusaConfigDto
+import tv.medusa.app.data.remote.medusa.MedusaLibraryChangesDto
 import tv.medusa.app.data.remote.medusa.MedusaSyncApiService
 import tv.medusa.app.data.remote.medusa.TraktCredentialsDto
 import tv.medusa.app.data.remote.medusa.TraktCredentialsUploadDto
@@ -38,5 +39,18 @@ object MedusaSyncRepository {
 
     suspend fun deleteTraktCredentials(serverUrl: String, token: String): Result<Unit> = runCatching {
         api(serverUrl).deleteTraktCredentials(buildJellyfinAuthHeader(token = token))
+    }
+
+    suspend fun getLibraryChanges(
+        serverUrl: String,
+        token: String,
+        since: Long = 0L,
+        instanceId: String? = null
+    ): Result<MedusaLibraryChangesDto> = runCatching {
+        api(serverUrl).getLibraryChanges(
+            authHeader = buildJellyfinAuthHeader(token = token),
+            since = since,
+            instanceId = instanceId
+        )
     }
 }

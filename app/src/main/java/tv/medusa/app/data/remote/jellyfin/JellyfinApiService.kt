@@ -141,7 +141,7 @@ interface JellyfinApiService {
         @Header("Authorization") authHeader: String,
         @Path("userId") userId: String,
         @Query("Limit") limit: Int = 20,
-        @Query("Fields") fields: String = "ProviderIds,Overview,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,SeriesPrimaryImageTag,RecursiveItemCount"
+        @Query("Fields") fields: String = "ProviderIds,Overview,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,SeriesPrimaryImageTag,RecursiveItemCount,DateCreated"
     ): List<JellyfinItemDto>
 
     @GET("Users/{userId}/Items")

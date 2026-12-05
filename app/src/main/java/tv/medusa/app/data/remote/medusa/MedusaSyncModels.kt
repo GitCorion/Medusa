@@ -41,3 +41,14 @@ data class TraktCredentialsUploadDto(
     @SerialName("username") val username: String? = null,
     @SerialName("base_revision") val baseRevision: Int = 0
 )
+
+/** Respuesta de `GET /Medusa/Library/Changes`. */
+@Serializable
+data class MedusaLibraryChangesDto(
+    @SerialName("revision") val revision: Long = 0L,
+    @SerialName("instance_id") val instanceId: String = "",
+    @SerialName("reset") val reset: Boolean = false,
+    @SerialName("truncated") val truncated: Boolean = false,
+    @SerialName("upserted_ids") val upsertedIds: List<String> = emptyList(),
+    @SerialName("removed_ids") val removedIds: List<String> = emptyList()
+)

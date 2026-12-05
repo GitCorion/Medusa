@@ -465,7 +465,10 @@ class GetHomeFeedUseCase(
                 }.getOrDefault(emptyList()).filter {
                     it.type.equals("Movie", ignoreCase = true) || it.type.equals("Series", ignoreCase = true)
                 }
-                val mergedLatest = (latestItems + localLatest).distinctBy { it.id }.take(20)
+                val mergedLatest = (latestItems + localLatest)
+                    .distinctBy { it.id }
+                    .sortedWith(compareByDescending<JellyfinMediaEntity> { it.dateCreatedMs ?: 0L })
+                    .take(20)
                 if (mergedLatest.isNotEmpty()) {
                     shownMediaIds.addAll(mergedLatest.map { it.id })
                     postSection(

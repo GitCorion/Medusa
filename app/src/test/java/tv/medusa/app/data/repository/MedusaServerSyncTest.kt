@@ -15,6 +15,7 @@ import tv.medusa.app.data.local.ServerSyncPreferencesStore
 import tv.medusa.app.data.local.UserPreferences
 import tv.medusa.app.data.remote.NetworkClientFactory
 import tv.medusa.app.data.remote.tmdb.TmdbApiService
+import tv.medusa.app.domain.usecase.FakeJellyfinDao
 
 class MedusaServerSyncTest {
 
@@ -185,6 +186,69 @@ class MedusaServerSyncTest {
         val localOverride = proxyOnly.copy(tmdbApiKey = "my-key", tmdbUseServer = false)
         assertFalse(localOverride.hasServerTmdbProxy)
         assertTrue(localOverride.hasTmdbAccess)
+    }
+
+
+    @Test
+    fun getLibraryChanges_parsesIncrementalIdsAndQueryParams() = runBlocking {
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        server.enqueue(
+            MockResponse().setBody(
+                """{"revision":12,"instance_id":"srv-1","reset":false,"truncated":false,"upserted_ids":["item1"],"removed_ids":["item2"]}"""
+            )
+        )
+
+        val res = MedusaSyncRepository.getLibraryChanges(
+            serverUrl = baseUrl,
+            token = "jf-token",
+            since = 5L,
+            instanceId = "srv-1"
+        )
+
+        assertTrue(res.isSuccess)
+        val dto = res.getOrThrow()
+        assertEquals(12L, dto.revision)
+        assertEquals("srv-1", dto.instanceId)
+        assertFalse(dto.reset)
+        assertEquals(listOf("item1"), dto.upsertedIds)
+        assertEquals(listOf("item2"), dto.removedIds)
+
+        val req = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("/Medusa/Library/Changes?since=5&instance_id=srv-1", req.path)
+        assertTrue(req.getHeader("Authorization")?.contains("jf-token") == true)
+    }
+
+    @Test
+    fun getLatest_prefersDateCreatedDescendingAndIncludesMoviesNotInLatestEndpoint() = runBlocking {
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        MediaCaches.invalidateServerCaches()
+        server.enqueue(
+            MockResponse().setBody(
+                """{"Items":[{"Id":"new-movie","Name":"Maléfica","Type":"Movie","ProductionYear":2014,"DateCreated":"2026-12-05T15:40:59Z"}],"TotalRecordCount":1}"""
+            )
+        )
+        server.enqueue(
+            MockResponse().setBody(
+                """[{"Id":"old-series","Name":"Rapa","Type":"Series","ProductionYear":2022,"DateCreated":"2026-11-24T04:17:05Z"}]"""
+            )
+        )
+
+        val dao = FakeJellyfinDao()
+        val policy = MediaAccessPolicy(null, null)
+        val local = LocalMediaRepository(dao, policy)
+        val remote = JellyfinMediaRemoteRepository(dao, policy, local, null)
+
+        val result = remote.getLatest(baseUrl, "user-1", "jf-token")
+        assertTrue(result.isSuccess)
+        val items = result.getOrThrow()
+        assertEquals(listOf("new-movie", "old-series"), items.map { it.id })
+        assertTrue((items[0].dateCreatedMs ?: 0L) > (items[1].dateCreatedMs ?: 0L))
+
+        val firstReq = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertTrue(firstReq.path!!.contains("SortBy=DateCreated"))
+        assertTrue(firstReq.path!!.contains("SortOrder=Descending"))
+        val secondReq = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertTrue(secondReq.path!!.contains("/Users/user-1/Items/Latest"))
     }
 
     private class FakeSyncStore(var prefs: UserPreferences) : ServerSyncPreferencesStore {

@@ -11,6 +11,7 @@ import tv.medusa.app.data.local.ACCENT_CYAN
 import tv.medusa.app.data.local.UserPreferences
 import tv.medusa.app.data.local.UserPreferencesRepository
 import tv.medusa.app.data.repository.MediaRepository
+import tv.medusa.app.data.repository.MedusaSyncRepository
 import tv.medusa.app.domain.model.HomeSection
 import tv.medusa.app.domain.model.HomeSectionKind
 import tv.medusa.app.domain.model.MediaItem
@@ -34,6 +35,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -64,6 +67,10 @@ class HomeViewModel @Inject constructor(
         private var lastStaticSections: List<HomeSection>? = null
         @Volatile
         private var lastStaticGenres: List<String> = emptyList()
+        @Volatile
+        private var lastLibraryRevision: Long? = null
+        @Volatile
+        private var lastLibraryInstanceId: String? = null
 
         fun invalidateStaticCaches() {
             lastStaticSections = null
@@ -124,6 +131,7 @@ class HomeViewModel @Inject constructor(
     private data class PendingReload(val forceRefresh: Boolean, val startSync: Boolean)
 
     private var isFeedLoading = false
+    private val libraryChangesMutex = Mutex()
     private var pendingReload: PendingReload? = null
     private var hasObservedPrefs = false
     private var lastObservedLastSync = ""
@@ -158,13 +166,25 @@ class HomeViewModel @Inject constructor(
             AppForeground.isForegroundFlow.collect { isForeground ->
                 if (isForeground) {
                     if (!isFirstForeground) {
-                        delay(2500L)
+                        delay(1500L)
                         refreshContinueWatching()
+                        checkLibraryChanges()
                         if (_uiState.value is HomeUiState.Error) {
                             loadHomeFeed(forceRefresh = true)
                         }
                     }
                     isFirstForeground = false
+                }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            // Captura la revisión inicial del plugin sin recargar; las novedades posteriores
+            // disparan refresco incremental automático mientras la Home está visible.
+            checkLibraryChanges()
+            while (true) {
+                delay(15_000L)
+                if (AppForeground.isVisible && !AppForeground.isPlaybackActive && _uiState.value is HomeUiState.Success) {
+                    checkLibraryChanges()
                 }
             }
         }
@@ -233,6 +253,8 @@ class HomeViewModel @Inject constructor(
                     GetHomeFeedUseCase.invalidateFeedCache()
                     MediaRepository.invalidateServerCaches()
                     invalidateStaticCaches()
+                    lastLibraryRevision = null
+                    lastLibraryInstanceId = null
                     lastSections = null
                     lastGenres = emptyList()
                     _uiState.value = HomeUiState.Loading
@@ -282,6 +304,70 @@ class HomeViewModel @Inject constructor(
         GetHomeFeedUseCase.invalidateFeedCache()
         MediaRepository.invalidateServerCaches()
         loadHomeFeed(forceRefresh = true)
+    }
+
+    fun checkLibraryChangesNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!AppForeground.isPlaybackActive) {
+                checkLibraryChanges()
+            }
+        }
+    }
+
+    private suspend fun checkLibraryChanges() = libraryChangesMutex.withLock {
+        val prefs = userPreferencesRepository.userPreferencesFlow.first()
+        if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank() || prefs.jellyfinUserId.isBlank()) {
+            return@withLock
+        }
+        val dto = MedusaSyncRepository.getLibraryChanges(
+            serverUrl = prefs.jellyfinServerUrl,
+            token = prefs.jellyfinAccessToken,
+            since = lastLibraryRevision ?: 0L,
+            instanceId = lastLibraryInstanceId
+        ).getOrNull() ?: return@withLock
+
+        val previousRevision = lastLibraryRevision
+        lastLibraryRevision = dto.revision
+        lastLibraryInstanceId = dto.instanceId.ifBlank { null }
+
+        if (previousRevision == null) {
+            return@withLock
+        }
+
+        if (dto.reset || dto.truncated) {
+            mediaRepository.startBackgroundSync(
+                serverUrl = prefs.jellyfinServerUrl,
+                userId = prefs.jellyfinUserId,
+                token = prefs.jellyfinAccessToken,
+                lastSyncTimestamp = prefs.jellyfinLastSync
+            )
+            withContext(Dispatchers.Main.immediate) {
+                forceRefreshHomeFeed()
+            }
+            return@withLock
+        }
+
+        if (dto.upsertedIds.isEmpty() && dto.removedIds.isEmpty()) {
+            return@withLock
+        }
+
+        val applied = mediaRepository.applyRemoteLibraryChanges(
+            serverUrl = prefs.jellyfinServerUrl,
+            userId = prefs.jellyfinUserId,
+            token = prefs.jellyfinAccessToken,
+            upsertedIds = dto.upsertedIds,
+            removedIds = dto.removedIds
+        ).getOrDefault(false)
+
+        if (applied) {
+            withContext(Dispatchers.Main.immediate) {
+                GetHomeFeedUseCase.invalidateFeedCache()
+                MediaRepository.invalidateServerCaches()
+                lastStaticSections = null
+                lastSections = null
+                loadFeedForPrefs(prefs, forceRefresh = true, startSync = false)
+            }
+        }
     }
 
     fun refreshContinueWatching() {

@@ -384,9 +384,23 @@ class MediaSyncRepository(
                 // 2. Sync Recent Items (Fast, immediately populates UI with up to 50 items)
                 launch {
                     try {
-                        val latest = api.getLatestItems(authHeader = authHeader, userId = userId, limit = 50)
+                        val byDateCreated = runCatching {
+                            api.getLibraryItems(
+                                authHeader = authHeader,
+                                userId = userId,
+                                includeItemTypes = "Movie,Series",
+                                recursive = true,
+                                limit = 30,
+                                sortBy = "DateCreated",
+                                sortOrder = "Descending"
+                            ).items
+                        }.getOrDefault(emptyList())
+                        val latest = runCatching {
+                            api.getLatestItems(authHeader = authHeader, userId = userId, limit = 50)
+                        }.getOrDefault(emptyList())
+                        val combined = (byDateCreated + latest).distinctBy { it.id }
                         // Sin pisar fechas ya guardadas: el insert es un REPLACE y un 0 borraría el valor real.
-                        val latestEntities = jellyfinDao.preserveKnownLastPlayedDates(latest.map { it.toEntity() })
+                        val latestEntities = jellyfinDao.preserveKnownLastPlayedDates(combined.map { it.toEntity() })
                         if (latestEntities.isNotEmpty()) {
                             jellyfinDao.insertOrUpdateAll(latestEntities)
                         }
@@ -455,6 +469,75 @@ class MediaSyncRepository(
                     } catch (_: Exception) {}
                 }
             } catch (_: Exception) {}
+        }
+    }
+
+    suspend fun applyRemoteLibraryChanges(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        upsertedIds: List<String>,
+        removedIds: List<String>
+    ): Result<Boolean> {
+        if (serverUrl.isBlank() || userId.isBlank() || token.isBlank()) {
+            return Result.success(false)
+        }
+        return runCatching {
+            var changed = false
+            val cleanRemoved = removedIds.filter { it.isNotBlank() }.distinct()
+            if (cleanRemoved.isNotEmpty()) {
+                cleanRemoved.chunked(200).forEach { chunk ->
+                    jellyfinDao.deleteByIds(chunk)
+                }
+                changed = true
+            }
+
+            val cleanUpserted = upsertedIds.filter { it.isNotBlank() }.distinct()
+            if (cleanUpserted.isNotEmpty()) {
+                val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
+                var activeToken = token
+                var activeUserId = userId
+                var authHeader = buildJellyfinAuthHeader(token = activeToken)
+                val fetched = mutableListOf<JellyfinMediaEntity>()
+                for (chunk in cleanUpserted.chunked(50)) {
+                    var res = runCatching {
+                        api.getLibraryItems(
+                            authHeader = authHeader,
+                            userId = activeUserId,
+                            ids = chunk.joinToString(","),
+                            includeItemTypes = null,
+                            recursive = true,
+                            limit = chunk.size
+                        ).items
+                    }
+                    if (res.isFailure && (res.exceptionOrNull() as? retrofit2.HttpException)?.code() == 401) {
+                        val reauthed = trySilentReauthenticate(serverUrl)
+                        if (reauthed != null) {
+                            activeToken = reauthed.first
+                            activeUserId = reauthed.second
+                            authHeader = buildJellyfinAuthHeader(token = activeToken)
+                            res = runCatching {
+                                api.getLibraryItems(
+                                    authHeader = authHeader,
+                                    userId = activeUserId,
+                                    ids = chunk.joinToString(","),
+                                    includeItemTypes = null,
+                                    recursive = true,
+                                    limit = chunk.size
+                                ).items
+                            }
+                        }
+                    }
+                    val items = res.getOrThrow()
+                    fetched.addAll(items.map { it.toEntity() })
+                }
+                if (fetched.isNotEmpty()) {
+                    val preserved = jellyfinDao.preserveKnownLastPlayedDates(fetched)
+                    jellyfinDao.insertOrUpdateAll(preserved)
+                    changed = true
+                }
+            }
+            changed
         }
     }
 
@@ -553,9 +636,9 @@ class MediaSyncRepository(
                         val isMovies = view?.collectionType.equals("movies", ignoreCase = true) || view?.name.equals("Movies", ignoreCase = true) || view?.name.equals("Películas", ignoreCase = true)
                         val itemType = if (isSeries) "Series" else if (isMovies) "Movie" else "Movie,Series"
                         val viewFields = if (!isMovies) {
-                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,RecursiveItemCount"
+                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,RecursiveItemCount,DateCreated"
                         } else {
-                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData"
+                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,DateCreated"
                         }
                         var deltaOffset = 0
                         var deltaTotal = 0

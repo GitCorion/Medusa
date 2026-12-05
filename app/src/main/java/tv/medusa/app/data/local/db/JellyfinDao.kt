@@ -374,11 +374,11 @@ interface JellyfinDao {
     )
     suspend fun clearAllContinueWatchingLocal()
 
-    // "Añadido recientemente" = orden de incorporación al servidor (rowid), no año de estreno.
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') ORDER BY rowid DESC LIMIT :limit")
+    // "Añadido recientemente" = fecha de incorporación real en Jellyfin (DateCreated), con rowid como desempate.
+    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') ORDER BY COALESCE(dateCreatedMs, 0) DESC, rowid DESC LIMIT :limit")
     suspend fun getLatestLocal(limit: Int = 20): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY rowid DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(dateCreatedMs, 0) DESC, rowid DESC LIMIT :limit")
     suspend fun getLatestLocalRestricted(limit: Int = 20): List<JellyfinMediaEntity>
 
     /**

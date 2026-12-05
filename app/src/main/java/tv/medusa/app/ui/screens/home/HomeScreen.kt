@@ -173,6 +173,7 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshContinueWatching()
+                viewModel.checkLibraryChangesNow()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

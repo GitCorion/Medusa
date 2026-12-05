@@ -5,6 +5,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.PUT
+import retrofit2.http.Query
 
 /**
  * Endpoints de sincronización del plugin Medusa. La URL base es `<servidor Jellyfin>/Medusa/`.
@@ -32,4 +33,11 @@ interface MedusaSyncApiService {
     suspend fun deleteTraktCredentials(
         @Header("Authorization") authHeader: String
     )
+
+    @GET("Library/Changes")
+    suspend fun getLibraryChanges(
+        @Header("Authorization") authHeader: String,
+        @Query("since") since: Long = 0L,
+        @Query("instance_id") instanceId: String? = null
+    ): MedusaLibraryChangesDto
 }

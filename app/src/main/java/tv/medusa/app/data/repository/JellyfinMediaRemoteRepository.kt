@@ -268,8 +268,29 @@ class JellyfinMediaRemoteRepository(
         return runCatching {
             val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
             val authHeader = buildJellyfinAuthHeader(token = token)
-            val response = api.getLatestItems(authHeader = authHeader, userId = userId)
-            val entities = response.map { it.toEntity() }
+            // /Items ordenado por DateCreated DESC incluye todas las altas recientes con su fecha real;
+            // /Users/{userId}/Items/Latest se mantiene como complemento por si actualiza alguna serie.
+            val byDateCreatedRes = runCatching {
+                api.getLibraryItems(
+                    authHeader = authHeader,
+                    userId = userId,
+                    includeItemTypes = "Movie,Series",
+                    recursive = true,
+                    limit = 25,
+                    sortBy = "DateCreated",
+                    sortOrder = "Descending"
+                ).items.map { it.toEntity() }
+            }
+            val fromLatestRes = runCatching {
+                api.getLatestItems(authHeader = authHeader, userId = userId).map { it.toEntity() }
+            }
+            if (byDateCreatedRes.isFailure && fromLatestRes.isFailure) {
+                throw byDateCreatedRes.exceptionOrNull()!!
+            }
+            val entities = (byDateCreatedRes.getOrDefault(emptyList()) + fromLatestRes.getOrDefault(emptyList()))
+                .distinctBy { it.id }
+                .sortedWith(compareByDescending<JellyfinMediaEntity> { it.dateCreatedMs ?: 0L })
+                .take(30)
             if (entities.isNotEmpty()) {
                 jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
             }
