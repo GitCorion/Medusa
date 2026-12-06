@@ -327,6 +327,67 @@ class MedusaServerSyncTest {
         assertNull(MediaCaches.serverLatestCache.get("$baseUrl-user-1"))
     }
 
+    @Test
+    fun applyRemoteLibraryChanges_updatesSeededAllowedIdsSoNewMoviesAreNotHidden() = runBlocking {
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        server.enqueue(
+            MockResponse().setBody(
+                """{"Items":[{"Id":"m2","Name":"Película Reciente","Type":"Movie","ProductionYear":2026,"DateCreated":"2026-12-06T01:20:00Z"}],"TotalRecordCount":1}"""
+            )
+        )
+
+        val dao = FakeJellyfinDao()
+        dao.insertOrUpdate(
+            JellyfinMediaEntity(
+                id = "m1",
+                title = "Existente",
+                type = "Movie",
+                dateCreatedMs = 1_764_000_000_000L
+            )
+        )
+        val allowedDao = FakeAllowedMediaDao()
+        val policy = MediaAccessPolicy(allowedMediaDao = allowedDao)
+        policy.saveAllowedIds("user-1", setOf("m1"))
+        val local = LocalMediaRepository(dao, policy)
+        val syncRepo = MediaSyncRepository(jellyfinDao = dao, accessPolicy = policy)
+
+        val applied = syncRepo.applyRemoteLibraryChanges(
+            serverUrl = baseUrl,
+            userId = "user-1",
+            token = "jf-token",
+            upsertedIds = listOf("m2"),
+            removedIds = emptyList()
+        ).getOrThrow()
+
+        assertTrue(applied)
+        assertTrue(allowedDao.isAllowed("m2"))
+        assertFalse(local.hasRealRestrictions())
+        assertTrue(local.getLatestLocal(baseUrl, "user-1", 20).any { it.id == "m2" })
+    }
+
+    @Test
+    fun getLatest_addsFetchedIdsToSeededAllowedIds() = runBlocking {
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        MediaCaches.invalidateServerCaches()
+        server.enqueue(
+            MockResponse().setBody(
+                """{"Items":[{"Id":"new-movie","Name":"Nueva Alta","Type":"Movie","ProductionYear":2026,"DateCreated":"2026-12-06T01:25:00Z"}],"TotalRecordCount":1}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody("""[]"""))
+
+        val dao = FakeJellyfinDao()
+        val allowedDao = FakeAllowedMediaDao()
+        val policy = MediaAccessPolicy(allowedMediaDao = allowedDao)
+        policy.saveAllowedIds("user-1", setOf("existing-1"))
+        val local = LocalMediaRepository(dao, policy)
+        val remote = JellyfinMediaRemoteRepository(dao, policy, local, null)
+
+        val items = remote.getLatest(baseUrl, "user-1", "jf-token").getOrThrow()
+        assertEquals(listOf("new-movie"), items.map { it.id })
+        assertTrue(allowedDao.isAllowed("new-movie"))
+    }
+
     private class FakeSyncStore(var prefs: UserPreferences) : ServerSyncPreferencesStore {
         override suspend fun readPreferences(): UserPreferences = prefs
 

@@ -62,6 +62,9 @@ interface AllowedMediaDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(entities: List<AllowedMediaIdEntity>)
 
+    @Query("DELETE FROM allowed_media_ids WHERE mediaId IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
     @Query("DELETE FROM allowed_media_ids")
     suspend fun clearAll()
 }

@@ -427,7 +427,11 @@ class GetHomeFeedUseCase(
         // Emisión inmediata local: ya hay filas reales en pantalla.
         if (sections.isNotEmpty()) {
             emitFeed(sections, true)
-            persistSnapshot(prefs, sections)
+            // En `forceRefresh`, no pisar el snapshot de disco antes de que terminen los trabajos
+            // remotos (el snapshot completo se persiste al final del flujo).
+            if (!forceRefresh) {
+                persistSnapshot(prefs, sections)
+            }
         }
 
         // =========================================================================

@@ -142,14 +142,47 @@ class MediaAccessPolicy(
     suspend fun addAllowedIds(userId: String, newIds: Collection<String>) {
         if (newIds.isEmpty()) return
         cachedHasRestrictions = true
-        allowedMediaDao?.addAll(newIds.map { AllowedMediaIdEntity(it) })
+        newIds.distinct().chunked(500).forEach { batch ->
+            allowedMediaDao?.addAll(batch.map { AllowedMediaIdEntity(it) })
+        }
 
         val ctx = userPreferencesRepository?.applicationContext ?: return
         val file = File(ctx.filesDir, "allowed_ids_$userId.txt")
         if (file.exists()) {
-            runCatching { file.appendText(newIds.joinToString(prefix = "\n", separator = "\n")) }
+            runCatching { file.appendText(newIds.distinct().joinToString(prefix = "\n", separator = "\n")) }
         }
         cachedAllowedIds = null
+    }
+
+    /**
+     * Añade IDs al espejo local **solo si** `allowed_media_ids` ya está poblada.
+     * Evita que altas incrementales (`applyRemoteLibraryChanges`, `fetchLatest`) dejen
+     * `allowed < catalog` y activen erróneamente las consultas `*Restricted` en Room.
+     */
+    suspend fun addAllowedIdsIfSeeded(userId: String, newIds: Collection<String>) {
+        if (newIds.isEmpty() || !hasRestrictions()) return
+        addAllowedIds(userId, newIds)
+    }
+
+    /**
+     * Elimina IDs borrados en el servidor de `allowed_media_ids` para mantener el espejo al día.
+     */
+    suspend fun removeAllowedIds(userId: String, removedIds: Collection<String>) {
+        if (removedIds.isEmpty() || !hasRestrictions()) return
+        val distinctRemoved = removedIds.distinct()
+        distinctRemoved.chunked(500).forEach { batch ->
+            allowedMediaDao?.deleteByIds(batch)
+        }
+        cachedAllowedIds = null
+        val ctx = userPreferencesRepository?.applicationContext ?: return
+        val file = File(ctx.filesDir, "allowed_ids_$userId.txt")
+        if (file.exists()) {
+            runCatching {
+                val removedSet = distinctRemoved.toHashSet()
+                val remaining = file.readLines().filter { it.isNotBlank() && it !in removedSet }
+                file.writeText(remaining.joinToString("\n"))
+            }
+        }
     }
 
     private suspend fun maybeImportLegacyFile(): Boolean {

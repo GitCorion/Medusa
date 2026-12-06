@@ -32,6 +32,22 @@ class JellyfinMediaRemoteRepository(
     private val appContext: Context? = null
 ) {
 
+    /**
+     * Persiste entidades manteniendo fechas/duraciones/favoritos ya conocidos en Room y
+     * sincronizando `allowed_media_ids` (si está sembrada) para que nuevos ítems no queden ocultos.
+     */
+    private suspend fun persistWithAccess(
+        userId: String,
+        entities: List<JellyfinMediaEntity>,
+        alreadyPreserved: Boolean = false
+    ): List<JellyfinMediaEntity> {
+        if (entities.isEmpty()) return emptyList()
+        val toSave = if (alreadyPreserved) entities else jellyfinDao.preserveKnownLastPlayedDates(entities)
+        jellyfinDao.insertOrUpdateAll(toSave)
+        accessPolicy.addAllowedIdsIfSeeded(userId, toSave.map { it.id })
+        return toSave
+    }
+
     suspend fun searchAndCache(
         serverUrl: String,
         userId: String,
@@ -63,9 +79,7 @@ class JellyfinMediaRemoteRepository(
             )
 
             val matches = response.items.map { it.toEntity() }
-            if (matches.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(matches))
-            }
+            persistWithAccess(userId, matches)
 
             matches.firstOrNull { entity ->
                 val titleMatch = entity.title.contains(cleanTitle, ignoreCase = true) ||
@@ -98,9 +112,7 @@ class JellyfinMediaRemoteRepository(
                 limit = limit
             )
             val matches = response.items.map { it.toEntity() }
-            if (matches.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(matches))
-            }
+            persistWithAccess(userId, matches)
             matches
         }
     }
@@ -196,9 +208,7 @@ class JellyfinMediaRemoteRepository(
                 val toPersist = jellyfinDao.preserveKnownLastPlayedDates(
                     continueWatchingEntitiesToPersist(uniqueToPersist, seriesDates)
                 )
-                if (toPersist.isNotEmpty()) {
-                    jellyfinDao.insertOrUpdateAll(toPersist)
-                }
+                persistWithAccess(userId, toPersist, alreadyPreserved = true)
 
                 // Si ambas consultas al servidor tuvieron éxito, limpiar episodios/ítems obsoletos
                 // de Continuar viendo local (p. ej. capítulos vistos o quitados desde otro cliente).
@@ -244,9 +254,7 @@ class JellyfinMediaRemoteRepository(
             val authHeader = buildJellyfinAuthHeader(token = token)
             val response = api.getNextUpItems(authHeader = authHeader, userId = userId)
             val entities = response.items.map { it.toEntity() }
-            if (entities.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
-            }
+            persistWithAccess(userId, entities)
             entities.deduplicateMediaEntities()
         }
     }
@@ -292,9 +300,7 @@ class JellyfinMediaRemoteRepository(
                 .distinctBy { it.id }
                 .sortedWith(compareByDescending<JellyfinMediaEntity> { it.dateCreatedMs ?: 0L })
                 .take(30)
-            if (entities.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
-            }
+            persistWithAccess(userId, entities)
             val deduplicated = entities.deduplicateMediaEntities()
             // Solo cachear cuando la consulta ordenada por DateCreated tuvo éxito; si solo respondió
             // /Items/Latest (que omite ítems ya vistos), no congelar una lista incompleta 10 minutos.
@@ -325,6 +331,7 @@ class JellyfinMediaRemoteRepository(
                 } else entity
                 val preserved = jellyfinDao.preserveKnownLastPlayedDate(mergedEntity)
                 jellyfinDao.insertOrUpdate(preserved)
+                accessPolicy.addAllowedIdsIfSeeded(userId, listOf(preserved.id))
                 return@runCatching preserved
             }
             local ?: entity
@@ -376,9 +383,7 @@ class JellyfinMediaRemoteRepository(
             val authHeader = buildJellyfinAuthHeader(token = token)
             val response = api.getRecentlyPlayedItems(authHeader = authHeader, userId = userId)
             val entities = response.items.map { it.toEntity() }
-            if (entities.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
-            }
+            persistWithAccess(userId, entities)
             val playedEntities = entities.filter { it.isPlayed }
             if (playedEntities.isNotEmpty()) {
                 MediaCaches.serverRecentlyPlayedCache.put(cacheKey, playedEntities)
@@ -428,7 +433,7 @@ class JellyfinMediaRemoteRepository(
                 jellyfinDao.clearAllFavoriteFlags()
                 keepIds.forEach { jellyfinDao.updateFavoriteStatusForIds(it, true) }
                 if (entities.isNotEmpty()) {
-                    jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
+                    persistWithAccess(userId, entities)
 
                     // Si hay episodios favoritos, asegurar que la serie padre también está en favoritos
                     for (ep in episodesWithSeries) {
@@ -436,7 +441,9 @@ class JellyfinMediaRemoteRepository(
                         if (jellyfinDao.getItemById(sId) == null) {
                             runCatching {
                                 val seriesDto = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = sId)
-                                jellyfinDao.insertOrUpdate(seriesDto.toEntity().copy(isFavorite = true))
+                                val preservedSeries = jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity().copy(isFavorite = true))
+                                jellyfinDao.insertOrUpdate(preservedSeries)
+                                accessPolicy.addAllowedIdsIfSeeded(userId, listOf(preservedSeries.id))
                             }
                         }
                     }
@@ -615,8 +622,7 @@ class JellyfinMediaRemoteRepository(
                 .take(limit)
 
             if (merged.isNotEmpty()) {
-                val preserved = jellyfinDao.preserveKnownLastPlayedDates(merged)
-                jellyfinDao.insertOrUpdateAll(preserved)
+                val preserved = persistWithAccess(userId, merged)
                 MediaCaches.serverTopMoviesCache.put(cacheKey, preserved)
                 preserved
             } else {
@@ -708,8 +714,7 @@ class JellyfinMediaRemoteRepository(
                 .take(limit)
 
             if (merged.isNotEmpty()) {
-                val preserved = jellyfinDao.preserveKnownLastPlayedDates(merged)
-                jellyfinDao.insertOrUpdateAll(preserved)
+                val preserved = persistWithAccess(userId, merged)
                 MediaCaches.serverTopSeriesCache.put(cacheKey, preserved)
                 preserved
             } else {
@@ -812,9 +817,7 @@ class JellyfinMediaRemoteRepository(
                 parentId = collectionId
             )
             val entities = response.items.map { it.toEntity() }
-            if (entities.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
-            }
+            persistWithAccess(userId, entities)
             entities
         }.getOrDefault(emptyList())
     }
@@ -836,9 +839,7 @@ class JellyfinMediaRemoteRepository(
                 seasonId = seasonId
             )
             val entities = response.items.map { it.toEntity() }
-            if (entities.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
-            }
+            persistWithAccess(userId, entities)
             val rawEpisodes = response.items.map { item ->
                 val epNum = item.indexNumber ?: 1
                 val seasonNum = item.parentIndexNumber ?: 1

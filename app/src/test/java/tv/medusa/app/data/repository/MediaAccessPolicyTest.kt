@@ -48,6 +48,11 @@ class FakeAllowedMediaDao : AllowedMediaDao {
         syncFlows()
     }
 
+    override suspend fun deleteByIds(ids: List<String>) {
+        allowed.removeAll(ids.toSet())
+        syncFlows()
+    }
+
     override suspend fun clearAll() {
         allowed.clear()
         syncFlows()

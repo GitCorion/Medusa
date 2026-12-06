@@ -377,6 +377,7 @@ class MediaSyncRepository(
                         )
                         if (allEntities.isNotEmpty()) {
                             jellyfinDao.insertOrUpdateAll(allEntities)
+                            accessPolicy.addAllowedIdsIfSeeded(activeUserId, allEntities.map { it.id })
                         }
                     } catch (_: Exception) {}
                 }
@@ -403,6 +404,7 @@ class MediaSyncRepository(
                         val latestEntities = jellyfinDao.preserveKnownLastPlayedDates(combined.map { it.toEntity() })
                         if (latestEntities.isNotEmpty()) {
                             jellyfinDao.insertOrUpdateAll(latestEntities)
+                            accessPolicy.addAllowedIdsIfSeeded(activeUserId, latestEntities.map { it.id })
                         }
                     } catch (e: Exception) {
                         Log.e("MediaSyncRepository", "Error syncing latest items: ${e.message}", e)
@@ -427,16 +429,17 @@ class MediaSyncRepository(
                         )
                         if (favEntities.isNotEmpty()) {
                             jellyfinDao.insertOrUpdateAll(favEntities)
+                            accessPolicy.addAllowedIdsIfSeeded(activeUserId, favEntities.map { it.id })
                             val epWithSeries = favEntities.filter { it.type.equals("Episode", ignoreCase = true) && !it.seriesId.isNullOrBlank() }
                             for (ep in epWithSeries) {
                                 val sId = ep.seriesId!!
                                 jellyfinDao.updateFavoriteStatus(sId, true)
                                 if (jellyfinDao.getItemById(sId) == null) {
                                     runCatching {
-                                        val seriesDto = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = sId)
-                                        jellyfinDao.insertOrUpdate(
-                                            jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity().copy(isFavorite = true))
-                                        )
+                                        val seriesDto = api.getItemDetail(authHeader = authHeader, userId = activeUserId, itemId = sId)
+                                        val preservedSeries = jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity().copy(isFavorite = true))
+                                        jellyfinDao.insertOrUpdate(preservedSeries)
+                                        accessPolicy.addAllowedIdsIfSeeded(activeUserId, listOf(preservedSeries.id))
                                     }
                                 }
                             }
@@ -452,6 +455,7 @@ class MediaSyncRepository(
                         playedEntities = recentlyPlayedDeferred.await()
                         if (playedEntities.isNotEmpty()) {
                             jellyfinDao.insertOrUpdateAll(playedEntities)
+                            accessPolicy.addAllowedIdsIfSeeded(activeUserId, playedEntities.map { it.id })
                         }
                     } catch (_: Exception) {}
                 }
@@ -466,8 +470,10 @@ class MediaSyncRepository(
                 // En paralelo acotado: antes era un bucle en serie (N series = N peticiones encadenadas)
                 seriesIds.forEachBounded(4) { sId ->
                     try {
-                        val seriesDto = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = sId)
-                        jellyfinDao.insertOrUpdate(jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity()))
+                        val seriesDto = api.getItemDetail(authHeader = authHeader, userId = activeUserId, itemId = sId)
+                        val preserved = jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity())
+                        jellyfinDao.insertOrUpdate(preserved)
+                        accessPolicy.addAllowedIdsIfSeeded(activeUserId, listOf(preserved.id))
                     } catch (_: Exception) {}
                 }
             } catch (_: Exception) {}
@@ -491,6 +497,7 @@ class MediaSyncRepository(
                 cleanRemoved.chunked(200).forEach { chunk ->
                     jellyfinDao.deleteByIds(chunk)
                 }
+                accessPolicy.removeAllowedIds(userId, cleanRemoved)
                 changed = true
             }
 
@@ -536,6 +543,7 @@ class MediaSyncRepository(
                 if (fetched.isNotEmpty()) {
                     val preserved = jellyfinDao.preserveKnownLastPlayedDates(fetched)
                     jellyfinDao.insertOrUpdateAll(preserved)
+                    accessPolicy.addAllowedIdsIfSeeded(activeUserId, preserved.map { it.id })
                     changed = true
                 }
             }
