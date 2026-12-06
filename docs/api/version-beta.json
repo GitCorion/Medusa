@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000199,
-  "versionName": "2.5.20",
+  "versionCode": 1000200,
+  "versionName": "2.5.21",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "- **Sincronización incremental con el plugin de Medusa**: soporte para consultar cambios incrementales de biblioteca (`MedusaSyncApiService`, `MedusaSyncModels`, `MedusaSyncRepository`, `MediaRepository`, `MediaSyncRepository`) y comprobación en `HomeViewModel` mediante `checkLibraryChangesNow()` protegido con `Mutex` (disparada también en `ON_RESUME` desde `HomeScreen`).\n- **Ordenación de recientes por `DateCreated`**: incorporado el campo `DateCreated` en `getLatestItems`, `syncJellyfinLibrary` y `fetchCoverRows`, consultando `/Items` ordenado por `DateCreated` descendente en `JellyfinMediaRemoteRepository.fetchLatest` y ordenando `getLatestLocal`, `getLatestLocalRestricted` (`JellyfinDao`) y `mergedLatest` (`GetHomeFeedUseCase`) por `dateCreatedMs DESC`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.20/Medusa.apk",
-  "apkSha256": "ea733da0abe160faaa903e8ed923345fd2df520d0d53631c116150e73a935cb2",
+  "releaseNotes": "- **Estabilidad de *Añadido recientemente* y fechas en Room (`JellyfinDao`, `JellyfinApiService`, `MediaSyncRepository`, `JellyfinMediaRemoteRepository`, `DetailViewModel`)**: preservados `dateCreatedMs` y `premiereDateMs` ante inserciones `REPLACE` (incluidas fechas anteriores a 1970 con epoch negativo `!= 0L`), añadido `DateCreated,PremiereDate` en el sync completo y consultas faltantes, corregido el fallback de `premiereDateMs` a `dateCreated` cuando existe `productionYear`, y evitado cachear respuestas parciales de `getLatest` si falla la consulta por `DateCreated`.\n- **Recargas fluidas en Home (`HomeViewModel`, `GetHomeFeedUseCase`, `MediaSyncRepository`)**: ignoradas emisiones de DataStore ajenas al feed (`feedConfigKey`), eliminados los vaciados de secciones previas antes de recargar, conservadas temporalmente las filas remotas de `memorySnapshot` en `forceRefresh`, y cambiado `OverviewEnrichmentWorker` a `ExistingWorkPolicy.KEEP` para no cancelarlo en cada recarga.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.21/Medusa.apk",
+  "apkSha256": "2076482c40359905275438b1f48fefa3dafea46b7cb11642f4922d26f577d9d8",
   "signatures": []
 }
