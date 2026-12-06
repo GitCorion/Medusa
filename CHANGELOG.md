@@ -10,6 +10,11 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.23] - 2026-12-06
+- **Series existentes con episodios nuevos arriba en *Añadido recientemente*** (`JellyfinDao`, `LocalMediaRepository`, `JellyfinMediaRemoteRepository`, `MediaCaches`): incorporada la fecha `DateCreated` del episodio más reciente por serie tanto en las consultas remotas (`fetchLatest`) como en las locales de Room (`getLatestLocal`, `getLatestLocalRestricted`) y en el cache en memoria, evitando que series como *SAS Rogue Heroes* queden desplazadas por su `Series.DateCreated` original al reiniciar o recargar.
+- **Auto-reconciliación de `allowed_media_ids`** (`MediaSyncRepository`): en cambios incrementales de episodios se permite también la serie padre y en el sync delta se corrige automáticamente cualquier desfase previo (`allowedCount != count`) heredado de versiones anteriores.
+- **Prevención de `OutOfMemoryError` durante reproducción** (`CollectionIndexWorker`, `CollectionIndexUseCase`, `TmdbRepository`, `MedusaApplication`): pausado el indexado de colecciones cuando `AppForeground.isPlaybackActive` está activo, procesado `getTmdbProviderCatalog` en olas acotadas deduplicando de forma incremental, y liberadas cachés prescindibles en `onTrimMemory`.
+
 ## [2.5.22] - 2026-12-06
 - **Visibilidad inmediata de películas recién añadidas (`AllowedMediaDao`, `MediaAccessPolicy`, `MediaSyncRepository`, `JellyfinMediaRemoteRepository`)**: sincronizados los IDs añadidos y eliminados con `allowed_media_ids` (`addAllowedIdsIfSeeded` y `removeAllowedIds`) en `applyRemoteLibraryChanges`, `fetchLatest`, `fetchCoverRows` y `persistWithAccess`, evitando que el alta incremental deje `allowed < catalog` y active las consultas `*Restricted` que ocultaban los títulos nuevos.
 - **Snapshot en `forceRefresh` (`GetHomeFeedUseCase`)**: evitado sobrescribir el snapshot local en disco/memoria durante `PASO 1` cuando `forceRefresh = true` hasta que concluyan los trabajos remotos.
