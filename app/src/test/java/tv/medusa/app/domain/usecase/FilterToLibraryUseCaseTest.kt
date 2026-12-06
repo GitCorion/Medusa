@@ -324,7 +324,21 @@ class FakeJellyfinDao : JellyfinDao {
     }
 
     override suspend fun getLatestLocal(limit: Int): List<JellyfinMediaEntity> {
-        return localDb.filter { it.type in listOf("Movie", "Series") }.takeLast(limit).reversed()
+        val epMaxBySeries = localDb.asSequence()
+            .filter { it.type == "Episode" && !it.seriesId.isNullOrBlank() && (it.dateCreatedMs ?: 0L) > 0L }
+            .groupBy { it.seriesId!! }
+            .mapValues { (_, eps) -> eps.maxOf { it.dateCreatedMs!! } }
+        val anyDated = localDb.any { (it.dateCreatedMs ?: 0L) > 0L } || epMaxBySeries.isNotEmpty()
+        return if (anyDated) {
+            localDb.filter { it.type in listOf("Movie", "Series") }
+                .sortedByDescending {
+                    val epMs = if (it.type == "Series") epMaxBySeries[it.id] ?: 0L else 0L
+                    maxOf(it.dateCreatedMs ?: 0L, epMs)
+                }
+                .take(limit)
+        } else {
+            localDb.filter { it.type in listOf("Movie", "Series") }.takeLast(limit).reversed()
+        }
     }
 
     override suspend fun getIdsMissingOverview(limit: Int): List<String> {
@@ -383,6 +397,12 @@ class FakeJellyfinDao : JellyfinDao {
     override suspend fun getKnownPremiereDateMs(ids: Collection<String>): List<tv.medusa.app.data.local.db.PremiereDateMsRow> =
         localDb.filter { it.id in ids && it.premiereDateMs != null && it.premiereDateMs != 0L }
             .map { tv.medusa.app.data.local.db.PremiereDateMsRow(id = it.id, premiereDateMs = it.premiereDateMs!!) }
+
+    override suspend fun getLatestEpisodeDateCreatedBySeries(seriesIds: Collection<String>): List<tv.medusa.app.data.local.db.DateCreatedMsRow> =
+        localDb.asSequence()
+            .filter { it.type == "Episode" && it.seriesId in seriesIds && (it.dateCreatedMs ?: 0L) > 0L }
+            .groupBy { it.seriesId!! }
+            .map { (id, eps) -> tv.medusa.app.data.local.db.DateCreatedMsRow(id = id, dateCreatedMs = eps.maxOf { it.dateCreatedMs!! }) }
 
     override suspend fun getKnownSeriesLastPlayedTicks(seriesIds: Collection<String>): List<LastPlayedTicksRow> =
         localDb.asSequence()

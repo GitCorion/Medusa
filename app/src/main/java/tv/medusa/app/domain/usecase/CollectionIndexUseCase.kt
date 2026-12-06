@@ -14,6 +14,7 @@ import tv.medusa.app.data.remote.ApiConfig
 import tv.medusa.app.data.remote.catalog.CatalogRemoteDataSource
 import tv.medusa.app.data.remote.tmdb.TmdbItemDto
 import tv.medusa.app.data.repository.MediaRepository
+import tv.medusa.app.util.AppForeground
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -104,6 +105,7 @@ class CollectionIndexUseCase @Inject constructor(
                 .filter { onlyPlatformId == null || it.id.equals(onlyPlatformId, ignoreCase = true) }
 
             for (platform in platforms) {
+                if (AppForeground.isPlaybackActive) break
                 built += ensureCollection(
                     key = platformKey(platform.id),
                     region = region,

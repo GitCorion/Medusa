@@ -278,30 +278,91 @@ class JellyfinMediaRemoteRepository(
             val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
             val authHeader = buildJellyfinAuthHeader(token = token)
             // /Items ordenado por DateCreated DESC incluye todas las altas recientes con su fecha real;
-            // /Users/{userId}/Items/Latest se mantiene como complemento por si actualiza alguna serie.
-            val byDateCreatedRes = runCatching {
-                api.getLibraryItems(
-                    authHeader = authHeader,
-                    userId = userId,
-                    includeItemTypes = "Movie,Series",
-                    recursive = true,
-                    limit = 25,
-                    sortBy = "DateCreated",
-                    sortOrder = "Descending"
-                ).items.map { it.toEntity() }
-            }
-            val fromLatestRes = runCatching {
-                api.getLatestItems(authHeader = authHeader, userId = userId).map { it.toEntity() }
+            // /Users/{userId}/Items/Latest añade series que han recibido episodios nuevos, y la
+            // consulta de episodios recientes aporta la fecha real del capítulo para que esas series
+            // no queden enterradas bajo su antigua Series.DateCreated al reordenar.
+            val (byDateCreatedRes, fromLatestRes, recentEpisodesRes) = coroutineScope {
+                val dcDeferred = async {
+                    runCatching {
+                        api.getLibraryItems(
+                            authHeader = authHeader,
+                            userId = userId,
+                            includeItemTypes = "Movie,Series",
+                            recursive = true,
+                            limit = 25,
+                            sortBy = "DateCreated",
+                            sortOrder = "Descending"
+                        ).items.map { it.toEntity() }
+                    }
+                }
+                val latestDeferred = async {
+                    runCatching {
+                        api.getLatestItems(authHeader = authHeader, userId = userId).map { it.toEntity() }
+                    }
+                }
+                val epDeferred = async {
+                    runCatching {
+                        api.getLibraryItems(
+                            authHeader = authHeader,
+                            userId = userId,
+                            includeItemTypes = "Episode",
+                            fields = "DateCreated",
+                            recursive = true,
+                            limit = 50,
+                            sortBy = "DateCreated",
+                            sortOrder = "Descending"
+                        ).items
+                    }
+                }
+                Triple(dcDeferred.await(), latestDeferred.await(), epDeferred.await())
             }
             if (byDateCreatedRes.isFailure && fromLatestRes.isFailure) {
                 throw byDateCreatedRes.exceptionOrNull()!!
             }
-            val entities = (byDateCreatedRes.getOrDefault(emptyList()) + fromLatestRes.getOrDefault(emptyList()))
+
+            val latestEpMsBySeries = HashMap<String, Long>()
+            recentEpisodesRes.getOrDefault(emptyList()).forEach { ep ->
+                val sId = ep.seriesId?.takeIf { it.isNotBlank() } ?: return@forEach
+                val epMs = parseIsoToEpochMs(ep.dateCreated).takeIf { it > 0L } ?: return@forEach
+                val prev = latestEpMsBySeries[sId] ?: 0L
+                if (epMs > prev) latestEpMsBySeries[sId] = epMs
+                MediaCaches.recordSeriesLatestEpisodeMs(sId, epMs)
+            }
+
+            val combinedBase = (byDateCreatedRes.getOrDefault(emptyList()) + fromLatestRes.getOrDefault(emptyList()))
+                .filter { it.type.equals("Movie", ignoreCase = true) || it.type.equals("Series", ignoreCase = true) }
                 .distinctBy { it.id }
+
+            // Si una serie recibió episodios recientes pero quedó fuera de /Items/Latest (p. ej. ya vistos),
+            // incorporarla desde Room para que no desaparezca por tener Series.DateCreated antigua.
+            val presentIds = combinedBase.mapTo(HashSet()) { it.id }
+            val missingSeriesIds = latestEpMsBySeries.keys.filter { it !in presentIds }
+            val extraLocalSeries = if (missingSeriesIds.isNotEmpty()) {
+                runCatching {
+                    jellyfinDao.getItemsByIds(missingSeriesIds)
+                        .filter { it.type.equals("Series", ignoreCase = true) }
+                }.getOrDefault(emptyList())
+            } else emptyList()
+
+            persistWithAccess(userId, combinedBase)
+
+            val deduplicated = (combinedBase + extraLocalSeries)
+                .distinctBy { it.id }
+                .map { entity ->
+                    if (entity.type.equals("Series", ignoreCase = true)) {
+                        val epMs = maxOf(
+                            latestEpMsBySeries[entity.id] ?: 0L,
+                            MediaCaches.getSeriesLatestEpisodeMs(entity.id) ?: 0L
+                        )
+                        val effectiveMs = maxOf(entity.dateCreatedMs ?: 0L, epMs).takeIf { it > 0L }
+                        if (effectiveMs != null && effectiveMs != entity.dateCreatedMs) {
+                            entity.copy(dateCreatedMs = effectiveMs)
+                        } else entity
+                    } else entity
+                }
                 .sortedWith(compareByDescending<JellyfinMediaEntity> { it.dateCreatedMs ?: 0L })
                 .take(30)
-            persistWithAccess(userId, entities)
-            val deduplicated = entities.deduplicateMediaEntities()
+                .deduplicateMediaEntities()
             // Solo cachear cuando la consulta ordenada por DateCreated tuvo éxito; si solo respondió
             // /Items/Latest (que omite ítems ya vistos), no congelar una lista incompleta 10 minutos.
             if (deduplicated.isNotEmpty() && byDateCreatedRes.isSuccess) {

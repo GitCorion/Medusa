@@ -171,7 +171,25 @@ class LocalMediaRepository(
         } else {
             jellyfinDao.getLatestLocal(limit)
         }
-        return items.deduplicateMediaEntities()
+        val seriesIds = items.filter { it.type.equals("Series", ignoreCase = true) }.map { it.id }.distinct()
+        val epDatesBySeries = if (seriesIds.isEmpty()) {
+            emptyMap()
+        } else {
+            seriesIds.chunked(500).flatMap { batch ->
+                jellyfinDao.getLatestEpisodeDateCreatedBySeries(batch)
+            }.associate { it.id to it.dateCreatedMs }
+        }
+        val enriched = items.map { item ->
+            if (item.type.equals("Series", ignoreCase = true)) {
+                val epMs = maxOf(
+                    epDatesBySeries[item.id] ?: 0L,
+                    MediaCaches.getSeriesLatestEpisodeMs(item.id) ?: 0L
+                )
+                val effectiveMs = maxOf(item.dateCreatedMs ?: 0L, epMs).takeIf { it > 0L }
+                if (effectiveMs != null && effectiveMs != item.dateCreatedMs) item.copy(dateCreatedMs = effectiveMs) else item
+            } else item
+        }
+        return enriched.deduplicateMediaEntities()
     }
 
     suspend fun getNewReleasesLocal(limit: Int = 20): List<JellyfinMediaEntity> =

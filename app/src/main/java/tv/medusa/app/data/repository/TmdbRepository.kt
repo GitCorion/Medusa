@@ -13,7 +13,6 @@ import tv.medusa.app.domain.model.SeriesStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.withPermit
 
 /**
  * Acceso a TMDB (tendencias, descubrimiento por género/proveedor, recomendaciones,
@@ -247,38 +246,46 @@ class TmdbRepository(
                 Pair(m.await(), t.await())
             }
 
-            val moviePages = first.first?.totalPages ?: 0
-            val tvPages = first.second?.totalPages ?: 0
+            val moviePages = (first.first?.totalPages ?: 0).coerceAtMost(500)
+            val tvPages = (first.second?.totalPages ?: 0).coerceAtMost(500)
 
-            val all = mutableListOf<TmdbItemDto>()
-            first.first?.results?.let { all.addAll(it) }
-            first.second?.results?.let { all.addAll(it) }
+            val distinct = ArrayList<TmdbItemDto>()
+            val seenKeys = HashSet<String>()
+            fun addUnique(items: List<TmdbItemDto>?) {
+                if (items.isNullOrEmpty()) return
+                for (item in items) {
+                    if (seenKeys.add(item.typeAwareKey())) {
+                        distinct.add(item)
+                    }
+                }
+            }
+            addUnique(first.first?.results)
+            addUnique(first.second?.results)
 
             val tasks = buildList {
                 for (page in 2..moviePages) add("movie" to page)
                 for (page in 2..tvPages) add("tv" to page)
             }
-            if (tasks.isNotEmpty()) {
-                val semaphore = kotlinx.coroutines.sync.Semaphore(6)
-                val rest = coroutineScope {
-                    tasks.map { (kind, page) ->
+            // Olas acotadas y deduplicación incremental: evita lanzar 1000 corrutinas a la vez
+            // y retener todas las páginas crudas en RAM antes de filtrar (causa de OOM en TV).
+            for (wave in tasks.chunked(6)) {
+                if (tv.medusa.app.util.AppForeground.isPlaybackActive) break
+                val pageResults = coroutineScope {
+                    wave.map { (kind, page) ->
                         async {
-                            semaphore.withPermit {
-                                runCatching {
-                                    if (kind == "movie") {
-                                        api.discoverMoviesByProvider(apiKey = effectiveApiKey(apiKey), providerId = providerId, watchRegion = region, page = page).results
-                                    } else {
-                                        api.discoverTvByProvider(apiKey = effectiveApiKey(apiKey), providerId = providerId, watchRegion = region, page = page).results
-                                    }
-                                }.getOrDefault(emptyList())
-                            }
+                            runCatching {
+                                if (kind == "movie") {
+                                    api.discoverMoviesByProvider(apiKey = effectiveApiKey(apiKey), providerId = providerId, watchRegion = region, page = page).results
+                                } else {
+                                    api.discoverTvByProvider(apiKey = effectiveApiKey(apiKey), providerId = providerId, watchRegion = region, page = page).results
+                                }
+                            }.getOrDefault(emptyList())
                         }
                     }.awaitAll()
                 }
-                rest.forEach { all.addAll(it) }
+                pageResults.forEach { addUnique(it) }
             }
 
-            val distinct = all.distinctBy { it.typeAwareKey() }
             // No se guarda en la caché en memoria: son ~10k DTOs por plataforma y el índice
             // persistente (Room) ya es la caché. Así no se hincha la RAM de la TV.
             distinct

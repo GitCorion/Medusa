@@ -6,6 +6,7 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import tv.medusa.app.domain.usecase.CollectionIndexUseCase
+import tv.medusa.app.util.AppForeground
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
@@ -28,6 +29,9 @@ class CollectionIndexWorker @AssistedInject constructor(
     }
 
     override suspend fun doWork(): Result {
+        if (AppForeground.isPlaybackActive) {
+            return Result.retry()
+        }
         return try {
             val force = inputData.getBoolean(KEY_FORCE, false)
             val platformId = inputData.getString(KEY_PLATFORM_ID)

@@ -2,8 +2,10 @@ package tv.medusa.app.data.repository
 
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -226,15 +228,11 @@ class MedusaServerSyncTest {
     fun getLatest_prefersDateCreatedDescendingAndIncludesMoviesNotInLatestEndpoint() = runBlocking {
         val baseUrl = server.url("/").toString().trimEnd('/')
         MediaCaches.invalidateServerCaches()
-        server.enqueue(
-            MockResponse().setBody(
-                """{"Items":[{"Id":"new-movie","Name":"Maléfica","Type":"Movie","ProductionYear":2014,"DateCreated":"2026-12-05T15:40:59Z"}],"TotalRecordCount":1}"""
-            )
-        )
-        server.enqueue(
-            MockResponse().setBody(
-                """[{"Id":"old-series","Name":"Rapa","Type":"Series","ProductionYear":2022,"DateCreated":"2026-11-24T04:17:05Z"}]"""
-            )
+        val paths = mutableListOf<String>()
+        server.dispatcher = latestDispatcher(
+            onRequest = { paths.add(it) },
+            moviesSeriesBody = """{"Items":[{"Id":"new-movie","Name":"Maléfica","Type":"Movie","ProductionYear":2014,"DateCreated":"2026-12-05T15:40:59Z"}],"TotalRecordCount":1}""",
+            latestBody = """[{"Id":"old-series","Name":"Rapa","Type":"Series","ProductionYear":2022,"DateCreated":"2026-11-24T04:17:05Z"}]"""
         )
 
         val dao = FakeJellyfinDao()
@@ -248,11 +246,8 @@ class MedusaServerSyncTest {
         assertEquals(listOf("new-movie", "old-series"), items.map { it.id })
         assertTrue((items[0].dateCreatedMs ?: 0L) > (items[1].dateCreatedMs ?: 0L))
 
-        val firstReq = server.takeRequest(5, TimeUnit.SECONDS)!!
-        assertTrue(firstReq.path!!.contains("SortBy=DateCreated"))
-        assertTrue(firstReq.path!!.contains("SortOrder=Descending"))
-        val secondReq = server.takeRequest(5, TimeUnit.SECONDS)!!
-        assertTrue(secondReq.path!!.contains("/Users/user-1/Items/Latest"))
+        assertTrue(paths.any { it.contains("SortBy=DateCreated") && it.contains("SortOrder=Descending") })
+        assertTrue(paths.any { it.contains("/Users/user-1/Items/Latest") })
     }
 
     @Test
@@ -310,11 +305,9 @@ class MedusaServerSyncTest {
     fun getLatest_doesNotPopulateCacheWhenDateCreatedQueryFails() = runBlocking {
         val baseUrl = server.url("/").toString().trimEnd('/')
         MediaCaches.invalidateServerCaches()
-        server.enqueue(MockResponse().setResponseCode(500))
-        server.enqueue(
-            MockResponse().setBody(
-                """[{"Id":"latest-only","Name":"Serie Nueva","Type":"Series","ProductionYear":2025,"DateCreated":"2026-12-05T10:00:00Z"}]"""
-            )
+        server.dispatcher = latestDispatcher(
+            moviesSeriesResponse = MockResponse().setResponseCode(500),
+            latestBody = """[{"Id":"latest-only","Name":"Serie Nueva","Type":"Series","ProductionYear":2025,"DateCreated":"2026-12-05T10:00:00Z"}]"""
         )
 
         val dao = FakeJellyfinDao()
@@ -369,12 +362,9 @@ class MedusaServerSyncTest {
     fun getLatest_addsFetchedIdsToSeededAllowedIds() = runBlocking {
         val baseUrl = server.url("/").toString().trimEnd('/')
         MediaCaches.invalidateServerCaches()
-        server.enqueue(
-            MockResponse().setBody(
-                """{"Items":[{"Id":"new-movie","Name":"Nueva Alta","Type":"Movie","ProductionYear":2026,"DateCreated":"2026-12-06T01:25:00Z"}],"TotalRecordCount":1}"""
-            )
+        server.dispatcher = latestDispatcher(
+            moviesSeriesBody = """{"Items":[{"Id":"new-movie","Name":"Nueva Alta","Type":"Movie","ProductionYear":2026,"DateCreated":"2026-12-06T01:25:00Z"}],"TotalRecordCount":1}"""
         )
-        server.enqueue(MockResponse().setBody("""[]"""))
 
         val dao = FakeJellyfinDao()
         val allowedDao = FakeAllowedMediaDao()
@@ -386,6 +376,96 @@ class MedusaServerSyncTest {
         val items = remote.getLatest(baseUrl, "user-1", "jf-token").getOrThrow()
         assertEquals(listOf("new-movie"), items.map { it.id })
         assertTrue(allowedDao.isAllowed("new-movie"))
+    }
+
+    @Test
+    fun getLatest_ranksExistingSeriesAboveMoviesWhenNewEpisodeArrives() = runBlocking {
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        MediaCaches.invalidateServerCaches()
+        server.dispatcher = latestDispatcher(
+            moviesSeriesBody = """{"Items":[{"Id":"m1","Name":"Manolito Gafotas","Type":"Movie","ProductionYear":2001,"DateCreated":"2026-12-06T10:01:42Z"}],"TotalRecordCount":1}""",
+            latestBody = """[{"Id":"sas-1","Name":"SAS Rogue Heroes","Type":"Series","ProductionYear":2022,"DateCreated":"2026-11-24T04:17:05Z"}]""",
+            episodesBody = """{"Items":[{"Id":"ep-6","Name":"Episodio 6","Type":"Episode","SeriesId":"sas-1","DateCreated":"2026-12-06T10:32:00Z"}],"TotalRecordCount":1}"""
+        )
+
+        val dao = FakeJellyfinDao()
+        val policy = MediaAccessPolicy(null, null)
+        val local = LocalMediaRepository(dao, policy)
+        val remote = JellyfinMediaRemoteRepository(dao, policy, local, null)
+
+        val items = remote.getLatest(baseUrl, "user-1", "jf-token").getOrThrow()
+        assertEquals(listOf("sas-1", "m1"), items.map { it.id })
+        assertTrue((items[0].dateCreatedMs ?: 0L) > (items[1].dateCreatedMs ?: 0L))
+
+        // También al leer solo desde Room sin caché remota, el episodio más reciente mantiene arriba la serie.
+        MediaCaches.serverLatestCache.clear()
+        dao.insertOrUpdate(
+            JellyfinMediaEntity(
+                id = "ep-6",
+                title = "Episodio 6",
+                type = "Episode",
+                seriesId = "sas-1",
+                dateCreatedMs = items[0].dateCreatedMs
+            )
+        )
+        val localItems = local.getLatestLocal(baseUrl, "user-1", 20)
+        assertEquals(listOf("sas-1", "m1"), localItems.map { it.id })
+    }
+
+    @Test
+    fun applyRemoteLibraryChanges_episodeUpsertAllowsParentSeriesAndUpdatesLatestOrder() = runBlocking {
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        MediaCaches.invalidateServerCaches()
+        server.enqueue(
+            MockResponse().setBody(
+                """{"Items":[{"Id":"ep-new","Name":"Nuevo Episodio","Type":"Episode","SeriesId":"sas-1","DateCreated":"2026-12-06T11:00:00Z"}],"TotalRecordCount":1}"""
+            )
+        )
+
+        val dao = FakeJellyfinDao()
+        dao.insertOrUpdateAll(
+            listOf(
+                JellyfinMediaEntity(id = "m1", title = "Película", type = "Movie", dateCreatedMs = 1_765_015_302_000L),
+                JellyfinMediaEntity(id = "sas-1", title = "SAS Rogue Heroes", type = "Series", dateCreatedMs = 1_763_957_825_000L)
+            )
+        )
+        val allowedDao = FakeAllowedMediaDao()
+        val policy = MediaAccessPolicy(allowedMediaDao = allowedDao)
+        policy.saveAllowedIds("user-1", setOf("m1"))
+        val local = LocalMediaRepository(dao, policy)
+        val syncRepo = MediaSyncRepository(jellyfinDao = dao, accessPolicy = policy)
+
+        val applied = syncRepo.applyRemoteLibraryChanges(
+            serverUrl = baseUrl,
+            userId = "user-1",
+            token = "jf-token",
+            upsertedIds = listOf("ep-new"),
+            removedIds = emptyList()
+        ).getOrThrow()
+
+        assertTrue(applied)
+        assertTrue(allowedDao.isAllowed("ep-new"))
+        assertTrue(allowedDao.isAllowed("sas-1"))
+        val localItems = local.getLatestLocal(baseUrl, "user-1", 20)
+        assertEquals(listOf("sas-1", "m1"), localItems.map { it.id })
+    }
+
+    private fun latestDispatcher(
+        onRequest: (String) -> Unit = {},
+        moviesSeriesBody: String = """{"Items":[],"TotalRecordCount":0}""",
+        moviesSeriesResponse: MockResponse? = null,
+        latestBody: String = """[]""",
+        episodesBody: String = """{"Items":[],"TotalRecordCount":0}"""
+    ): Dispatcher = object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val path = request.path.orEmpty()
+            onRequest(path)
+            return when {
+                path.contains("/Items/Latest") -> MockResponse().setBody(latestBody)
+                path.contains("IncludeItemTypes=Episode") -> MockResponse().setBody(episodesBody)
+                else -> moviesSeriesResponse ?: MockResponse().setBody(moviesSeriesBody)
+            }
+        }
     }
 
     private class FakeSyncStore(var prefs: UserPreferences) : ServerSyncPreferencesStore {

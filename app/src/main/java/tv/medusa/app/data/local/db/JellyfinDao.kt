@@ -380,12 +380,43 @@ interface JellyfinDao {
     )
     suspend fun clearAllContinueWatchingLocal()
 
-    // "Añadido recientemente" = fecha de incorporación real en Jellyfin (DateCreated), con rowid como desempate.
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') ORDER BY COALESCE(dateCreatedMs, 0) DESC, rowid DESC LIMIT :limit")
+    // "Añadido recientemente" = incorporación real en Jellyfin; para Series se considera también
+    // la fecha del episodio más reciente en Room para que los estrenos de nuevos capítulos suban.
+    @Query(
+        """
+        SELECT jm.* FROM jellyfin_media jm
+        LEFT JOIN (
+            SELECT seriesId, MAX(dateCreatedMs) AS maxEpCreatedMs
+            FROM jellyfin_media
+            WHERE type = 'Episode' AND seriesId IS NOT NULL AND seriesId != '' AND dateCreatedMs IS NOT NULL
+            GROUP BY seriesId
+        ) ep ON jm.type = 'Series' AND ep.seriesId = jm.id
+        WHERE jm.type IN ('Movie', 'Series')
+        ORDER BY MAX(COALESCE(jm.dateCreatedMs, 0), COALESCE(ep.maxEpCreatedMs, 0)) DESC, jm.rowid DESC
+        LIMIT :limit
+        """
+    )
     suspend fun getLatestLocal(limit: Int = 20): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(dateCreatedMs, 0) DESC, rowid DESC LIMIT :limit")
+    @Query(
+        """
+        SELECT jm.* FROM jellyfin_media jm
+        LEFT JOIN (
+            SELECT seriesId, MAX(dateCreatedMs) AS maxEpCreatedMs
+            FROM jellyfin_media
+            WHERE type = 'Episode' AND seriesId IS NOT NULL AND seriesId != '' AND dateCreatedMs IS NOT NULL
+            GROUP BY seriesId
+        ) ep ON jm.type = 'Series' AND ep.seriesId = jm.id
+        WHERE jm.type IN ('Movie', 'Series')
+          AND jm.id IN (SELECT mediaId FROM allowed_media_ids)
+        ORDER BY MAX(COALESCE(jm.dateCreatedMs, 0), COALESCE(ep.maxEpCreatedMs, 0)) DESC, jm.rowid DESC
+        LIMIT :limit
+        """
+    )
     suspend fun getLatestLocalRestricted(limit: Int = 20): List<JellyfinMediaEntity>
+
+    @Query("SELECT seriesId AS id, MAX(dateCreatedMs) AS dateCreatedMs FROM jellyfin_media WHERE type = 'Episode' AND seriesId IN (:seriesIds) AND dateCreatedMs IS NOT NULL AND dateCreatedMs > 0 GROUP BY seriesId")
+    suspend fun getLatestEpisodeDateCreatedBySeries(seriesIds: Collection<String>): List<DateCreatedMsRow>
 
     /**
      * "Últimos estrenos": lo más reciente por **año de estreno** que hay en la biblioteca,

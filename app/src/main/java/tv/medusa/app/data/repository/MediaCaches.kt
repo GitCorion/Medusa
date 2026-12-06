@@ -85,6 +85,23 @@ object MediaCaches {
     val serverRecentlyPlayedCache = TtlCache<String, List<JellyfinMediaEntity>>(10 * 60 * 1000L)
 
     /**
+     * Última fecha de incorporación de episodio conocida por serie (`seriesId -> epochMs`).
+     * Permite que series existentes con capítulos recién descargados suban en "Añadido recientemente"
+     * sin alterar su `DateCreated` real en Room.
+     */
+    private val seriesLatestEpisodeMs = ConcurrentHashMap<String, Long>()
+
+    fun recordSeriesLatestEpisodeMs(seriesId: String, episodeCreatedMs: Long) {
+        if (seriesId.isBlank() || episodeCreatedMs <= 0L) return
+        if (seriesLatestEpisodeMs.size >= 512 && !seriesLatestEpisodeMs.containsKey(seriesId)) {
+            seriesLatestEpisodeMs.clear()
+        }
+        seriesLatestEpisodeMs.merge(seriesId, episodeCreatedMs) { old, new -> maxOf(old, new) }
+    }
+
+    fun getSeriesLatestEpisodeMs(seriesId: String): Long? = seriesLatestEpisodeMs[seriesId]
+
+    /**
      * Single-flight compartido de las consultas remotas del catálogo: agrupa las peticiones
      * *simultáneas* idénticas (las cachés con TTL solo cubren las consecutivas). Ver `SingleFlight`.
      */
@@ -96,6 +113,7 @@ object MediaCaches {
         serverLatestCache.clear()
         serverTopMoviesCache.clear()
         serverTopSeriesCache.clear()
+        seriesLatestEpisodeMs.clear()
     }
 
     fun invalidateTmdbCaches() {

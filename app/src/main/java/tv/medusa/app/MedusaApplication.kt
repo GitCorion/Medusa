@@ -42,4 +42,12 @@ class MedusaApplication : Application(), Configuration.Provider {
             MedusaServerSync.apply(userPreferencesRepository)
         }
     }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            tv.medusa.app.data.repository.MediaCaches.invalidateTmdbCaches()
+            runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
+        }
+    }
 }

@@ -543,7 +543,19 @@ class MediaSyncRepository(
                 if (fetched.isNotEmpty()) {
                     val preserved = jellyfinDao.preserveKnownLastPlayedDates(fetched)
                     jellyfinDao.insertOrUpdateAll(preserved)
-                    accessPolicy.addAllowedIdsIfSeeded(activeUserId, preserved.map { it.id })
+                    val allowedIds = buildList {
+                        preserved.forEach { entity ->
+                            add(entity.id)
+                            if (entity.type.equals("Episode", ignoreCase = true) && !entity.seriesId.isNullOrBlank()) {
+                                add(entity.seriesId)
+                                val epCreated = entity.dateCreatedMs ?: 0L
+                                if (epCreated > 0L) {
+                                    MediaCaches.recordSeriesLatestEpisodeMs(entity.seriesId, epCreated)
+                                }
+                            }
+                        }
+                    }
+                    accessPolicy.addAllowedIdsIfSeeded(activeUserId, allowedIds)
                     changed = true
                 }
             }
@@ -740,9 +752,10 @@ class MediaSyncRepository(
                     )
 
                     // La lista de IDs permitidos se siembra desde el catálogo local ya sincronizado.
-                    // Solo hace falta reescribirla si el delta trajo novedades o hubo borrados: un delta vacío
-                    // reemplazaba 33k filas y un fichero de 1,1 MB en cada arranque.
-                    if (deltaCount > 0 || deletedCount > 0) {
+                    // Se reescribe si el delta trajo novedades/borrados o si detecta desfase previo
+                    // (p. ej. altas antes de sincronizar `allowed_media_ids` que dejaban `allowed < catalog`).
+                    val allowedDrifted = accessPolicy.hasRestrictions() && accessPolicy.allowedCount() != jellyfinDao.getCount()
+                    if (deltaCount > 0 || deletedCount > 0 || allowedDrifted) {
                         accessPolicy.saveAllowedIds(currentUserId, jellyfinDao.getAllIds().toSet())
                     }
                     if (deletedCount > 0) {
