@@ -10,6 +10,10 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.22] - 2026-12-06
+- **Visibilidad inmediata de películas recién añadidas (`AllowedMediaDao`, `MediaAccessPolicy`, `MediaSyncRepository`, `JellyfinMediaRemoteRepository`)**: sincronizados los IDs añadidos y eliminados con `allowed_media_ids` (`addAllowedIdsIfSeeded` y `removeAllowedIds`) en `applyRemoteLibraryChanges`, `fetchLatest`, `fetchCoverRows` y `persistWithAccess`, evitando que el alta incremental deje `allowed < catalog` y active las consultas `*Restricted` que ocultaban los títulos nuevos.
+- **Snapshot en `forceRefresh` (`GetHomeFeedUseCase`)**: evitado sobrescribir el snapshot local en disco/memoria durante `PASO 1` cuando `forceRefresh = true` hasta que concluyan los trabajos remotos.
+
 ## [2.5.21] - 2026-12-06
 - **Estabilidad de *Añadido recientemente* y fechas en Room (`JellyfinDao`, `JellyfinApiService`, `MediaSyncRepository`, `JellyfinMediaRemoteRepository`, `DetailViewModel`)**: preservados `dateCreatedMs` y `premiereDateMs` ante inserciones `REPLACE` (incluidas fechas anteriores a 1970 con epoch negativo `!= 0L`), añadido `DateCreated,PremiereDate` en el sync completo y consultas faltantes, corregido el fallback de `premiereDateMs` a `dateCreated` cuando existe `productionYear`, y evitado cachear respuestas parciales de `getLatest` si falla la consulta por `DateCreated`.
 - **Recargas fluidas en Home (`HomeViewModel`, `GetHomeFeedUseCase`, `MediaSyncRepository`)**: ignoradas emisiones de DataStore ajenas al feed (`feedConfigKey`), eliminados los vaciados de secciones previas antes de recargar, conservadas temporalmente las filas remotas de `memorySnapshot` en `forceRefresh`, y cambiado `OverviewEnrichmentWorker` a `ExistingWorkPolicy.KEEP` para no cancelarlo en cada recarga.
