@@ -10,6 +10,10 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.5.21] - 2026-12-06
+- **Estabilidad de *Añadido recientemente* y fechas en Room (`JellyfinDao`, `JellyfinApiService`, `MediaSyncRepository`, `JellyfinMediaRemoteRepository`, `DetailViewModel`)**: preservados `dateCreatedMs` y `premiereDateMs` ante inserciones `REPLACE` (incluidas fechas anteriores a 1970 con epoch negativo `!= 0L`), añadido `DateCreated,PremiereDate` en el sync completo y consultas faltantes, corregido el fallback de `premiereDateMs` a `dateCreated` cuando existe `productionYear`, y evitado cachear respuestas parciales de `getLatest` si falla la consulta por `DateCreated`.
+- **Recargas fluidas en Home (`HomeViewModel`, `GetHomeFeedUseCase`, `MediaSyncRepository`)**: ignoradas emisiones de DataStore ajenas al feed (`feedConfigKey`), eliminados los vaciados de secciones previas antes de recargar, conservadas temporalmente las filas remotas de `memorySnapshot` en `forceRefresh`, y cambiado `OverviewEnrichmentWorker` a `ExistingWorkPolicy.KEEP` para no cancelarlo en cada recarga.
+
 ## [2.5.20] - 2026-12-05
 - **Sincronización incremental con el plugin de Medusa**: soporte para consultar cambios incrementales de biblioteca (`MedusaSyncApiService`, `MedusaSyncModels`, `MedusaSyncRepository`, `MediaRepository`, `MediaSyncRepository`) y comprobación en `HomeViewModel` mediante `checkLibraryChangesNow()` protegido con `Mutex` (disparada también en `ON_RESUME` desde `HomeScreen`).
 - **Ordenación de recientes por `DateCreated`**: incorporado el campo `DateCreated` en `getLatestItems`, `syncJellyfinLibrary` y `fetchCoverRows`, consultando `/Items` ordenado por `DateCreated` descendente en `JellyfinMediaRemoteRepository.fetchLatest` y ordenando `getLatestLocal`, `getLatestLocalRestricted` (`JellyfinDao`) y `mergedLatest` (`GetHomeFeedUseCase`) por `dateCreatedMs DESC`.
