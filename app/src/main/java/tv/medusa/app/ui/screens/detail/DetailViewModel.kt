@@ -24,6 +24,7 @@ import tv.medusa.app.R
 import tv.medusa.app.data.local.UserPreferencesRepository
 import tv.medusa.app.data.local.db.JellyfinDao
 import tv.medusa.app.data.local.db.JellyfinMediaEntity
+import tv.medusa.app.data.local.db.preserveKnownLastPlayedDate
 import tv.medusa.app.data.repository.MediaRepository
 import tv.medusa.app.domain.model.EpisodeItem
 import tv.medusa.app.domain.model.MediaItem
@@ -289,7 +290,7 @@ class DetailViewModel @Inject constructor(
                         }
 
                         if (updated) {
-                            jellyfinDao.insertOrUpdate(enrichedEntity)
+                            jellyfinDao.insertOrUpdate(jellyfinDao.preserveKnownLastPlayedDate(enrichedEntity))
                             (_uiState.value as? DetailUiState.Success)?.let { curr ->
                                 _uiState.value = curr.copy(entity = enrichedEntity)
                             }

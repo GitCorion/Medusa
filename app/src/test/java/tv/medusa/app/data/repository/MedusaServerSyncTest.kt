@@ -7,13 +7,17 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import tv.medusa.app.data.local.ServerSyncPreferencesStore
 import tv.medusa.app.data.local.UserPreferences
+import tv.medusa.app.data.local.db.JellyfinMediaEntity
+import tv.medusa.app.data.local.db.preserveKnownLastPlayedDates
 import tv.medusa.app.data.remote.NetworkClientFactory
+import tv.medusa.app.data.remote.jellyfin.JellyfinItemDto
 import tv.medusa.app.data.remote.tmdb.TmdbApiService
 import tv.medusa.app.domain.usecase.FakeJellyfinDao
 
@@ -249,6 +253,78 @@ class MedusaServerSyncTest {
         assertTrue(firstReq.path!!.contains("SortOrder=Descending"))
         val secondReq = server.takeRequest(5, TimeUnit.SECONDS)!!
         assertTrue(secondReq.path!!.contains("/Users/user-1/Items/Latest"))
+    }
+
+    @Test
+    fun preserveKnownLastPlayedDates_retainsDateCreatedAndPremiereDateOnNullOverwrite() = runBlocking {
+        val dao = FakeJellyfinDao()
+        dao.insertOrUpdate(
+            JellyfinMediaEntity(
+                id = "m1",
+                title = "Bob el jugador",
+                type = "Movie",
+                productionYear = 1956,
+                dateCreatedMs = 1_764_950_000_000L,
+                premiereDateMs = -441_763_200_000L
+            )
+        )
+
+        val incomingWithoutDates = listOf(
+            JellyfinMediaEntity(
+                id = "m1",
+                title = "Bob el jugador",
+                type = "Movie",
+                productionYear = 1956,
+                dateCreatedMs = null,
+                premiereDateMs = null
+            )
+        )
+
+        val preserved = dao.preserveKnownLastPlayedDates(incomingWithoutDates)
+        assertEquals(1_764_950_000_000L, preserved.single().dateCreatedMs)
+        assertEquals(-441_763_200_000L, preserved.single().premiereDateMs)
+    }
+
+    @Test
+    fun toEntity_doesNotUseDateCreatedAsPremiereDateWhenProductionYearExists() {
+        val dto = JellyfinItemDto(
+            id = "classic-1",
+            name = "Bob el jugador",
+            type = "Movie",
+            productionYear = 1956,
+            premiereDate = null,
+            dateCreated = "2026-12-05T18:00:00Z"
+        )
+
+        val entity = dto.toEntity()
+        assertNotNull(entity.dateCreatedMs)
+        assertNull(entity.premiereDateMs)
+
+        val dtoWithPremiere = dto.copy(premiereDate = "1956-04-27T00:00:00Z")
+        val entityWithPremiere = dtoWithPremiere.toEntity()
+        assertNotNull(entityWithPremiere.premiereDateMs)
+        assertTrue(entityWithPremiere.premiereDateMs!! < 0L)
+    }
+
+    @Test
+    fun getLatest_doesNotPopulateCacheWhenDateCreatedQueryFails() = runBlocking {
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        MediaCaches.invalidateServerCaches()
+        server.enqueue(MockResponse().setResponseCode(500))
+        server.enqueue(
+            MockResponse().setBody(
+                """[{"Id":"latest-only","Name":"Serie Nueva","Type":"Series","ProductionYear":2025,"DateCreated":"2026-12-05T10:00:00Z"}]"""
+            )
+        )
+
+        val dao = FakeJellyfinDao()
+        val policy = MediaAccessPolicy(null, null)
+        val local = LocalMediaRepository(dao, policy)
+        val remote = JellyfinMediaRemoteRepository(dao, policy, local, null)
+
+        val result = remote.getLatest(baseUrl, "user-1", "jf-token")
+        assertTrue(result.isSuccess)
+        assertNull(MediaCaches.serverLatestCache.get("$baseUrl-user-1"))
     }
 
     private class FakeSyncStore(var prefs: UserPreferences) : ServerSyncPreferencesStore {

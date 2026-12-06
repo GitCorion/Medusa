@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import tv.medusa.app.data.local.db.JellyfinDao
 import tv.medusa.app.data.local.db.JellyfinMediaEntity
+import tv.medusa.app.data.local.db.preserveKnownLastPlayedDate
 import tv.medusa.app.data.local.db.preserveKnownLastPlayedDates
 import tv.medusa.app.R
 import tv.medusa.app.data.remote.NetworkClientFactory
@@ -63,7 +64,7 @@ class JellyfinMediaRemoteRepository(
 
             val matches = response.items.map { it.toEntity() }
             if (matches.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(matches)
+                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(matches))
             }
 
             matches.firstOrNull { entity ->
@@ -98,7 +99,7 @@ class JellyfinMediaRemoteRepository(
             )
             val matches = response.items.map { it.toEntity() }
             if (matches.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(matches)
+                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(matches))
             }
             matches
         }
@@ -295,7 +296,9 @@ class JellyfinMediaRemoteRepository(
                 jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
             }
             val deduplicated = entities.deduplicateMediaEntities()
-            if (deduplicated.isNotEmpty()) {
+            // Solo cachear cuando la consulta ordenada por DateCreated tuvo éxito; si solo respondió
+            // /Items/Latest (que omite ítems ya vistos), no congelar una lista incompleta 10 minutos.
+            if (deduplicated.isNotEmpty() && byDateCreatedRes.isSuccess) {
                 MediaCaches.serverLatestCache.put(cacheKey, deduplicated)
             }
             deduplicated
@@ -315,11 +318,14 @@ class JellyfinMediaRemoteRepository(
                     entity.copy(
                         overview = if (entity.overview.isNullOrBlank()) local.overview else entity.overview,
                         genres = if (entity.genres.isNullOrBlank()) local.genres else entity.genres,
-                        officialRating = if (entity.officialRating.isNullOrBlank()) local.officialRating else entity.officialRating
+                        officialRating = if (entity.officialRating.isNullOrBlank()) local.officialRating else entity.officialRating,
+                        dateCreatedMs = entity.dateCreatedMs ?: local.dateCreatedMs,
+                        premiereDateMs = entity.premiereDateMs ?: local.premiereDateMs
                     )
                 } else entity
-                jellyfinDao.insertOrUpdate(mergedEntity)
-                return@runCatching mergedEntity
+                val preserved = jellyfinDao.preserveKnownLastPlayedDate(mergedEntity)
+                jellyfinDao.insertOrUpdate(preserved)
+                return@runCatching preserved
             }
             local ?: entity
         }
@@ -553,7 +559,7 @@ class JellyfinMediaRemoteRepository(
         return runCatching {
             val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
             val authHeader = buildJellyfinAuthHeader(token = token)
-            val fields = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,Tags"
+            val fields = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,Tags,DateCreated,PremiereDate"
 
             // 1. Añadidas recientemente y NO vistas → lo más fresco de tu biblioteca pendiente
             val recentUnplayed = api.getLibraryItems(
@@ -609,9 +615,10 @@ class JellyfinMediaRemoteRepository(
                 .take(limit)
 
             if (merged.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(merged)
-                MediaCaches.serverTopMoviesCache.put(cacheKey, merged)
-                merged
+                val preserved = jellyfinDao.preserveKnownLastPlayedDates(merged)
+                jellyfinDao.insertOrUpdateAll(preserved)
+                MediaCaches.serverTopMoviesCache.put(cacheKey, preserved)
+                preserved
             } else {
                 localMediaRepository.getTopMoviesLocal(limit)
             }
@@ -646,7 +653,7 @@ class JellyfinMediaRemoteRepository(
         return runCatching {
             val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
             val authHeader = buildJellyfinAuthHeader(token = token)
-            val fields = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,Tags"
+            val fields = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,Tags,DateCreated,PremiereDate"
 
             // 1. Series añadidas recientemente y no empezadas
             val recentUnplayed = api.getLibraryItems(
@@ -701,9 +708,10 @@ class JellyfinMediaRemoteRepository(
                 .take(limit)
 
             if (merged.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(merged)
-                MediaCaches.serverTopSeriesCache.put(cacheKey, merged)
-                merged
+                val preserved = jellyfinDao.preserveKnownLastPlayedDates(merged)
+                jellyfinDao.insertOrUpdateAll(preserved)
+                MediaCaches.serverTopSeriesCache.put(cacheKey, preserved)
+                preserved
             } else {
                 localMediaRepository.getTopSeriesLocal(limit)
             }
@@ -805,7 +813,7 @@ class JellyfinMediaRemoteRepository(
             )
             val entities = response.items.map { it.toEntity() }
             if (entities.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(entities)
+                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
             }
             entities
         }.getOrDefault(emptyList())
@@ -829,7 +837,7 @@ class JellyfinMediaRemoteRepository(
             )
             val entities = response.items.map { it.toEntity() }
             if (entities.isNotEmpty()) {
-                jellyfinDao.insertOrUpdateAll(entities)
+                jellyfinDao.insertOrUpdateAll(jellyfinDao.preserveKnownLastPlayedDates(entities))
             }
             val rawEpisodes = response.items.map { item ->
                 val epNum = item.indexNumber ?: 1
@@ -966,9 +974,12 @@ internal fun JellyfinItemDto.toEntity(): JellyfinMediaEntity {
     val itemType = type ?: "Unknown"
     val playedStatus = userData?.isPlayedForType(itemType, totalCount) ?: false
     val lastPlayedMs = parseIsoToEpochMs(userData?.effectiveLastPlayedDate)
-    val premiereMs = parseIsoToEpochMs(premiereDate).takeIf { it > 0L }
-        ?: parseIsoToEpochMs(dateCreated).takeIf { it > 0L }
     val createdMs = parseIsoToEpochMs(dateCreated).takeIf { it > 0L }
+    // Si ya hay `productionYear` (p. ej. película de 1956 sin `PremiereDate`), `getNewReleasesLocal`
+    // usa el año como fallback SQL: usar `dateCreated` la colaría en "Últimos estrenos".
+    // Además las fechas anteriores a 1970 tienen epoch negativo (`!= 0L`, no `> 0L`).
+    val premiereMs = parseIsoToEpochMs(premiereDate).takeIf { it != 0L }
+        ?: if (productionYear == null) createdMs else null
     val posTicks = userData?.effectivePositionTicks ?: 0L
     val effectiveRunTimeTicks = runTimeTicks?.takeIf { it > 0L }
         ?: mediaSources.firstNotNullOfOrNull { it.runTimeTicks?.takeIf { t -> t > 0L } }

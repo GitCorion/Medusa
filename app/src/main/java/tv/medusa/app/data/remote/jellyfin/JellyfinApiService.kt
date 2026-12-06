@@ -66,7 +66,7 @@ interface JellyfinApiService {
         @Query("ParentId") parentId: String? = null,
         @Query("Ids") ids: String? = null,
         @Query(value = "IncludeItemTypes", encoded = true) includeItemTypes: String? = "Movie,Series,BoxSet",
-        @Query("Fields") fields: String? = "ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,UserData,ItemCounts,RecursiveItemCount,DateCreated",
+        @Query("Fields") fields: String? = "ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,UserData,ItemCounts,RecursiveItemCount,DateCreated,PremiereDate",
         @Query("Recursive") recursive: Boolean = true,
         @Query("Limit") limit: Int? = 500,
         @Query("StartIndex") startIndex: Int? = 0,
@@ -84,7 +84,7 @@ interface JellyfinApiService {
         @Header("Authorization") authHeader: String,
         @Query("UserId") userId: String,
         @Query("ParentId") parentId: String,
-        @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,ProductionYear",
+        @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,ProductionYear,DateCreated,PremiereDate",
         @Query("SortBy") sortBy: String = "SortName,ProductionYear",
         @Query("SortOrder") sortOrder: String = "Ascending"
     ): JellyfinItemsResponse
@@ -97,7 +97,7 @@ interface JellyfinApiService {
         @Query(value = "IncludeItemTypes", encoded = true) includeItemTypes: String = "Movie,Series,BoxSet",
         @Query("Recursive") recursive: Boolean = true,
         @Query("Limit") limit: Int = 5,
-        @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,RecursiveItemCount"
+        @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,RecursiveItemCount,DateCreated,PremiereDate"
     ): JellyfinItemsResponse
 
     @GET("Users/{userId}/Items/Resume")
@@ -141,7 +141,7 @@ interface JellyfinApiService {
         @Header("Authorization") authHeader: String,
         @Path("userId") userId: String,
         @Query("Limit") limit: Int = 20,
-        @Query("Fields") fields: String = "ProviderIds,Overview,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,SeriesPrimaryImageTag,RecursiveItemCount,DateCreated"
+        @Query("Fields") fields: String = "ProviderIds,Overview,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,SeriesPrimaryImageTag,RecursiveItemCount,DateCreated,PremiereDate"
     ): List<JellyfinItemDto>
 
     @GET("Users/{userId}/Items")
@@ -154,7 +154,7 @@ interface JellyfinApiService {
         @Query(value = "IncludeItemTypes", encoded = true) includeItemTypes: String = "Movie,Series,Episode",
         @Query("Recursive") recursive: Boolean = true,
         @Query("Limit") limit: Int = 10,
-        @Query("Fields") fields: String = "ProviderIds,Overview,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,SeriesPrimaryImageTag,RecursiveItemCount"
+        @Query("Fields") fields: String = "ProviderIds,Overview,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,SeriesPrimaryImageTag,RecursiveItemCount,DateCreated,PremiereDate"
     ): JellyfinItemsResponse
 
     @GET("Users/{userId}/Items/{itemId}")
@@ -236,7 +236,7 @@ interface JellyfinApiService {
         @Query("Filters") filters: String = "IsFavorite",
         @Query("Recursive") recursive: Boolean = true,
         @Query(value = "IncludeItemTypes", encoded = true) includeItemTypes: String? = "Movie,Series,Episode",
-        @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,Genres,ItemCounts,RecursiveItemCount,DateCreated",
+        @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,Genres,ItemCounts,RecursiveItemCount,DateCreated,PremiereDate",
         @Query("SortBy") sortBy: String = "SortName",
         @Query("SortOrder") sortOrder: String = "Ascending"
     ): JellyfinItemsResponse

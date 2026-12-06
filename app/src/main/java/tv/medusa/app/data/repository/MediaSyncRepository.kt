@@ -130,10 +130,10 @@ class MediaSyncRepository(
             )
             .build()
 
-        // Unique work con REPLACE: re-lanza el enriquecido con los criterios de parada y lotes optimizados.
+        // Unique work con KEEP: no cancelar un enriquecido ya en marcha cada vez que la Home recarga.
         WorkManager.getInstance(context).enqueueUniqueWork(
             OverviewEnrichmentWorker.WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
+            ExistingWorkPolicy.KEEP,
             request
         )
     }
@@ -434,7 +434,9 @@ class MediaSyncRepository(
                                 if (jellyfinDao.getItemById(sId) == null) {
                                     runCatching {
                                         val seriesDto = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = sId)
-                                        jellyfinDao.insertOrUpdate(seriesDto.toEntity().copy(isFavorite = true))
+                                        jellyfinDao.insertOrUpdate(
+                                            jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity().copy(isFavorite = true))
+                                        )
                                     }
                                 }
                             }
@@ -636,9 +638,9 @@ class MediaSyncRepository(
                         val isMovies = view?.collectionType.equals("movies", ignoreCase = true) || view?.name.equals("Movies", ignoreCase = true) || view?.name.equals("Películas", ignoreCase = true)
                         val itemType = if (isSeries) "Series" else if (isMovies) "Movie" else "Movie,Series"
                         val viewFields = if (!isMovies) {
-                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,RecursiveItemCount,DateCreated"
+                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,RecursiveItemCount,DateCreated,PremiereDate"
                         } else {
-                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,DateCreated"
+                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,DateCreated,PremiereDate"
                         }
                         var deltaOffset = 0
                         var deltaTotal = 0
@@ -797,9 +799,9 @@ class MediaSyncRepository(
                     val itemType = if (isSeries) "Series" else if (isMovies) "Movie" else "Movie,Series"
                     val isRecursive = true // En Jellyfin un UserView contiene subcarpetas/colecciones; recursive = true es necesario
                     val viewFields = if (!isMovies) {
-                        "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,RecursiveItemCount"
+                        "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,RecursiveItemCount,DateCreated,PremiereDate"
                     } else {
-                        "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData"
+                        "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,DateCreated,PremiereDate"
                     }
 
                     var startIndex = if (viewIndex == savedViewIndex) savedOffset else 0

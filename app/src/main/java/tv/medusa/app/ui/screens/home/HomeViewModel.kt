@@ -136,6 +136,7 @@ class HomeViewModel @Inject constructor(
     private var hasObservedPrefs = false
     private var lastObservedLastSync = ""
     private var lastServerIdentity: String? = null
+    private var lastFeedConfigKey: String? = null
 
     init {
         viewModelScope.launch {
@@ -200,9 +201,8 @@ class HomeViewModel @Inject constructor(
                     if (prefs.jellyfinServerUrl.isNotBlank() && prefs.jellyfinAccessToken.isNotBlank() && mediaRepository.getLocalCount() > 0) {
                         GetHomeFeedUseCase.invalidateFeedCache()
                         MediaRepository.invalidateServerCaches()
-                        lastStaticSections = null
-                        lastSections = null
-                        // Nuevo catálogo → reconstruir el índice de descubrimiento en background.
+                        // Nuevo catálogo → reconstruir el índice de descubrimiento en background sin
+                        // vaciar lastSections antes de tiempo para evitar parpadeos en pantalla.
                         tv.medusa.app.data.worker.CollectionIndexScheduler.enqueueNow(context, force = false)
                         loadFeedForPrefs(prefs, forceRefresh = true, startSync = false)
                     }
@@ -255,6 +255,7 @@ class HomeViewModel @Inject constructor(
                     invalidateStaticCaches()
                     lastLibraryRevision = null
                     lastLibraryInstanceId = null
+                    lastFeedConfigKey = null
                     lastSections = null
                     lastGenres = emptyList()
                     _uiState.value = HomeUiState.Loading
@@ -263,8 +264,18 @@ class HomeViewModel @Inject constructor(
                 if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank()) {
                     hasObservedPrefs = true
                     lastObservedLastSync = prefs.jellyfinLastSync
+                    lastFeedConfigKey = null
                     _uiState.value = HomeUiState.EmptySettings
                 } else {
+                    val configKey = feedConfigKey(prefs)
+                    val configChanged = lastFeedConfigKey != configKey
+                    lastFeedConfigKey = configKey
+                    // Ignorar emisiones de DataStore de preferencias ajenas al feed (tema, audio,
+                    // subtítulos, checkpoints...) para no recargar la Home ni reiniciar workers.
+                    if (!configChanged && _uiState.value !is HomeUiState.EmptySettings) {
+                        return@collect
+                    }
+
                     // `jellyfinLastSync` cambia justo al terminar un sync: hay que reconstruir el
                     // feed aunque la carga anterior siga en vuelo (antes la recarga se perdía y
                     // las listas se quedaban vacías hasta pulsar refrescar).
@@ -363,12 +374,25 @@ class HomeViewModel @Inject constructor(
             withContext(Dispatchers.Main.immediate) {
                 GetHomeFeedUseCase.invalidateFeedCache()
                 MediaRepository.invalidateServerCaches()
-                lastStaticSections = null
-                lastSections = null
                 loadFeedForPrefs(prefs, forceRefresh = true, startSync = false)
             }
         }
     }
+
+    private fun feedConfigKey(prefs: UserPreferences): String = listOf(
+        prefs.jellyfinServerUrl,
+        prefs.jellyfinUserId,
+        prefs.jellyfinAccessToken,
+        prefs.jellyfinLastSync,
+        prefs.tmdbApiKey,
+        prefs.tmdbUseServer.toString(),
+        prefs.tmdbServerConfigured.toString(),
+        prefs.watchRegion,
+        prefs.traktAccessToken,
+        prefs.selectedPlatforms.sorted().joinToString(","),
+        prefs.hiddenTraktLists.sorted().joinToString(","),
+        prefs.hideWatched.toString()
+    ).joinToString("|")
 
     fun refreshContinueWatching() {
         if (_uiState.value !is HomeUiState.Success) return

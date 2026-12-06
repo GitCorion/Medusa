@@ -402,6 +402,28 @@ class GetHomeFeedUseCase(
             }
         }
 
+        // En recargas forzadas (`forceRefresh = true`), conservar temporalmente las filas remotas
+        // del snapshot en memoria mientras Jobs 2-4 terminan, para que no desaparezcan de pantalla.
+        if (forceRefresh) {
+            val localKinds = setOf(
+                HomeSectionKind.CONTINUE_WATCHING,
+                HomeSectionKind.NEW_RELEASES,
+                HomeSectionKind.RECENTLY_ADDED,
+                HomeSectionKind.TIME_CONTEXTUAL,
+                HomeSectionKind.FRANCHISES,
+                HomeSectionKind.HIDDEN_GEMS,
+                HomeSectionKind.LIBRARY_TOP_MOVIES,
+                HomeSectionKind.LIBRARY_TOP_SERIES,
+                HomeSectionKind.RECOMMENDED_MOVIES,
+                HomeSectionKind.GENRE
+            )
+            memorySnapshot?.forEach { prev ->
+                if (prev.kind !in localKinds && sections.none { it.title == prev.title }) {
+                    updateOrAddSection(prev)
+                }
+            }
+        }
+
         // Emisión inmediata local: ya hay filas reales en pantalla.
         if (sections.isNotEmpty()) {
             emitFeed(sections, true)

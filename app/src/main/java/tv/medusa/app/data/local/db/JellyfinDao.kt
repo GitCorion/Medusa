@@ -304,6 +304,12 @@ interface JellyfinDao {
     @Query("SELECT id FROM jellyfin_media WHERE isFavorite = 1 AND id IN (:ids)")
     suspend fun getKnownFavoriteIds(ids: Collection<String>): List<String>
 
+    @Query("SELECT id, dateCreatedMs FROM jellyfin_media WHERE dateCreatedMs IS NOT NULL AND dateCreatedMs > 0 AND id IN (:ids)")
+    suspend fun getKnownDateCreatedMs(ids: Collection<String>): List<DateCreatedMsRow>
+
+    @Query("SELECT id, premiereDateMs FROM jellyfin_media WHERE premiereDateMs IS NOT NULL AND premiereDateMs != 0 AND id IN (:ids)")
+    suspend fun getKnownPremiereDateMs(ids: Collection<String>): List<PremiereDateMsRow>
+
     /**
      * Fecha real de última reproducción **por serie**, tomando el máximo entre la propia fila de la
      * serie y las de sus capítulos ya reproducidos.
@@ -931,11 +937,24 @@ data class RunTimeTicksRow(
     val runTimeTicks: Long
 )
 
+/** Proyección mínima para preservar la fecha de alta en Jellyfin cuando un DTO llega sin `DateCreated`. */
+data class DateCreatedMsRow(
+    val id: String,
+    val dateCreatedMs: Long
+)
+
+/** Proyección mínima para preservar la fecha de estreno cuando un DTO llega sin `PremiereDate`. */
+data class PremiereDateMsRow(
+    val id: String,
+    val premiereDateMs: Long
+)
+
 /**
- * Evita que un ítem que llega **sin** fecha, sin duración o sin estado de favorito del servidor borre los datos ya guardados en Room:
- * `insertOrUpdateAll` es un REPLACE, así que un `lastPlayedTicks = 0` o un `isFavorite = false` pisaría el valor real.
+ * Evita que un ítem que llega **sin** fechas (`lastPlayedTicks`, `dateCreatedMs`, `premiereDateMs`),
+ * sin duración o sin estado de favorito del servidor borre los datos ya guardados en Room:
+ * `insertOrUpdateAll` es un REPLACE, así que un `0`, `null` o `isFavorite = false` pisaría el valor real.
  *
- * Solo copia fechas, duraciones y favoritos que **ya existían**: nunca inventa nuevos. Los ids se consultan en bloques
+ * Solo copia datos que **ya existían**: nunca inventa nuevos. Los ids se consultan en bloques
  * para no acercarse al límite de variables de SQLite (999).
  */
 internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
@@ -946,6 +965,8 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
     val undated = items.filter { it.lastPlayedTicks <= 0L }
     val missingRuntime = items.filter { (it.runTimeTicks ?: 0L) <= 0L }
     val unfavorited = items.filter { !it.isFavorite }
+    val missingDateCreated = items.filter { (it.dateCreatedMs ?: 0L) <= 0L }
+    val missingPremiereDate = items.filter { it.premiereDateMs == null || it.premiereDateMs == 0L }
 
     val known = HashMap<String, Long>()
     if (undated.isNotEmpty()) {
@@ -968,7 +989,23 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
         }
     }
 
-    if (known.isEmpty() && knownRuntimes.isEmpty() && knownFavs.isEmpty()) return items
+    val knownDateCreated = HashMap<String, Long>()
+    if (missingDateCreated.isNotEmpty()) {
+        missingDateCreated.map { it.id }.distinct().chunked(MAX_SQL_IDS_PER_QUERY).forEach { batch ->
+            getKnownDateCreatedMs(batch).forEach { knownDateCreated[it.id] = it.dateCreatedMs }
+        }
+    }
+
+    val knownPremiereDate = HashMap<String, Long>()
+    if (missingPremiereDate.isNotEmpty()) {
+        missingPremiereDate.map { it.id }.distinct().chunked(MAX_SQL_IDS_PER_QUERY).forEach { batch ->
+            getKnownPremiereDateMs(batch).forEach { knownPremiereDate[it.id] = it.premiereDateMs }
+        }
+    }
+
+    if (known.isEmpty() && knownRuntimes.isEmpty() && knownFavs.isEmpty() && knownDateCreated.isEmpty() && knownPremiereDate.isEmpty()) {
+        return items
+    }
 
     return items.map { item ->
         var updated = item
@@ -982,6 +1019,14 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
         }
         if (!item.isFavorite && knownFavs.contains(item.id)) {
             updated = updated.copy(isFavorite = true)
+        }
+        val savedCreated = knownDateCreated[item.id]
+        if ((item.dateCreatedMs ?: 0L) <= 0L && savedCreated != null && savedCreated > 0L) {
+            updated = updated.copy(dateCreatedMs = savedCreated)
+        }
+        val savedPremiere = knownPremiereDate[item.id]
+        if ((item.premiereDateMs == null || item.premiereDateMs == 0L) && savedPremiere != null && savedPremiere != 0L) {
+            updated = updated.copy(premiereDateMs = savedPremiere)
         }
         updated
     }
