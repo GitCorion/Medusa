@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000203,
-  "versionName": "2.6.0",
+  "versionCode": 1000204,
+  "versionName": "2.6.1",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Añadido\n\n- **Personas en fichas, buscador y favoritos (`PersonRepository`, `PersonScreen`, `PersonCard`, `DetailScreen`, `SearchScreen`, `FavoritesScreen`)**:\n  - Nueva sección **Reparto y equipo** en las fichas (`DetailScreen`) con tarjetas de retrato, roles y acceso directo a la nueva ficha completa de persona (`person/{personKey}`) con biografía expandible, botón **Añadir a favoritos / En favoritos**, títulos disponibles en tu biblioteca y filmografía destacada.\n  - Búsqueda de personas en paralelo desde `SearchScreen` (TMDB, Jellyfin `/Persons` y favoritos locales) mediante carrusel horizontal compacto (`PersonCompactCard`) conectado por D-pad entre el teclado y la cuadrícula de resultados.\n  - Nuevo filtro **Personas** en `FavoritesScreen` (`FormatFilterBar`), persistencia en Room (`favorite_people`, `AppDatabase` v26 / `MIGRATION_25_26`), sincronización híbrida con Jellyfin (`IncludeItemTypes=Person`) y menú contextual por pulsación larga (`PersonContextMenuDialog`).\n\n### Corregido\n\n- **Ordenación por añadido en Favoritos (`FavoritesScreen`, `CatalogSortOption`, `JellyfinDao`, `AppDatabase`)**: introducido `favoritedAtMs` (`AppDatabase` v25 / `MIGRATION_24_25`) y `CatalogSortOption.FAVORITE_ADDED_DESC` para ordenar Favoritos (títulos y personas) por la fecha en que se añaden a Favoritos en lugar de `DateCreated` (fecha de alta en la librería), preservando los timestamps existentes durante las sincronizaciones de biblioteca.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.0/Medusa.apk",
-  "apkSha256": "c99fbc27c1b02fecab3545bc12bb00b592d5dc5ab9e05b438f8afea9e939c765",
+  "releaseNotes": "### Mejorado\n\n- **Tamaño y ergonomía del reparto en fichas (`DetailScreen`, `PersonCastCard`)**: sustituidas las tarjetas 2:3 de tamaño póster por avatares circulares compactos (`84.dp` dentro de celdas de `108.dp`) para distinguir visualmente personas de películas/series y dejar más espacio a las recomendaciones.\n\n### Corregido\n\n- **Filmografía en ficha de persona (`PersonRepository`, `JellyfinMediaRemoteRepository`, `TmdbRepository`, `JellyfinApiService`)**: añadido fallback directo a TMDB cuando el proxy del servidor no soporta endpoints de personas, búsqueda en `Users/{userId}/Items` por `PersonIds` y por nombre (`Persons`, incluyendo resolución de episodios a su serie padre) y garantía mínima con la ficha de origen cuando se accede desde una película o serie.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.1/Medusa.apk",
+  "apkSha256": "27a256ede10d9170534935f5166c63a497f886b9c83eded42a7f1c9b455c472b",
   "signatures": []
 }
