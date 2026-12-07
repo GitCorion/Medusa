@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -67,7 +68,9 @@ fun FormatFilterBar(
     contentPadding: PaddingValues = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal, vertical = 6.dp),
     modifier: Modifier = Modifier,
     firstFilterFocusRequester: FocusRequester? = null,
-    upFocusRequester: FocusRequester? = null
+    upFocusRequester: FocusRequester? = null,
+    isPeopleSelected: Boolean = false,
+    onSelectPeople: (() -> Unit)? = null
 ) {
     val focusColor = if (isMonochrome) TextPrimary else TvAccent.getColor(accentColorKey)
     val focusContent = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else TvAccent.getFocusedContentColor(accentColorKey)
@@ -143,7 +146,7 @@ fun FormatFilterBar(
         }
 
         MediaFormatFilter.entries.forEach { format ->
-            val isSelected = selected == format
+            val isSelected = !isPeopleSelected && selected == format
             val formatLabel = when (format) {
                 MediaFormatFilter.ALL -> stringResource(R.string.format_all)
                 MediaFormatFilter.MOVIES -> stringResource(R.string.format_movies)
@@ -209,6 +212,61 @@ fun FormatFilterBar(
                                 text = formatLabel,
                                 style = TvChipDefaults.textStyle,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (onSelectPeople != null) {
+            val peopleLabel = stringResource(R.string.format_people)
+            Surface(
+                onClick = { onSelectPeople() },
+                shape = ClickableSurfaceDefaults.shape(shape = TvChipDefaults.Shape),
+                scale = TvChipDefaults.scale(),
+                colors = TvChipDefaults.colors(
+                    isSelected = isPeopleSelected,
+                    isMonochrome = isMonochrome,
+                    focusColor = focusColor,
+                    focusContent = focusContent
+                ),
+                border = TvChipDefaults.border(),
+                modifier = Modifier
+                    .then(
+                        if (upFocusRequester != null) {
+                            Modifier.focusProperties { up = upFocusRequester }
+                        } else Modifier
+                    )
+                    .handleTouchClick { onSelectPeople() }
+                    .semantics {
+                        role = Role.Tab
+                        this.selected = isPeopleSelected
+                    }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(TvChipDefaults.Height)
+                        .padding(horizontal = if (!showText) 12.dp else TvChipDefaults.HorizontalPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (showIcons) {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = peopleLabel,
+                                modifier = Modifier.size(TvChipDefaults.IconSize)
+                            )
+                        }
+                        if (showText) {
+                            if (showIcons) Spacer(modifier = Modifier.width(TvChipDefaults.IconSpacing))
+                            Text(
+                                text = peopleLabel,
+                                style = TvChipDefaults.textStyle,
+                                fontWeight = if (isPeopleSelected) FontWeight.Bold else FontWeight.SemiBold
                             )
                         }
                     }

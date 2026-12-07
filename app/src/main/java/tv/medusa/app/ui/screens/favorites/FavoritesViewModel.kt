@@ -1,31 +1,39 @@
 package tv.medusa.app.ui.screens.favorites
 
-import tv.medusa.app.domain.model.MediaFormatFilter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import tv.medusa.app.data.local.UserPreferencesRepository
-import tv.medusa.app.data.local.db.JellyfinMediaEntity
-import tv.medusa.app.data.repository.MediaRepository
-import tv.medusa.app.domain.model.MediaItem
-import tv.medusa.app.domain.model.MediaSource
-import tv.medusa.app.util.toOptimizedMediaItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import tv.medusa.app.data.local.UserPreferencesRepository
+import tv.medusa.app.data.local.db.JellyfinMediaEntity
+import tv.medusa.app.data.repository.MediaRepository
+import tv.medusa.app.data.repository.PersonRepository
+import tv.medusa.app.domain.model.MediaItem
+import tv.medusa.app.domain.model.MediaSource
+import tv.medusa.app.domain.model.PersonSummary
+import tv.medusa.app.ui.components.sort.FavoriteGridItem
+import tv.medusa.app.util.toOptimizedMediaItem
 import javax.inject.Inject
 
-typealias FavoriteFilter = MediaFormatFilter
+enum class FavoriteFilter {
+    ALL,
+    MOVIES,
+    SERIES,
+    PEOPLE
+}
 
 sealed interface FavoritesUiState {
     data object Loading : FavoritesUiState
     data class Success(
-        val allItems: List<MediaItem>,
-        val filteredItems: List<MediaItem>,
+        val allItems: List<FavoriteGridItem>,
+        val filteredItems: List<FavoriteGridItem>,
         val activeFilter: FavoriteFilter,
         val hideWatched: Boolean = false,
         val isSyncing: Boolean = false
@@ -36,7 +44,8 @@ sealed interface FavoritesUiState {
 @HiltViewModel
 class FavoritesViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
-    private val mediaRepository: MediaRepository
+    private val mediaRepository: MediaRepository,
+    private val personRepository: PersonRepository
 ) : ViewModel() {
 
     val accentColor: StateFlow<String> = userPreferencesRepository.accentColor
@@ -49,21 +58,23 @@ class FavoritesViewModel @Inject constructor(
     private var currentFilter = FavoriteFilter.ALL
 
     init {
-        // Observación reactiva continua de la base de datos Room.
-        // Cualquier cambio (sincronización remota, toggle de favorito en ficha o fondo)
-        // se refleja de inmediato en la pantalla sin necesidad de recargarla a mano.
+        // Observación reactiva continua de Room (películas/series favoritas + personas favoritas).
         viewModelScope.launch {
             combine(
                 mediaRepository.getFavoritesFlow(),
+                personRepository.getFavoritePeopleFlow(),
                 userPreferencesRepository.userPreferencesFlow
-            ) { entities, prefs ->
-                val items = entities.map { it.toMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken) }
-                items to prefs.hideWatched
+            ) { entities, people, prefs ->
+                val mediaItems = entities.map {
+                    FavoriteGridItem.Media(it.toMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken))
+                }
+                val personItems = people.map { FavoriteGridItem.Person(it) }
+                (mediaItems + personItems) to prefs.hideWatched
             }.collect { (items, hide) ->
                 val isSyncing = (_uiState.value as? FavoritesUiState.Success)?.isSyncing ?: false
                 _uiState.value = FavoritesUiState.Success(
                     allItems = items,
-                    filteredItems = applyFilter(items, currentFilter, hide),
+                    filteredItems = applyFavoritesFilter(items, currentFilter, hide),
                     activeFilter = currentFilter,
                     hideWatched = hide,
                     isSyncing = isSyncing
@@ -85,29 +96,42 @@ class FavoritesViewModel @Inject constructor(
             val prefs = userPreferencesRepository.userPreferencesFlow.first()
             val hide = prefs.hideWatched
 
-            // 1. Mostrar de inmediato la base local si el estado aún estaba en Loading
             if (_uiState.value is FavoritesUiState.Loading) {
-                val local = mediaRepository.getFavoritesLocal()
-                val mediaItems = local.map { it.toMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken) }
+                val localMedia = mediaRepository.getFavoritesLocal().map {
+                    FavoriteGridItem.Media(it.toMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken))
+                }
+                val localPeople = personRepository.getFavoritePeopleLocal().map {
+                    FavoriteGridItem.Person(it)
+                }
+                val combined = localMedia + localPeople
                 _uiState.value = FavoritesUiState.Success(
-                    allItems = mediaItems,
-                    filteredItems = applyFilter(mediaItems, currentFilter, hide),
+                    allItems = combined,
+                    filteredItems = applyFavoritesFilter(combined, currentFilter, hide),
                     activeFilter = currentFilter,
                     hideWatched = hide,
                     isSyncing = true
                 )
             }
 
-            // 2. Traer favoritos actualizados del servidor Jellyfin (Series, Películas y Episodios en paralelo)
             if (prefs.jellyfinServerUrl.isNotBlank() && prefs.jellyfinAccessToken.isNotBlank() && prefs.jellyfinUserId.isNotBlank()) {
-                mediaRepository.getFavorites(
-                    serverUrl = prefs.jellyfinServerUrl,
-                    userId = prefs.jellyfinUserId,
-                    token = prefs.jellyfinAccessToken
-                )
+                coroutineScope {
+                    val mediaSync = async {
+                        runCatching {
+                            mediaRepository.getFavorites(
+                                serverUrl = prefs.jellyfinServerUrl,
+                                userId = prefs.jellyfinUserId,
+                                token = prefs.jellyfinAccessToken
+                            )
+                        }
+                    }
+                    val peopleSync = async {
+                        runCatching { personRepository.syncFavoritePeopleFromServer() }
+                    }
+                    mediaSync.await()
+                    peopleSync.await()
+                }
             }
 
-            // Marcar fin de sincronización
             val state = _uiState.value as? FavoritesUiState.Success
             if (state != null) {
                 _uiState.value = state.copy(isSyncing = false)
@@ -120,7 +144,7 @@ class FavoritesViewModel @Inject constructor(
         val state = _uiState.value as? FavoritesUiState.Success ?: return
         _uiState.value = state.copy(
             activeFilter = filter,
-            filteredItems = applyFilter(state.allItems, filter, state.hideWatched)
+            filteredItems = applyFavoritesFilter(state.allItems, filter, state.hideWatched)
         )
     }
 
@@ -130,22 +154,50 @@ class FavoritesViewModel @Inject constructor(
         }
     }
 
-    private fun applyFilter(items: List<MediaItem>, filter: FavoriteFilter, hideWatched: Boolean): List<MediaItem> {
-        val byFormat = when (filter) {
-            FavoriteFilter.ALL -> items
-            FavoriteFilter.MOVIES -> items.filter { it.type.equals("Movie", ignoreCase = true) }
-            FavoriteFilter.SERIES -> items.filter {
-                it.type.equals("Series", ignoreCase = true) ||
-                it.type.equals("TvProgram", ignoreCase = true) ||
-                it.type.equals("Episode", ignoreCase = true) ||
-                it.type.equals("tvshow", ignoreCase = true) ||
-                it.type.equals("show", ignoreCase = true)
-            }
+    fun rememberPersonHint(person: PersonSummary) {
+        personRepository.rememberHint(person)
+    }
+
+    fun togglePersonFavorite(person: PersonSummary) {
+        viewModelScope.launch {
+            runCatching { personRepository.toggleFavorite(person) }
         }
-        return if (hideWatched) byFormat.filter { !it.isPlayed } else byFormat
     }
 
     private fun JellyfinMediaEntity.toMediaItem(baseUrl: String, token: String): MediaItem {
         return toOptimizedMediaItem(baseUrl, token, MediaSource.JELLYFIN).copy(isFavorite = true)
+    }
+}
+
+internal fun applyFavoritesFilter(
+    items: List<FavoriteGridItem>,
+    filter: FavoriteFilter,
+    hideWatched: Boolean
+): List<FavoriteGridItem> {
+    val byFormat = when (filter) {
+        FavoriteFilter.ALL -> items
+        FavoriteFilter.MOVIES -> items.filter {
+            it is FavoriteGridItem.Media && it.item.type.equals("Movie", ignoreCase = true)
+        }
+        FavoriteFilter.SERIES -> items.filter {
+            it is FavoriteGridItem.Media && (
+                it.item.type.equals("Series", ignoreCase = true) ||
+                    it.item.type.equals("TvProgram", ignoreCase = true) ||
+                    it.item.type.equals("Episode", ignoreCase = true) ||
+                    it.item.type.equals("tvshow", ignoreCase = true) ||
+                    it.item.type.equals("show", ignoreCase = true)
+                )
+        }
+        FavoriteFilter.PEOPLE -> items.filterIsInstance<FavoriteGridItem.Person>()
+    }
+    return if (hideWatched && filter != FavoriteFilter.PEOPLE) {
+        byFormat.filter { entry ->
+            when (entry) {
+                is FavoriteGridItem.Media -> !entry.item.isPlayed
+                is FavoriteGridItem.Person -> true
+            }
+        }
+    } else {
+        byFormat
     }
 }

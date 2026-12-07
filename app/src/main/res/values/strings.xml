@@ -527,13 +527,14 @@
     <string name="format_all">Todo</string>
     <string name="format_movies">Películas</string>
     <string name="format_series">Series</string>
+    <string name="format_people">Personas</string>
     <string name="filter_hide_watched">Ocultar vistos</string>
 
     <!-- Búsqueda (cabecera de resultados) -->
     <string name="search_counter_searching">Buscando en tu servidor Jellyfin…</string>
     <plurals name="search_counter_found">
-        <item quantity="one">%1$d título encontrado</item>
-        <item quantity="other">%1$d títulos encontrados</item>
+        <item quantity="one">%1$d resultado encontrado</item>
+        <item quantity="other">%1$d resultados encontrados</item>
     </plurals>
     <string name="search_counter_none">Sin coincidencias</string>
 
@@ -755,6 +756,8 @@
     <string name="sort_dialog_subtitle">Selecciona el criterio de ordenación</string>
     <string name="sort_default">Predeterminado (Relevancia)</string>
     <string name="sort_default_short">Orden</string>
+    <string name="sort_favorite_added_desc">Añadido a favoritos (Más recientes primero)</string>
+    <string name="sort_favorite_added_desc_short">Añadido ▼</string>
     <string name="sort_date_added_desc">Fecha de añadido (Más recientes primero)</string>
     <string name="sort_date_added_desc_short">Añadido ▼</string>
     <string name="sort_title_asc">Título (A → Z)</string>
@@ -807,5 +810,17 @@
     <string name="version_scope_group_episode">Capítulos individuales</string>
     <string name="version_scope_group_other">Otras versiones</string>
     <string name="version_unavailable">No disponible</string>
+
+    <!-- Personas (fichas, buscador y favoritos) -->
+    <string name="detail_cast_and_crew">Reparto y equipo</string>
+    <string name="search_people_section">Personas (%1$d)</string>
+    <string name="person_context_view_detail">Ver ficha de persona</string>
+    <string name="person_not_found">No se pudo encontrar la ficha de esta persona</string>
+    <string name="person_error_loading">Error al cargar la ficha de persona</string>
+    <string name="person_read_bio">Leer biografía completa</string>
+    <string name="person_in_library">En tu biblioteca (%1$d)</string>
+    <string name="person_other_credits">Más en su filmografía</string>
+    <string name="person_not_in_library_hint">No disponible en tu biblioteca</string>
+    <string name="person_no_credits">No hay títulos asociados disponibles.</string>
 
 </resources>

@@ -73,9 +73,14 @@ import androidx.tv.material3.Text
 import tv.medusa.app.R
 import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_ONLY
 import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
+import tv.medusa.app.domain.model.MediaFormatFilter
+import tv.medusa.app.domain.model.PersonSummary
 import tv.medusa.app.ui.components.MediaCard
+import tv.medusa.app.ui.components.PersonCard
+import tv.medusa.app.ui.components.PersonContextMenuDialog
 import tv.medusa.app.ui.components.sort.CatalogSortButton
 import tv.medusa.app.ui.components.sort.CatalogSortOption
+import tv.medusa.app.ui.components.sort.FavoriteGridItem
 import tv.medusa.app.ui.theme.CinematicTypography
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
@@ -87,6 +92,7 @@ fun FavoritesScreen(
     onBack: () -> Unit,
     onPlayMedia: (String) -> Unit,
     onDetailMedia: (String) -> Unit,
+    onOpenPerson: (String) -> Unit = {},
     onNavigateHome: () -> Unit = onBack,
     onOpenMedusa: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
@@ -104,8 +110,9 @@ fun FavoritesScreen(
     val showIcons = buttonStyleKey != BUTTON_STYLE_TEXT_ONLY
     val showText = buttonStyleKey != BUTTON_STYLE_ICONS_ONLY
 
-    // En Favoritos el orden natural es por fecha de añadido (más recientes primero).
-    var sortOption by rememberSaveable { mutableStateOf(CatalogSortOption.DATE_ADDED_DESC) }
+    // En Favoritos el orden natural es por fecha de añadido a Favoritos (más recientes primero).
+    var sortOption by rememberSaveable { mutableStateOf(CatalogSortOption.FAVORITE_ADDED_DESC) }
+    var contextMenuPerson by remember { mutableStateOf<PersonSummary?>(null) }
     val sortButtonFocusRequester = remember { FocusRequester() }
     val firstResultFocusRequester = remember { FocusRequester() }
     // Destino explícito de ARRIBA desde el contenido: la pestaña activa, no Inicio.
@@ -179,8 +186,31 @@ fun FavoritesScreen(
             }
 
             is FavoritesUiState.Success -> {
-                val sortedItems = remember(state.filteredItems, sortOption) {
-                    sortOption.sort(state.filteredItems)
+                val isPeopleFilter = state.activeFilter == FavoriteFilter.PEOPLE
+                val availableSortOptions = if (isPeopleFilter) {
+                    CatalogSortOption.favoritesPeopleOptions
+                } else {
+                    CatalogSortOption.favoritesOptions
+                }
+                val effectiveSortOption = if (sortOption in availableSortOptions) {
+                    sortOption
+                } else {
+                    CatalogSortOption.FAVORITE_ADDED_DESC
+                }
+                LaunchedEffect(isPeopleFilter, sortOption) {
+                    if (sortOption !in availableSortOptions) {
+                        sortOption = CatalogSortOption.FAVORITE_ADDED_DESC
+                    }
+                }
+
+                val sortedItems = remember(state.filteredItems, effectiveSortOption) {
+                    effectiveSortOption.sortFavorites(state.filteredItems)
+                }
+
+                val mappedFormat = when (state.activeFilter) {
+                    FavoriteFilter.MOVIES -> MediaFormatFilter.MOVIES
+                    FavoriteFilter.SERIES -> MediaFormatFilter.SERIES
+                    else -> MediaFormatFilter.ALL
                 }
 
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -199,14 +229,23 @@ fun FavoritesScreen(
                     )
 
                     FormatFilterBar(
-                        selected = state.activeFilter,
-                        onSelect = { viewModel.setFilter(it) },
+                        selected = mappedFormat,
+                        onSelect = { format ->
+                            val next = when (format) {
+                                MediaFormatFilter.ALL -> FavoriteFilter.ALL
+                                MediaFormatFilter.MOVIES -> FavoriteFilter.MOVIES
+                                MediaFormatFilter.SERIES -> FavoriteFilter.SERIES
+                            }
+                            viewModel.setFilter(next)
+                        },
                         accentColorKey = accentColorKey,
                         buttonStyleKey = buttonStyleKey,
                         isMonochrome = isMonochrome,
                         hideWatched = state.hideWatched,
-                        onToggleHideWatched = { viewModel.toggleHideWatched() },
+                        onToggleHideWatched = if (isPeopleFilter) null else ({ viewModel.toggleHideWatched() }),
                         upFocusRequester = topBarFavoritesFocusRequester,
+                        isPeopleSelected = isPeopleFilter,
+                        onSelectPeople = { viewModel.setFilter(FavoriteFilter.PEOPLE) },
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
 
@@ -277,7 +316,8 @@ fun FavoritesScreen(
                                     )
 
                                     CatalogSortButton(
-                                        currentSort = sortOption,
+                                        currentSort = effectiveSortOption,
+                                        options = availableSortOptions,
                                         onSortSelected = { option ->
                                             sortOption = option
                                             coroutineScope.launch {
@@ -299,26 +339,75 @@ fun FavoritesScreen(
 
                             itemsIndexed(
                                 items = sortedItems,
-                                key = { _, item -> item.id },
-                                contentType = { _, _ -> "media_card" }
-                            ) { index, item ->
-                                MediaCard(
-                                    item = item,
-                                    onClick = {
-                                        val targetId = if (item.type.equals("Episode", ignoreCase = true) && !item.seriesId.isNullOrBlank()) {
-                                            item.seriesId!!
-                                        } else {
-                                            item.id
-                                        }
-                                        onDetailMedia(targetId)
-                                    },
-                                    modifier = if (index == 0) Modifier.focusRequester(firstResultFocusRequester) else Modifier
-                                )
+                                key = { _, entry -> entry.id },
+                                contentType = { _, entry ->
+                                    when (entry) {
+                                        is FavoriteGridItem.Media -> "media_card"
+                                        is FavoriteGridItem.Person -> "person_card"
+                                    }
+                                }
+                            ) { index, entry ->
+                                val itemModifier = if (index == 0) Modifier.focusRequester(firstResultFocusRequester) else Modifier
+                                when (entry) {
+                                    is FavoriteGridItem.Media -> {
+                                        val item = entry.item
+                                        MediaCard(
+                                            item = item,
+                                            fillWidth = true,
+                                            onClick = {
+                                                val targetId = if (item.type.equals("Episode", ignoreCase = true) && !item.seriesId.isNullOrBlank()) {
+                                                    item.seriesId!!
+                                                } else {
+                                                    item.id
+                                                }
+                                                onDetailMedia(targetId)
+                                            },
+                                            modifier = itemModifier
+                                        )
+                                    }
+                                    is FavoriteGridItem.Person -> {
+                                        val person = entry.person
+                                        PersonCard(
+                                            person = person,
+                                            fillWidth = true,
+                                            onClick = {
+                                                viewModel.rememberPersonHint(person)
+                                                onOpenPerson(person.id)
+                                            },
+                                            onLongClick = { contextMenuPerson = person },
+                                            modifier = itemModifier
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    contextMenuPerson?.let { person ->
+        val latest = (uiState as? FavoritesUiState.Success)
+            ?.allItems
+            ?.filterIsInstance<FavoriteGridItem.Person>()
+            ?.firstOrNull { it.person.id == person.id }
+            ?.person
+            ?: person
+        PersonContextMenuDialog(
+            person = latest,
+            accentColorKey = accentColorKey,
+            isMonochrome = isMonochrome,
+            onOpenDetail = { p ->
+                contextMenuPerson = null
+                viewModel.rememberPersonHint(p)
+                onOpenPerson(p.id)
+            },
+            onToggleFavorite = { p ->
+                contextMenuPerson = null
+                viewModel.togglePersonFavorite(p)
+            },
+            onDismiss = { contextMenuPerson = null }
+        )
     }
 }

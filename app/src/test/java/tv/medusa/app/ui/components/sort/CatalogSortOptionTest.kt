@@ -1,6 +1,8 @@
 package tv.medusa.app.ui.components.sort
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.medusa.app.domain.model.MediaItem
 
@@ -62,5 +64,50 @@ class CatalogSortOptionTest {
             listOf(noDateOldYear, older, noDateNewYear, newest, middle)
         )
         assertEquals(listOf("2", "3", "1", "4", "5"), sorted.map { it.id })
+    }
+
+    @Test
+    fun favoriteAddedDesc_sortsByFavoritedAtFirstNotLibraryDateCreated() {
+        val oldLibraryAddedLastFav = MediaItem(
+            id = "1",
+            title = "OldLibraryButFavoritedLast",
+            year = 2005,
+            dateCreatedMs = 1_000L,
+            favoritedAtMs = 9_000L
+        )
+        val newLibraryAddedFirstFav = MediaItem(
+            id = "2",
+            title = "NewLibraryButFavoritedEarlier",
+            year = 2025,
+            dateCreatedMs = 99_000L,
+            favoritedAtMs = 5_000L
+        )
+        val legacyFavNewLibrary = MediaItem(
+            id = "3",
+            title = "LegacyNoFavTimestampNewerLib",
+            year = 2024,
+            dateCreatedMs = 50_000L,
+            favoritedAtMs = null
+        )
+        val legacyFavOldLibrary = MediaItem(
+            id = "4",
+            title = "LegacyNoFavTimestampOlderLib",
+            year = 2020,
+            dateCreatedMs = 2_000L,
+            favoritedAtMs = null
+        )
+
+        val sorted = CatalogSortOption.FAVORITE_ADDED_DESC.sort(
+            listOf(legacyFavOldLibrary, newLibraryAddedFirstFav, legacyFavNewLibrary, oldLibraryAddedLastFav)
+        )
+        assertEquals(listOf("1", "2", "3", "4"), sorted.map { it.id })
+    }
+
+    @Test
+    fun optionLists_separateFavoritesAndCatalogSortModes() {
+        assertTrue(CatalogSortOption.FAVORITE_ADDED_DESC in CatalogSortOption.favoritesOptions)
+        assertFalse(CatalogSortOption.DATE_ADDED_DESC in CatalogSortOption.favoritesOptions)
+        assertTrue(CatalogSortOption.DATE_ADDED_DESC in CatalogSortOption.catalogOptions)
+        assertFalse(CatalogSortOption.FAVORITE_ADDED_DESC in CatalogSortOption.catalogOptions)
     }
 }

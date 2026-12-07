@@ -26,11 +26,14 @@ import tv.medusa.app.data.local.db.JellyfinDao
 import tv.medusa.app.data.local.db.JellyfinMediaEntity
 import tv.medusa.app.data.local.db.preserveKnownLastPlayedDate
 import tv.medusa.app.data.repository.MediaRepository
+import tv.medusa.app.data.repository.PersonRepository
 import tv.medusa.app.domain.model.EpisodeItem
 import tv.medusa.app.domain.model.MediaItem
 import tv.medusa.app.domain.model.MediaSource
+import tv.medusa.app.domain.model.PersonSummary
 import tv.medusa.app.domain.model.SeasonItem
 import tv.medusa.app.domain.model.SeriesStatus
+import tv.medusa.app.domain.model.withFavoriteFlags
 import tv.medusa.app.domain.usecase.FilterToLibraryUseCase
 import tv.medusa.app.util.JellyfinImageUtils
 import tv.medusa.app.util.toOptimizedMediaItem
@@ -77,6 +80,7 @@ sealed interface DetailUiState {
         val similarItems: List<MediaItem> = emptyList(),
         val genreItems: List<MediaItem> = emptyList(),
         val genreName: String? = null,
+        val credits: List<PersonSummary> = emptyList(),
         val collectionItems: List<MediaItem> = emptyList(),
         val isCollection: Boolean = false,
         val playedEpisodes: Int? = null,
@@ -96,6 +100,7 @@ class DetailViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val jellyfinDao: JellyfinDao,
     private val mediaRepository: MediaRepository,
+    private val personRepository: PersonRepository,
     private val filterToLibraryUseCase: FilterToLibraryUseCase,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -104,6 +109,16 @@ class DetailViewModel @Inject constructor(
     val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
 
     val isMonochrome: StateFlow<Boolean> = userPreferencesRepository.isMonochrome
+
+    init {
+        viewModelScope.launch {
+            personRepository.getFavoritePeopleFlow().collect { favs ->
+                val state = _uiState.value as? DetailUiState.Success ?: return@collect
+                if (state.credits.isEmpty()) return@collect
+                _uiState.value = state.copy(credits = state.credits.withFavoriteFlags(favs))
+            }
+        }
+    }
 
     fun loadDetail(itemId: String) {
         viewModelScope.launch {
@@ -290,9 +305,10 @@ class DetailViewModel @Inject constructor(
                         }
 
                         if (updated) {
-                            jellyfinDao.insertOrUpdate(jellyfinDao.preserveKnownLastPlayedDate(enrichedEntity))
+                            val preserved = jellyfinDao.preserveKnownLastPlayedDate(enrichedEntity)
+                            jellyfinDao.insertOrUpdate(preserved)
                             (_uiState.value as? DetailUiState.Success)?.let { curr ->
-                                _uiState.value = curr.copy(entity = enrichedEntity)
+                                _uiState.value = curr.copy(entity = preserved)
                             }
                         }
                     } catch (_: Exception) {}
@@ -479,6 +495,20 @@ class DetailViewModel @Inject constructor(
                                 genreItems = genreItems,
                                 genreName = firstGenre
                             )
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                // Reparto y dirección
+                launch {
+                    try {
+                        val credits = personRepository.getCreditsForItem(finalEntity)
+                        if (credits.isNotEmpty()) {
+                            (_uiState.value as? DetailUiState.Success)?.let { curr ->
+                                if (curr.entity.id == finalEntity.id) {
+                                    _uiState.value = curr.copy(credits = credits)
+                                }
+                            }
                         }
                     } catch (_: Exception) {}
                 }
@@ -789,6 +819,33 @@ class DetailViewModel @Inject constructor(
                 // Revert on error
                 _uiState.value = state.copy(isFavorite = !newFavStatus)
             }
+        }
+    }
+
+    fun rememberPersonHint(person: PersonSummary) {
+        personRepository.rememberHint(person)
+    }
+
+    fun togglePersonFavorite(person: PersonSummary) {
+        val state = _uiState.value as? DetailUiState.Success ?: return
+        val optimistic = !person.isFavorite
+        _uiState.value = state.copy(
+            credits = state.credits.map { if (it.id == person.id) it.copy(isFavorite = optimistic) else it }
+        )
+        viewModelScope.launch {
+            runCatching { personRepository.toggleFavorite(person) }
+                .onSuccess { actual ->
+                    val latest = _uiState.value as? DetailUiState.Success ?: return@onSuccess
+                    _uiState.value = latest.copy(
+                        credits = latest.credits.map { if (it.id == person.id) it.copy(isFavorite = actual) else it }
+                    )
+                }
+                .onFailure {
+                    val latest = _uiState.value as? DetailUiState.Success ?: return@onFailure
+                    _uiState.value = latest.copy(
+                        credits = latest.credits.map { if (it.id == person.id) it.copy(isFavorite = !optimistic) else it }
+                    )
+                }
         }
     }
 

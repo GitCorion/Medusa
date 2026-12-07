@@ -528,13 +528,14 @@
     <string name="format_all">All</string>
     <string name="format_movies">Movies</string>
     <string name="format_series">Series</string>
+    <string name="format_people">People</string>
     <string name="filter_hide_watched">Hide watched</string>
 
     <!-- Search results header -->
     <string name="search_counter_searching">Searching your Jellyfin server…</string>
     <plurals name="search_counter_found">
-        <item quantity="one">%1$d title found</item>
-        <item quantity="other">%1$d titles found</item>
+        <item quantity="one">%1$d result found</item>
+        <item quantity="other">%1$d results found</item>
     </plurals>
     <string name="search_counter_none">No matches</string>
 
@@ -756,6 +757,8 @@
     <string name="sort_dialog_subtitle">Choose how to sort</string>
     <string name="sort_default">Default (Relevance)</string>
     <string name="sort_default_short">Sort</string>
+    <string name="sort_favorite_added_desc">Added to favorites (Newest first)</string>
+    <string name="sort_favorite_added_desc_short">Added ▼</string>
     <string name="sort_date_added_desc">Date added (Newest first)</string>
     <string name="sort_date_added_desc_short">Added ▼</string>
     <string name="sort_title_asc">Title (A → Z)</string>
@@ -808,5 +811,17 @@
     <string name="version_scope_group_episode">Single episodes</string>
     <string name="version_scope_group_other">Other versions</string>
     <string name="version_unavailable">Unavailable</string>
+
+    <!-- People (details, search & favorites) -->
+    <string name="detail_cast_and_crew">Cast &amp; crew</string>
+    <string name="search_people_section">People (%1$d)</string>
+    <string name="person_context_view_detail">View person profile</string>
+    <string name="person_not_found">Person profile not found</string>
+    <string name="person_error_loading">Error loading person profile</string>
+    <string name="person_read_bio">Read full biography</string>
+    <string name="person_in_library">In your library (%1$d)</string>
+    <string name="person_other_credits">More filmography</string>
+    <string name="person_not_in_library_hint">Not in your library</string>
+    <string name="person_no_credits">No associated titles available.</string>
 
 </resources>

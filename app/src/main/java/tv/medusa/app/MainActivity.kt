@@ -92,6 +92,7 @@ import tv.medusa.app.ui.screens.detail.DetailScreen
 import tv.medusa.app.ui.screens.favorites.FavoritesScreen
 import tv.medusa.app.ui.screens.genre.GenreScreen
 import tv.medusa.app.ui.screens.home.HomeScreen
+import tv.medusa.app.ui.screens.person.PersonScreen
 import tv.medusa.app.ui.screens.seasonal.SeasonalScreen
 import tv.medusa.app.ui.screens.player.PlayerScreen
 import tv.medusa.app.ui.screens.search.SearchScreen
@@ -434,6 +435,9 @@ fun MedusaApp(
                 onDetailMedia = { itemId ->
                     navController.navigate("detail/$itemId")
                 },
+                onOpenPerson = { personKey ->
+                    navController.navigate("person/${android.net.Uri.encode(personKey)}")
+                },
                 onNavigateHome = { navigateToTopTab("home") },
                 onOpenMedusa = { navigateToTopTab("medusa") },
                 onOpenSearch = { navigateToTopTab("search") },
@@ -451,6 +455,9 @@ fun MedusaApp(
                 },
                 onDetailMedia = { itemId ->
                     navController.navigate("detail/$itemId")
+                },
+                onOpenPerson = { personKey ->
+                    navController.navigate("person/${android.net.Uri.encode(personKey)}")
                 },
                 onNavigateHome = { navigateToTopTab("home") },
                 onOpenMedusa = { navigateToTopTab("medusa") },
@@ -547,6 +554,25 @@ fun MedusaApp(
                     navController.navigate(route)
                 },
                 onNavigateToDetail = { id ->
+                    navController.navigate("detail/$id")
+                },
+                onOpenPerson = { personKey ->
+                    navController.navigate("person/${android.net.Uri.encode(personKey)}")
+                },
+                onBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(
+            route = "person/{personKey}",
+            arguments = listOf(navArgument("personKey") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val personKey = android.net.Uri.decode(backStackEntry.arguments?.getString("personKey") ?: "")
+            PersonScreen(
+                personKey = personKey,
+                onDetailMedia = { id ->
                     navController.navigate("detail/$id")
                 },
                 onBack = {

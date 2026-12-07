@@ -15,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tv.medusa.app.data.repository.PersonRepository
+import tv.medusa.app.domain.model.PersonSummary
+import tv.medusa.app.domain.model.withFavoriteFlags
 import javax.inject.Inject
 
 data class SearchUiState(
@@ -31,6 +35,7 @@ data class SearchUiState(
     val isLoading: Boolean = false,
     val sections: List<HomeSection> = emptyList(),
     val results: List<MediaItem> = emptyList(),
+    val personResults: List<PersonSummary> = emptyList(),
     val totalHits: Int = 0,
     val focusedItem: MediaItem? = null,
     val statusMessage: String? = null,
@@ -44,6 +49,7 @@ data class SearchUiState(
 class SearchViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val mediaRepository: MediaRepository,
+    private val personRepository: PersonRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -75,6 +81,15 @@ class SearchViewModel @Inject constructor(
             if (_uiState.value.isPredictiveActive != storedAuto) {
                 _uiState.update { it.copy(isPredictiveActive = storedAuto) }
                 updatePredictiveState(_uiState.value.query)
+            }
+        }
+
+        viewModelScope.launch {
+            personRepository.getFavoritePeopleFlow().collect { favs ->
+                if (_uiState.value.personResults.isEmpty()) return@collect
+                _uiState.update { state ->
+                    state.copy(personResults = state.personResults.withFavoriteFlags(favs))
+                }
             }
         }
     }
@@ -142,6 +157,7 @@ class SearchViewModel @Inject constructor(
                     isLoading = false,
                     sections = emptyList(),
                     results = emptyList(),
+                    personResults = emptyList(),
                     totalHits = 0,
                     focusedItem = null,
                     statusMessage = null,
@@ -171,8 +187,12 @@ class SearchViewModel @Inject constructor(
                 isLoading = true
             )
 
-            // 2. Capa 2: Búsqueda Remota en Jellyfin para lo que aún no está en la caché
-            // local (biblioteca recién añadida o catálogo todavía sin sincronizar).
+            // 2. Capa 2: Búsqueda Remota en Jellyfin + Personas (TMDB/Jellyfin/Favoritos) en paralelo
+            val peopleDeferred = async(Dispatchers.IO) {
+                runCatching { personRepository.searchPeople(queryClean, limit = 15) }.getOrDefault(emptyList())
+            }
+
+            var mergedMedia = localResults
             if (prefs.jellyfinServerUrl.isNotBlank() && prefs.jellyfinAccessToken.isNotBlank()) {
                 val remoteResults = withContext(Dispatchers.IO) {
                     mediaRepository.searchRemoteAndCache(
@@ -193,22 +213,15 @@ class SearchViewModel @Inject constructor(
                     remoteResults.forEach { remote ->
                         combinedMap[remote.id] = remote // Actualiza metadatos si ya existía (conservando orden) o lo añade al final
                     }
-
-                    val mergedResults = combinedMap.values.toList()
-                    updateUiWithResults(
-                        results = mergedResults,
-                        baseUrl = prefs.jellyfinServerUrl,
-                        token = prefs.jellyfinAccessToken,
-                        queryClean = queryClean,
-                        isLoading = false
-                    )
-                    return@launch
+                    mergedMedia = combinedMap.values.toList()
                 }
             }
 
-            // Si no hay resultados remotos o no hay red, mostramos los locales
+            val people = peopleDeferred.await()
+            _uiState.update { it.copy(personResults = people) }
+
             updateUiWithResults(
-                results = localResults,
+                results = mergedMedia,
                 baseUrl = prefs.jellyfinServerUrl,
                 token = prefs.jellyfinAccessToken,
                 queryClean = queryClean,
@@ -283,6 +296,42 @@ class SearchViewModel @Inject constructor(
 
     fun setFocusedItem(item: MediaItem) {
         _uiState.update { it.copy(focusedItem = item) }
+    }
+
+    fun rememberPersonHint(person: PersonSummary) {
+        personRepository.rememberHint(person)
+    }
+
+    fun togglePersonFavorite(person: PersonSummary) {
+        val optimistic = !person.isFavorite
+        _uiState.update { state ->
+            state.copy(
+                personResults = state.personResults.map {
+                    if (it.id == person.id) it.copy(isFavorite = optimistic) else it
+                }
+            )
+        }
+        viewModelScope.launch {
+            runCatching { personRepository.toggleFavorite(person) }
+                .onSuccess { actual ->
+                    _uiState.update { state ->
+                        state.copy(
+                            personResults = state.personResults.map {
+                                if (it.id == person.id) it.copy(isFavorite = actual) else it
+                            }
+                        )
+                    }
+                }
+                .onFailure {
+                    _uiState.update { state ->
+                        state.copy(
+                            personResults = state.personResults.map {
+                                if (it.id == person.id) it.copy(isFavorite = !optimistic) else it
+                            }
+                        )
+                    }
+                }
+        }
     }
 
     private fun JellyfinMediaEntity.toMediaItem(baseUrl: String, token: String): MediaItem {

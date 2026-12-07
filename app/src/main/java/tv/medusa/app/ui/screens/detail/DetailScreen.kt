@@ -105,11 +105,14 @@ import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_ONLY
 import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
 import tv.medusa.app.data.remote.jellyfin.VersionScope
 import tv.medusa.app.domain.model.EpisodeItem
+import tv.medusa.app.domain.model.PersonSummary
 import tv.medusa.app.domain.model.SeasonItem
 import tv.medusa.app.domain.model.SeriesStatusType
 import tv.medusa.app.ui.components.EpisodeActionDialog
 import tv.medusa.app.ui.components.EpisodeCard
 import tv.medusa.app.ui.components.EpisodeVersionsModal
+import tv.medusa.app.ui.components.PersonCard
+import tv.medusa.app.ui.components.PersonContextMenuDialog
 import tv.medusa.app.ui.components.SeasonActionDialog
 import tv.medusa.app.ui.components.InAppTrailerPlayer
 import tv.medusa.app.ui.components.MediaCard
@@ -133,6 +136,7 @@ fun DetailScreen(
     itemId: String,
     onPlay: (String, String?) -> Unit,
     onNavigateToDetail: (String) -> Unit = {},
+    onOpenPerson: (String) -> Unit = {},
     onBack: () -> Unit,
     viewModel: DetailViewModel = hiltViewModel()
 ) {
@@ -172,6 +176,7 @@ fun DetailScreen(
     var lastPlayedEpisodeId by rememberSaveable { mutableStateOf<String?>(null) }
     var contextMenuEpisode by remember { mutableStateOf<EpisodeItem?>(null) }
     var contextMenuSeason by remember { mutableStateOf<SeasonItem?>(null) }
+    var contextMenuPerson by remember { mutableStateOf<PersonSummary?>(null) }
     var hasAnyFocus by remember { mutableStateOf(false) }
 
     // Al volver del reproductor la pantalla puede quedar sin foco visible hasta moverse.
@@ -1014,6 +1019,51 @@ fun DetailScreen(
                         }
                     }
 
+                    // Reparto y dirección (entre episodios/colección y las recomendaciones)
+                    if (state.credits.isNotEmpty()) {
+                        item(key = "detail_credits", contentType = "detail_credits") {
+                            Column {
+                                Spacer(modifier = Modifier.height(32.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = TvSpacing.ScreenSafeHorizontal)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.detail_cast_and_crew),
+                                        style = CinematicTypography.SectionTitle,
+                                        color = TextPrimary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(TvSpacing.ShelfItemSpacing),
+                                    contentPadding = PaddingValues(
+                                        start = TvSpacing.ScreenSafeHorizontal,
+                                        end = TvSpacing.ScreenSafeHorizontal,
+                                        top = 16.dp,
+                                        bottom = 24.dp
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    items(
+                                        items = state.credits,
+                                        key = { "credit_${it.id}" },
+                                        contentType = { "person_card" }
+                                    ) { person ->
+                                        PersonCard(
+                                            person = person,
+                                            onClick = {
+                                                viewModel.rememberPersonHint(person)
+                                                onOpenPerson(person.id)
+                                            },
+                                            onLongClick = { contextMenuPerson = person }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Discrete Recommendations Section (Full-Width TV Carousels with anti-collision spacing)
                     if (state.similarItems.isNotEmpty() || (state.genreItems.isNotEmpty() && !state.genreName.isNullOrBlank())) {
                         item(key = "detail_rec_divider", contentType = "detail_divider") {
@@ -1160,6 +1210,25 @@ fun DetailScreen(
                     InAppTrailerPlayer(
                         trailerUrl = state.trailerUrl,
                         onClose = { isShowingTrailer = false }
+                    )
+                }
+
+                contextMenuPerson?.let { person ->
+                    val latestPerson = state.credits.firstOrNull { it.id == person.id } ?: person
+                    PersonContextMenuDialog(
+                        person = latestPerson,
+                        accentColorKey = state.accentColor,
+                        isMonochrome = isMonochrome,
+                        onOpenDetail = { p ->
+                            contextMenuPerson = null
+                            viewModel.rememberPersonHint(p)
+                            onOpenPerson(p.id)
+                        },
+                        onToggleFavorite = { p ->
+                            contextMenuPerson = null
+                            viewModel.togglePersonFavorite(p)
+                        },
+                        onDismiss = { contextMenuPerson = null }
                     )
                 }
 

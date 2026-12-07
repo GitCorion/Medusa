@@ -75,6 +75,7 @@ fun CatalogSortButton(
     isMonochrome: Boolean,
     focusRequester: FocusRequester? = null,
     buttonStyleKey: String = BUTTON_STYLE_ICONS_ONLY,
+    options: List<CatalogSortOption> = CatalogSortOption.catalogOptions,
     modifier: Modifier = Modifier
 ) {
     var showDialog by remember { mutableStateOf(false) }
@@ -167,6 +168,7 @@ fun CatalogSortButton(
     if (showDialog) {
         CatalogSortDialog(
             currentSort = currentSort,
+            options = options,
             onSortSelected = {
                 onSortSelected(it)
                 showDialog = false
@@ -185,7 +187,8 @@ fun CatalogSortDialog(
     onSortSelected: (CatalogSortOption) -> Unit,
     onDismiss: () -> Unit,
     accentColorKey: String,
-    isMonochrome: Boolean
+    isMonochrome: Boolean,
+    options: List<CatalogSortOption> = CatalogSortOption.catalogOptions
 ) {
     val view = LocalView.current
     val focusColor = if (isMonochrome) TextPrimary else TvAccent.getColor(accentColorKey)
@@ -284,7 +287,7 @@ fun CatalogSortDialog(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        CatalogSortOption.entries.forEach { option ->
+                        options.forEach { option ->
                             val isSelected = option == currentSort
                             var isItemFocused by remember { mutableStateOf(false) }
 

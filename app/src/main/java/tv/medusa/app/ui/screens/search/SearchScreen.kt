@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed as lazyRowItemsIndexed
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
@@ -77,7 +79,10 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import tv.medusa.app.R
+import tv.medusa.app.domain.model.PersonSummary
 import tv.medusa.app.ui.components.MediaCard
+import tv.medusa.app.ui.components.PersonCompactCard
+import tv.medusa.app.ui.components.PersonContextMenuDialog
 import tv.medusa.app.ui.components.TvNavTab
 import tv.medusa.app.ui.components.TvTopBar
 import tv.medusa.app.ui.components.sort.CatalogSortButton
@@ -95,6 +100,7 @@ fun SearchScreen(
     onBack: () -> Unit,
     onPlayMedia: (String) -> Unit,
     onDetailMedia: (String) -> Unit,
+    onOpenPerson: (String) -> Unit = {},
     onNavigateHome: () -> Unit = {},
     onOpenMedusa: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
@@ -153,9 +159,11 @@ fun SearchScreen(
     // Enfoque inicial automático en la primera tecla del teclado (A) y requester para el primer resultado
     val initialKeyFocusRequester = remember { FocusRequester() }
     val firstResultFocusRequester = remember { FocusRequester() }
+    val firstPersonFocusRequester = remember { FocusRequester() }
     // ARRIBA desde el teclado o los controles del campo vuelve a la pestaña Buscar.
     val topBarSearchFocusRequester = remember { FocusRequester() }
     val sortButtonFocusRequester = remember { FocusRequester() }
+    var contextMenuPerson by remember { mutableStateOf<PersonSummary?>(null) }
     val micFocusRequester = remember { FocusRequester() }
     val predictiveFocusRequester = remember { FocusRequester() }
     // ARRIBA desde el teclado entra en los controles del campo (micrófono/teclado), no en la barra.
@@ -389,7 +397,12 @@ fun SearchScreen(
                     .fillMaxHeight()
                     .focusProperties {
                         onEnter = {
-                            if (sortedResults.isNotEmpty()) {
+                            if (uiState.personResults.isNotEmpty()) {
+                                if (gridState.firstVisibleItemIndex > 0) {
+                                    coroutineScope.launch { gridState.scrollToItem(0) }
+                                }
+                                firstPersonFocusRequester
+                            } else if (sortedResults.isNotEmpty()) {
                                 if (gridState.firstVisibleItemIndex > 0) {
                                     coroutineScope.launch {
                                         gridState.scrollToItem(0)
@@ -445,7 +458,7 @@ fun SearchScreen(
                             )
                         }
                     }
-                } else if (sortedResults.isEmpty() && !uiState.isLoading) {
+                } else if (sortedResults.isEmpty() && uiState.personResults.isEmpty() && !uiState.isLoading) {
                     // Sin resultados para el término
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (uiState.suggestions.isNotEmpty()) {
@@ -509,9 +522,10 @@ fun SearchScreen(
                     }
                 } else {
                     // Cuadrícula TV de Resultados (Pósters interactivos) con cabecera integrada en la propia grid
+                    val totalResultsCount = uiState.totalHits + uiState.personResults.size
                     val counterText = when {
                         uiState.isLoading -> stringResource(R.string.search_counter_searching)
-                        uiState.totalHits > 0 -> pluralStringResource(R.plurals.search_counter_found, uiState.totalHits, uiState.totalHits)
+                        totalResultsCount > 0 -> pluralStringResource(R.plurals.search_counter_found, totalResultsCount, totalResultsCount)
                         else -> stringResource(R.string.search_counter_none)
                     }
 
@@ -600,10 +614,65 @@ fun SearchScreen(
                                             modifier = Modifier
                                                 .focusRequester(sortButtonFocusRequester)
                                                 .focusProperties {
-                                                    down = firstResultFocusRequester
+                                                    down = if (uiState.personResults.isNotEmpty()) {
+                                                        firstPersonFocusRequester
+                                                    } else {
+                                                        firstResultFocusRequester
+                                                    }
                                                     left = if (uiState.suggestions.isNotEmpty()) FocusRequester.Default else initialKeyFocusRequester
                                                 }
                                         )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (uiState.personResults.isNotEmpty()) {
+                            item(key = "search_people", span = { GridItemSpan(maxLineSpan) }) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.search_people_section, uiState.personResults.size),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = tv.medusa.app.ui.theme.TvPalette.TextSoft,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(bottom = 8.dp)
+                                    )
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        contentPadding = PaddingValues(vertical = 2.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        lazyRowItemsIndexed(
+                                            items = uiState.personResults,
+                                            key = { _, p -> "sp_${p.id}" }
+                                        ) { index, person ->
+                                            PersonCompactCard(
+                                                person = person,
+                                                onClick = {
+                                                    viewModel.rememberPersonHint(person)
+                                                    onOpenPerson(person.id)
+                                                },
+                                                onLongClick = { contextMenuPerson = person },
+                                                modifier = if (index == 0) {
+                                                    Modifier
+                                                        .focusRequester(firstPersonFocusRequester)
+                                                        .focusProperties {
+                                                            left = initialKeyFocusRequester
+                                                            if (sortedResults.isNotEmpty()) {
+                                                                down = firstResultFocusRequester
+                                                            }
+                                                        }
+                                                } else if (sortedResults.isNotEmpty()) {
+                                                    Modifier.focusProperties { down = firstResultFocusRequester }
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -633,5 +702,24 @@ fun SearchScreen(
                 }
             }
         }
+    }
+
+    contextMenuPerson?.let { person ->
+        val latest = uiState.personResults.firstOrNull { it.id == person.id } ?: person
+        PersonContextMenuDialog(
+            person = latest,
+            accentColorKey = accentColorKey,
+            isMonochrome = isMonochrome,
+            onOpenDetail = { p ->
+                contextMenuPerson = null
+                viewModel.rememberPersonHint(p)
+                onOpenPerson(p.id)
+            },
+            onToggleFavorite = { p ->
+                contextMenuPerson = null
+                viewModel.togglePersonFavorite(p)
+            },
+            onDismiss = { contextMenuPerson = null }
+        )
     }
 }
