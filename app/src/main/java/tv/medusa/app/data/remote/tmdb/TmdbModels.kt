@@ -97,3 +97,100 @@ data class TmdbMovieDetailDto(
     @SerialName("vote_count") val voteCount: Int? = null,
     @SerialName("popularity") val popularity: Double? = null
 )
+
+@Serializable
+data class TmdbCastDto(
+    @SerialName("id") val id: Long,
+    @SerialName("name") val name: String = "",
+    @SerialName("character") val character: String? = null,
+    @SerialName("profile_path") val profilePath: String? = null,
+    @SerialName("order") val order: Int? = null,
+    @SerialName("known_for_department") val knownForDepartment: String? = null
+)
+
+@Serializable
+data class TmdbCrewDto(
+    @SerialName("id") val id: Long,
+    @SerialName("name") val name: String = "",
+    @SerialName("job") val job: String? = null,
+    @SerialName("department") val department: String? = null,
+    @SerialName("profile_path") val profilePath: String? = null,
+    @SerialName("known_for_department") val knownForDepartment: String? = null
+)
+
+@Serializable
+data class TmdbCreditsResponse(
+    @SerialName("cast") val cast: List<TmdbCastDto> = emptyList(),
+    @SerialName("crew") val crew: List<TmdbCrewDto> = emptyList()
+)
+
+@Serializable
+data class TmdbPersonSearchDto(
+    @SerialName("id") val id: Long,
+    @SerialName("name") val name: String = "",
+    @SerialName("profile_path") val profilePath: String? = null,
+    @SerialName("known_for_department") val knownForDepartment: String? = null,
+    @SerialName("popularity") val popularity: Double? = null
+)
+
+@Serializable
+data class TmdbPersonSearchResponse(
+    @SerialName("results") val results: List<TmdbPersonSearchDto> = emptyList(),
+    @SerialName("total_pages") val totalPages: Int = 1
+)
+
+@Serializable
+data class TmdbPersonDetailDto(
+    @SerialName("id") val id: Long,
+    @SerialName("name") val name: String = "",
+    @SerialName("biography") val biography: String? = null,
+    @SerialName("birthday") val birthday: String? = null,
+    @SerialName("deathday") val deathday: String? = null,
+    @SerialName("place_of_birth") val placeOfBirth: String? = null,
+    @SerialName("profile_path") val profilePath: String? = null,
+    @SerialName("known_for_department") val knownForDepartment: String? = null
+)
+
+@Serializable
+data class TmdbPersonCreditItemDto(
+    @SerialName("id") val id: Long,
+    @SerialName("title") val title: String? = null,
+    @SerialName("name") val name: String? = null,
+    @SerialName("original_title") val originalTitle: String? = null,
+    @SerialName("original_name") val originalName: String? = null,
+    @SerialName("media_type") val mediaType: String? = null,
+    @SerialName("overview") val overview: String? = null,
+    @SerialName("poster_path") val posterPath: String? = null,
+    @SerialName("backdrop_path") val backdropPath: String? = null,
+    @SerialName("vote_average") val voteAverage: Float? = null,
+    @SerialName("vote_count") val voteCount: Int? = null,
+    @SerialName("popularity") val popularity: Double? = null,
+    @SerialName("first_air_date") val firstAirDate: String? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+    @SerialName("character") val character: String? = null,
+    @SerialName("job") val job: String? = null,
+    @SerialName("department") val department: String? = null
+) {
+    fun toTmdbItemDto(): TmdbItemDto = TmdbItemDto(
+        id = id,
+        title = title,
+        name = name,
+        originalTitle = originalTitle,
+        originalName = originalName,
+        mediaType = mediaType,
+        overview = overview,
+        posterPath = posterPath,
+        backdropPath = backdropPath,
+        voteAverage = voteAverage,
+        voteCount = voteCount,
+        popularity = popularity,
+        firstAirDate = firstAirDate,
+        releaseDate = releaseDate
+    )
+}
+
+@Serializable
+data class TmdbPersonCombinedCreditsResponse(
+    @SerialName("cast") val cast: List<TmdbPersonCreditItemDto> = emptyList(),
+    @SerialName("crew") val crew: List<TmdbPersonCreditItemDto> = emptyList()
+)

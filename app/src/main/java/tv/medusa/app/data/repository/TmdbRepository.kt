@@ -6,8 +6,12 @@ import tv.medusa.app.data.local.db.TmdbVoteCacheDao
 import tv.medusa.app.data.local.db.TmdbVoteCacheEntity
 import tv.medusa.app.data.remote.NetworkClientFactory
 import tv.medusa.app.data.remote.tmdb.TmdbApiService
+import tv.medusa.app.data.remote.tmdb.TmdbCreditsResponse
 import tv.medusa.app.data.remote.tmdb.TmdbItemDto
 import tv.medusa.app.data.remote.tmdb.TmdbMovieDetailDto
+import tv.medusa.app.data.remote.tmdb.TmdbPersonCombinedCreditsResponse
+import tv.medusa.app.data.remote.tmdb.TmdbPersonDetailDto
+import tv.medusa.app.data.remote.tmdb.TmdbPersonSearchDto
 import tv.medusa.app.data.remote.tmdb.TmdbTvDetailDto
 import tv.medusa.app.domain.model.SeriesStatus
 import kotlinx.coroutines.async
@@ -468,6 +472,36 @@ class TmdbRepository(
             }
             pages.flatten().distinctBy { it.id }
         }
+    }
+
+    suspend fun getCredits(apiKey: String, tmdbId: Long, isTv: Boolean): TmdbCreditsResponse? {
+        return runCatching {
+            val api = tmdbService()
+            if (isTv) {
+                api.getTvCredits(seriesId = tmdbId, apiKey = effectiveApiKey(apiKey))
+            } else {
+                api.getMovieCredits(movieId = tmdbId, apiKey = effectiveApiKey(apiKey))
+            }
+        }.getOrNull()
+    }
+
+    suspend fun searchPeople(apiKey: String, query: String): List<TmdbPersonSearchDto> {
+        if (query.isBlank()) return emptyList()
+        return runCatching {
+            tmdbService().searchPeople(apiKey = effectiveApiKey(apiKey), query = query).results
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun getPersonDetails(apiKey: String, personId: Long): TmdbPersonDetailDto? {
+        return runCatching {
+            tmdbService().getPersonDetails(personId = personId, apiKey = effectiveApiKey(apiKey))
+        }.getOrNull()
+    }
+
+    suspend fun getPersonCombinedCredits(apiKey: String, personId: Long): TmdbPersonCombinedCreditsResponse? {
+        return runCatching {
+            tmdbService().getPersonCombinedCredits(personId = personId, apiKey = effectiveApiKey(apiKey))
+        }.getOrNull()
     }
 }
 

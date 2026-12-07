@@ -19,9 +19,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SeasonalItemEntity::class,
         SeasonalIndexMetaEntity::class,
         CollectionItemEntity::class,
-        CollectionMetaEntity::class
+        CollectionMetaEntity::class,
+        FavoritePersonEntity::class
     ],
-    version = 24,
+    version = 26,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -32,6 +33,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun allowedMediaDao(): AllowedMediaDao
     abstract fun seasonalDao(): SeasonalDao
     abstract fun collectionDao(): CollectionDao
+    abstract fun personDao(): PersonDao
 
     /** Limpia todo el catálogo en una sola transacción: nunca se ve un estado a medias. */
     @Transaction
@@ -41,6 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
         homeSectionCacheDao().clearAll()
         seasonalDao().clearAll()
         collectionDao().clearAll()
+        personDao().clearAll()
     }
 
     companion object {
@@ -300,6 +303,41 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v24 → v25: timestamp local de añadido a Favoritos (`favoritedAtMs`) para ordenar
+         * Favoritos por cuándo se marcó como favorito, no por `DateCreated` de la librería.
+         */
+        val MIGRATION_24_25 = object : Migration(24, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE jellyfin_media ADD COLUMN favoritedAtMs INTEGER DEFAULT NULL")
+            }
+        }
+
+        /**
+         * v25 → v26: tabla `favorite_people` para persistir personas favoritas con su timestamp
+         * de añadido (`favoritedAtMs`) y soporte híbrido TMDB/Jellyfin.
+         */
+        val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `favorite_people` (
+                        `id` TEXT NOT NULL,
+                        `tmdbId` INTEGER,
+                        `jellyfinId` TEXT,
+                        `name` TEXT NOT NULL,
+                        `role` TEXT,
+                        `department` TEXT,
+                        `profileUrl` TEXT,
+                        `favoritedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )"""
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_favorite_people_tmdbId` ON `favorite_people` (`tmdbId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_favorite_people_jellyfinId` ON `favorite_people` (`jellyfinId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_favorite_people_favoritedAtMs` ON `favorite_people` (`favoritedAtMs`)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -319,7 +357,7 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
                         MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
                         MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
-                        MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24
+                        MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26
                     )
                     // Sin fallback destructivo: una migración olvidada debe fallar en alto,
                     // no borrar silenciosamente favoritos, progreso y catálogo del usuario.

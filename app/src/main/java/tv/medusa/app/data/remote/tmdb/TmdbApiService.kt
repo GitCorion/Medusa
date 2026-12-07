@@ -161,4 +161,40 @@ interface TmdbApiService {
         @Query("page") page: Int = 1,
         @Query("language") language: String = ApiConfig.TMDB_LANGUAGE
     ): TmdbTrendingResponse
+
+    @GET("movie/{movie_id}/credits")
+    suspend fun getMovieCredits(
+        @Path("movie_id") movieId: Long,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String = ApiConfig.TMDB_LANGUAGE
+    ): TmdbCreditsResponse
+
+    @GET("tv/{series_id}/credits")
+    suspend fun getTvCredits(
+        @Path("series_id") seriesId: Long,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String = ApiConfig.TMDB_LANGUAGE
+    ): TmdbCreditsResponse
+
+    @GET("search/person")
+    suspend fun searchPeople(
+        @Query("api_key") apiKey: String,
+        @Query("query") query: String,
+        @Query("page") page: Int = 1,
+        @Query("language") language: String = ApiConfig.TMDB_LANGUAGE
+    ): TmdbPersonSearchResponse
+
+    @GET("person/{person_id}")
+    suspend fun getPersonDetails(
+        @Path("person_id") personId: Long,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String = ApiConfig.TMDB_LANGUAGE
+    ): TmdbPersonDetailDto
+
+    @GET("person/{person_id}/combined_credits")
+    suspend fun getPersonCombinedCredits(
+        @Path("person_id") personId: Long,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String = ApiConfig.TMDB_LANGUAGE
+    ): TmdbPersonCombinedCreditsResponse
 }

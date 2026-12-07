@@ -10,6 +10,7 @@ import tv.medusa.app.R
 import tv.medusa.app.data.remote.NetworkClientFactory
 import tv.medusa.app.data.remote.jellyfin.JellyfinApiService
 import tv.medusa.app.data.remote.jellyfin.JellyfinItemDto
+import tv.medusa.app.data.remote.jellyfin.JellyfinPersonDto
 import tv.medusa.app.data.remote.jellyfin.parseIsoToEpochMs
 import tv.medusa.app.domain.model.EpisodeItem
 import tv.medusa.app.domain.model.SeasonItem
@@ -39,10 +40,11 @@ class JellyfinMediaRemoteRepository(
     private suspend fun persistWithAccess(
         userId: String,
         entities: List<JellyfinMediaEntity>,
-        alreadyPreserved: Boolean = false
+        alreadyPreserved: Boolean = false,
+        nowMs: Long = System.currentTimeMillis()
     ): List<JellyfinMediaEntity> {
         if (entities.isEmpty()) return emptyList()
-        val toSave = if (alreadyPreserved) entities else jellyfinDao.preserveKnownLastPlayedDates(entities)
+        val toSave = if (alreadyPreserved) entities else jellyfinDao.preserveKnownLastPlayedDates(entities, nowMs = nowMs)
         jellyfinDao.insertOrUpdateAll(toSave)
         accessPolicy.addAllowedIdsIfSeeded(userId, toSave.map { it.id })
         return toSave
@@ -482,33 +484,39 @@ class JellyfinMediaRemoteRepository(
                     (seriesDeferred.await() + moviesDeferred.await() + episodesDeferred.await()).distinctBy { it.id }
                 }
 
+                val batchNow = System.currentTimeMillis()
                 val entities = allFavoriteDtos.map { it.toEntity().copy(isFavorite = true) }
-                // Reconciliación: quitar la marca a lo que ya no es favorito en el servidor.
-                // Una lista vacía es un estado válido (el usuario vació sus favoritos).
+                // Reconciliación sin borrar previamente los timestamps locales de favoritos ya conocidos.
                 val episodesWithSeries = entities.filter {
                     it.type.equals("Episode", ignoreCase = true) && !it.seriesId.isNullOrBlank()
                 }
-                val keepIds = (entities.map { it.id } + episodesWithSeries.mapNotNull { it.seriesId })
-                    .distinct()
-                    .chunked(500)
-                jellyfinDao.clearAllFavoriteFlags()
-                keepIds.forEach { jellyfinDao.updateFavoriteStatusForIds(it, true) }
+                val keepIdSet = (entities.map { it.id } + episodesWithSeries.mapNotNull { it.seriesId }).toHashSet()
                 if (entities.isNotEmpty()) {
-                    persistWithAccess(userId, entities)
+                    val preserved = persistWithAccess(userId, entities, nowMs = batchNow)
 
                     // Si hay episodios favoritos, asegurar que la serie padre también está en favoritos
+                    // conservando su timestamp si ya era favorita.
+                    val favAtByEpisodeId = preserved.associate { it.id to (it.favoritedAtMs ?: batchNow) }
                     for (ep in episodesWithSeries) {
                         val sId = ep.seriesId ?: continue
-                        if (jellyfinDao.getItemById(sId) == null) {
+                        val epFavAt = favAtByEpisodeId[ep.id] ?: batchNow
+                        if (jellyfinDao.getItemById(sId) != null) {
+                            jellyfinDao.markFavoritePreservingTimestamp(sId, epFavAt)
+                        } else {
                             runCatching {
                                 val seriesDto = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = sId)
-                                val preservedSeries = jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity().copy(isFavorite = true))
+                                val preservedSeries = jellyfinDao.preserveKnownLastPlayedDate(
+                                    seriesDto.toEntity().copy(isFavorite = true),
+                                    nowMs = epFavAt
+                                )
                                 jellyfinDao.insertOrUpdate(preservedSeries)
                                 accessPolicy.addAllowedIdsIfSeeded(userId, listOf(preservedSeries.id))
                             }
                         }
                     }
                 }
+                val removedIds = jellyfinDao.getAllFavoriteIds().filter { it !in keepIdSet }
+                removedIds.chunked(500).forEach { jellyfinDao.clearFavoriteStatusForIds(it) }
                 MediaCaches.invalidateServerCaches()
                 jellyfinDao.getFavorites().deduplicateMediaEntities()
             } catch (e: Exception) {
@@ -527,7 +535,8 @@ class JellyfinMediaRemoteRepository(
                 if (makeFavorite) api.markFavorite(authHeader, userId, itemId)
                 else api.unmarkFavorite(authHeader, userId, itemId)
             }
-            jellyfinDao.updateFavoriteStatus(itemId, makeFavorite)
+            val favoritedAtMs = if (makeFavorite) System.currentTimeMillis() else null
+            jellyfinDao.updateFavoriteStatus(itemId, makeFavorite, favoritedAtMs)
             MediaCaches.invalidateServerCaches()
             makeFavorite
         }
@@ -999,6 +1008,113 @@ class JellyfinMediaRemoteRepository(
                 null
             }
         }.getOrNull()
+    }
+
+    suspend fun getItemPeople(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        itemId: String
+    ): List<JellyfinPersonDto> {
+        if (serverUrl.isBlank() || userId.isBlank() || token.isBlank() || itemId.isBlank()) return emptyList()
+        return runCatching {
+            val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
+            val authHeader = buildJellyfinAuthHeader(token = token)
+            api.getItemDetail(authHeader = authHeader, userId = userId, itemId = itemId).people.orEmpty()
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun searchPersons(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        query: String,
+        limit: Int = 20
+    ): List<JellyfinItemDto> {
+        val cleanQuery = query.trim()
+        if (serverUrl.isBlank() || userId.isBlank() || token.isBlank() || cleanQuery.isBlank()) return emptyList()
+        return runCatching {
+            val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
+            val authHeader = buildJellyfinAuthHeader(token = token)
+            api.searchPersons(authHeader = authHeader, userId = userId, searchTerm = cleanQuery, limit = limit).items
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun getItemsByPerson(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        personId: String,
+        limit: Int = 50
+    ): List<JellyfinMediaEntity> {
+        if (serverUrl.isBlank() || userId.isBlank() || token.isBlank() || personId.isBlank()) return emptyList()
+        return runCatching {
+            val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
+            val authHeader = buildJellyfinAuthHeader(token = token)
+            val entities = api.getLibraryItems(
+                authHeader = authHeader,
+                userId = userId,
+                personIds = personId,
+                includeItemTypes = "Movie,Series",
+                limit = limit,
+                sortBy = "PremiereDate,SortName",
+                sortOrder = "Descending"
+            ).items.map { it.toEntity() }
+            if (entities.isNotEmpty()) {
+                persistWithAccess(userId, entities)
+            }
+            entities.deduplicateMediaEntities()
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun getPersonDetailRemote(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        personId: String
+    ): JellyfinItemDto? {
+        if (serverUrl.isBlank() || userId.isBlank() || token.isBlank() || personId.isBlank()) return null
+        return runCatching {
+            val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
+            val authHeader = buildJellyfinAuthHeader(token = token)
+            api.getItemDetail(authHeader = authHeader, userId = userId, itemId = personId)
+        }.getOrNull()
+    }
+
+    suspend fun getFavoritePersons(
+        serverUrl: String,
+        userId: String,
+        token: String
+    ): Result<List<JellyfinItemDto>> {
+        if (serverUrl.isBlank() || userId.isBlank() || token.isBlank()) return Result.success(emptyList())
+        return runCatching {
+            val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
+            val authHeader = buildJellyfinAuthHeader(token = token)
+            api.getFavoriteItems(
+                authHeader = authHeader,
+                userId = userId,
+                includeItemTypes = "Person",
+                fields = "PrimaryImageTag,UserData"
+            ).items
+        }
+    }
+
+    suspend fun togglePersonFavoriteRemote(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        personId: String,
+        makeFavorite: Boolean
+    ): Result<Boolean> {
+        return runCatching {
+            if (serverUrl.isNotBlank() && token.isNotBlank() && userId.isNotBlank() && personId.isNotBlank()) {
+                val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
+                val authHeader = buildJellyfinAuthHeader(token = token)
+                if (makeFavorite) api.markFavorite(authHeader, userId, personId)
+                else api.unmarkFavorite(authHeader, userId, personId)
+            }
+            makeFavorite
+        }
     }
 }
 

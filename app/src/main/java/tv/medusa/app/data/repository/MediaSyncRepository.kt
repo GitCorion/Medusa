@@ -424,8 +424,10 @@ class MediaSyncRepository(
                             runCatching { api.getFavoriteItems(authHeader = authHeader, userId = userId, includeItemTypes = "Episode") }.getOrNull()?.items ?: emptyList()
                         }
                         val allFavDtos = (seriesFav.await() + movieFav.await() + episodeFav.await()).distinctBy { it.id }
+                        val batchNow = System.currentTimeMillis()
                         val favEntities = jellyfinDao.preserveKnownLastPlayedDates(
-                            allFavDtos.map { it.toEntity().copy(isFavorite = true) }
+                            allFavDtos.map { it.toEntity().copy(isFavorite = true) },
+                            nowMs = batchNow
                         )
                         if (favEntities.isNotEmpty()) {
                             jellyfinDao.insertOrUpdateAll(favEntities)
@@ -433,11 +435,16 @@ class MediaSyncRepository(
                             val epWithSeries = favEntities.filter { it.type.equals("Episode", ignoreCase = true) && !it.seriesId.isNullOrBlank() }
                             for (ep in epWithSeries) {
                                 val sId = ep.seriesId!!
-                                jellyfinDao.updateFavoriteStatus(sId, true)
-                                if (jellyfinDao.getItemById(sId) == null) {
+                                val epFavAt = ep.favoritedAtMs ?: batchNow
+                                if (jellyfinDao.getItemById(sId) != null) {
+                                    jellyfinDao.markFavoritePreservingTimestamp(sId, epFavAt)
+                                } else {
                                     runCatching {
                                         val seriesDto = api.getItemDetail(authHeader = authHeader, userId = activeUserId, itemId = sId)
-                                        val preservedSeries = jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity().copy(isFavorite = true))
+                                        val preservedSeries = jellyfinDao.preserveKnownLastPlayedDate(
+                                            seriesDto.toEntity().copy(isFavorite = true),
+                                            nowMs = epFavAt
+                                        )
                                         jellyfinDao.insertOrUpdate(preservedSeries)
                                         accessPolicy.addAllowedIdsIfSeeded(activeUserId, listOf(preservedSeries.id))
                                     }

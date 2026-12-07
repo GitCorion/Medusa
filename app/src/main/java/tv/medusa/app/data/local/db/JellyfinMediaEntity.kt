@@ -56,6 +56,7 @@ data class JellyfinMediaEntity(
     val premiereDateMs: Long? = null,
     val dateCreatedMs: Long? = null,
     val runTimeTicks: Long? = null,
+    val favoritedAtMs: Long? = null,
     /**
      * Columnas normalizadas (ASCII lower, igual que el `LOWER()` de SQLite) para que las búsquedas
      * exactas por título (`findByTitle*`, `getSeriesByTitle`) usen índice en lugar de un full-scan

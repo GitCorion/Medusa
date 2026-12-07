@@ -7,6 +7,7 @@ import tv.medusa.app.data.local.db.AppDatabase
 import tv.medusa.app.data.local.db.CollectionDao
 import tv.medusa.app.data.local.db.HomeSectionCacheDao
 import tv.medusa.app.data.local.db.JellyfinDao
+import tv.medusa.app.data.local.db.PersonDao
 import tv.medusa.app.data.local.db.SeasonalDao
 import tv.medusa.app.data.local.db.TmdbVoteCacheDao
 import tv.medusa.app.data.remote.update.AppUpdateManager
@@ -44,6 +45,9 @@ object AppModule {
 
     @Provides
     fun provideCollectionDao(database: AppDatabase): CollectionDao = database.collectionDao()
+
+    @Provides
+    fun providePersonDao(database: AppDatabase): PersonDao = database.personDao()
 
     @Provides
     @Singleton

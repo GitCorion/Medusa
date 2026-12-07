@@ -75,6 +75,7 @@ interface JellyfinApiService {
         @Query("MinDateLastSaved") minDateLastSaved: String? = null,
         @Query("EnableTotalRecordCount") enableTotalRecordCount: Boolean? = null,
         @Query("Filters") filters: String? = null, // e.g. "IsFavorite", "IsPlayed", "IsUnplayed"
+        @Query("PersonIds") personIds: String? = null,
         @Query("EnableImages") enableImages: Boolean? = null,
         @Query("EnableUserData") enableUserData: Boolean? = null
     ): JellyfinItemsResponse
@@ -98,6 +99,15 @@ interface JellyfinApiService {
         @Query("Recursive") recursive: Boolean = true,
         @Query("Limit") limit: Int = 5,
         @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,RecursiveItemCount,DateCreated,PremiereDate"
+    ): JellyfinItemsResponse
+
+    @GET("Persons")
+    suspend fun searchPersons(
+        @Header("Authorization") authHeader: String,
+        @Query("UserId") userId: String,
+        @Query("SearchTerm") searchTerm: String,
+        @Query("Limit") limit: Int = 20,
+        @Query("Fields") fields: String = "PrimaryImageTag,UserData"
     ): JellyfinItemsResponse
 
     @GET("Users/{userId}/Items/Resume")

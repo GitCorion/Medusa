@@ -253,6 +253,7 @@ fun JellyfinMediaEntity.toOptimizedMediaItem(
         seriesName = seriesName,
         premiereDateMs = premiereDateMs,
         dateCreatedMs = dateCreatedMs,
-        runTimeTicks = runTimeTicks
+        runTimeTicks = runTimeTicks,
+        favoritedAtMs = favoritedAtMs
     )
 }

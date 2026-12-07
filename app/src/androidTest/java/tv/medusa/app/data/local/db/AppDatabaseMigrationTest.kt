@@ -194,4 +194,39 @@ class AppDatabaseMigrationTest {
             assertTrue(cursor.isNull(0))
         }
     }
+
+    @Test
+    fun migrate24To25_addsFavoritedAtMsColumn() {
+        helper.createDatabase(TEST_DB, 24).apply {
+            execSQL(
+                "INSERT INTO jellyfin_media (id, title, type, isPlayed, playbackPositionTicks, isFavorite) " +
+                    "VALUES ('m1', 'Test Movie', 'Movie', 0, 0, 1)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 25, true, AppDatabase.MIGRATION_24_25)
+
+        db.query("SELECT favoritedAtMs FROM jellyfin_media WHERE id = 'm1'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue(cursor.isNull(0))
+        }
+    }
+
+    @Test
+    fun migrate25To26_createsFavoritePeopleTable() {
+        helper.createDatabase(TEST_DB, 25).apply { close() }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 26, true, AppDatabase.MIGRATION_25_26)
+
+        db.execSQL(
+            "INSERT INTO favorite_people (id, tmdbId, jellyfinId, name, favoritedAtMs) " +
+                "VALUES ('tmdb-person-525', 525, NULL, 'Christopher Nolan', 123456)"
+        )
+        db.query("SELECT name, favoritedAtMs FROM favorite_people WHERE id = 'tmdb-person-525'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Christopher Nolan", cursor.getString(0))
+            assertEquals(123456L, cursor.getLong(1))
+        }
+    }
 }

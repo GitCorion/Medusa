@@ -223,7 +223,8 @@ interface JellyfinDao {
                '' AS titleLower, '' AS originalTitleLower, '' AS seriesNameLower,
                NULL AS premiereDateMs,
                NULL AS dateCreatedMs,
-               NULL AS runTimeTicks
+               NULL AS runTimeTicks,
+               NULL AS favoritedAtMs
         FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type IN ('Movie', 'Series')
@@ -252,7 +253,8 @@ interface JellyfinDao {
                '' AS titleLower, '' AS originalTitleLower, '' AS seriesNameLower,
                NULL AS premiereDateMs,
                NULL AS dateCreatedMs,
-               NULL AS runTimeTicks
+               NULL AS runTimeTicks,
+               NULL AS favoritedAtMs
         FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type IN ('Movie', 'Series')
@@ -309,6 +311,12 @@ interface JellyfinDao {
 
     @Query("SELECT id, premiereDateMs FROM jellyfin_media WHERE premiereDateMs IS NOT NULL AND premiereDateMs != 0 AND id IN (:ids)")
     suspend fun getKnownPremiereDateMs(ids: Collection<String>): List<PremiereDateMsRow>
+
+    @Query("SELECT id, isFavorite, favoritedAtMs FROM jellyfin_media WHERE isFavorite = 1 AND id IN (:ids)")
+    suspend fun getKnownFavoriteStates(ids: Collection<String>): List<FavoriteStateRow>
+
+    @Query("SELECT id FROM jellyfin_media WHERE isFavorite = 1")
+    suspend fun getAllFavoriteIds(): List<String>
 
     /**
      * Fecha real de última reproducción **por serie**, tomando el máximo entre la propia fila de la
@@ -850,16 +858,16 @@ interface JellyfinDao {
     @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' AND (LOWER(genres) LIKE '%' || LOWER(:genre) || '%' OR LOWER(title) LIKE '%' || LOWER(:genre) || '%') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, communityRating DESC LIMIT :limit")
     suspend fun getRecentSeriesByGenreRestricted(genre: String, limit: Int = 20): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 ORDER BY title ASC")
+    @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 ORDER BY COALESCE(favoritedAtMs, 0) DESC, COALESCE(dateCreatedMs, 0) DESC, title ASC")
     suspend fun getFavorites(): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY title ASC")
+    @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(favoritedAtMs, 0) DESC, COALESCE(dateCreatedMs, 0) DESC, title ASC")
     suspend fun getFavoritesRestricted(): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 ORDER BY title ASC")
+    @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 ORDER BY COALESCE(favoritedAtMs, 0) DESC, COALESCE(dateCreatedMs, 0) DESC, title ASC")
     fun getFavoritesFlow(): Flow<List<JellyfinMediaEntity>>
 
-    @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY title ASC")
+    @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(favoritedAtMs, 0) DESC, COALESCE(dateCreatedMs, 0) DESC, title ASC")
     fun getFavoritesFlowRestricted(): Flow<List<JellyfinMediaEntity>>
 
     @Query("SELECT genres FROM jellyfin_media WHERE (isPlayed = 1 OR playbackPositionTicks > 0) AND genres IS NOT NULL AND genres != '' LIMIT 300")
@@ -888,8 +896,25 @@ interface JellyfinDao {
     )
     fun getLibraryStatsFlow(): Flow<LibraryStats>
 
-    @Query("UPDATE jellyfin_media SET isFavorite = :isFavorite WHERE id = :itemId")
-    suspend fun updateFavoriteStatus(itemId: String, isFavorite: Boolean)
+    @Query("UPDATE jellyfin_media SET isFavorite = :isFavorite, favoritedAtMs = :favoritedAtMs WHERE id = :itemId")
+    suspend fun updateFavoriteStatus(
+        itemId: String,
+        isFavorite: Boolean,
+        favoritedAtMs: Long? = if (isFavorite) System.currentTimeMillis() else null
+    )
+
+    @Query(
+        """
+        UPDATE jellyfin_media
+        SET isFavorite = 1,
+            favoritedAtMs = CASE WHEN isFavorite = 1 THEN favoritedAtMs ELSE COALESCE(favoritedAtMs, :favoritedAtMs) END
+        WHERE id = :itemId
+        """
+    )
+    suspend fun markFavoritePreservingTimestamp(itemId: String, favoritedAtMs: Long)
+
+    @Query("UPDATE jellyfin_media SET isFavorite = 0, favoritedAtMs = NULL WHERE id IN (:ids)")
+    suspend fun clearFavoriteStatusForIds(ids: List<String>)
 
     @Query("UPDATE jellyfin_media SET isPlayed = CASE WHEN type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0 THEN 0 ELSE :isPlayed END, playbackPositionTicks = 0, unplayedItemCount = CASE WHEN :isPlayed = 1 THEN 0 ELSE totalItemCount END WHERE id = :itemId")
     suspend fun updatePlayedStatus(itemId: String, isPlayed: Boolean)
@@ -902,7 +927,7 @@ interface JellyfinDao {
     suspend fun clearAll()
 
     /** Quita todas las marcas de favorito antes de aplicar el conjunto autoritativo del servidor. */
-    @Query("UPDATE jellyfin_media SET isFavorite = 0 WHERE isFavorite = 1")
+    @Query("UPDATE jellyfin_media SET isFavorite = 0, favoritedAtMs = NULL WHERE isFavorite = 1")
     suspend fun clearAllFavoriteFlags()
 
     @Query("UPDATE jellyfin_media SET isFavorite = :value WHERE id IN (:ids)")
@@ -980,22 +1005,31 @@ data class PremiereDateMsRow(
     val premiereDateMs: Long
 )
 
+/** Proyección mínima para preservar el estado de favorito y su timestamp sin cargar la fila entera. */
+data class FavoriteStateRow(
+    val id: String,
+    val isFavorite: Boolean,
+    val favoritedAtMs: Long?
+)
+
 /**
  * Evita que un ítem que llega **sin** fechas (`lastPlayedTicks`, `dateCreatedMs`, `premiereDateMs`),
  * sin duración o sin estado de favorito del servidor borre los datos ya guardados en Room:
  * `insertOrUpdateAll` es un REPLACE, así que un `0`, `null` o `isFavorite = false` pisaría el valor real.
  *
- * Solo copia datos que **ya existían**: nunca inventa nuevos. Los ids se consultan en bloques
- * para no acercarse al límite de variables de SQLite (999).
+ * También preserva `favoritedAtMs` para favoritos ya conocidos y asigna `nowMs` cuando un ítem
+ * pasa a estar marcado como favorito por primera vez.
+ *
+ * Los ids se consultan en bloques para no acercarse al límite de variables de SQLite (999).
  */
 internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
-    items: List<JellyfinMediaEntity>
+    items: List<JellyfinMediaEntity>,
+    nowMs: Long = System.currentTimeMillis()
 ): List<JellyfinMediaEntity> {
     if (items.isEmpty()) return items
 
     val undated = items.filter { it.lastPlayedTicks <= 0L }
     val missingRuntime = items.filter { (it.runTimeTicks ?: 0L) <= 0L }
-    val unfavorited = items.filter { !it.isFavorite }
     val missingDateCreated = items.filter { (it.dateCreatedMs ?: 0L) <= 0L }
     val missingPremiereDate = items.filter { it.premiereDateMs == null || it.premiereDateMs == 0L }
 
@@ -1013,11 +1047,9 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
         }
     }
 
-    val knownFavs = HashSet<String>()
-    if (unfavorited.isNotEmpty()) {
-        unfavorited.map { it.id }.distinct().chunked(MAX_SQL_IDS_PER_QUERY).forEach { batch ->
-            knownFavs.addAll(getKnownFavoriteIds(batch))
-        }
+    val knownFavStates = HashMap<String, FavoriteStateRow>()
+    items.map { it.id }.distinct().chunked(MAX_SQL_IDS_PER_QUERY).forEach { batch ->
+        getKnownFavoriteStates(batch).forEach { knownFavStates[it.id] = it }
     }
 
     val knownDateCreated = HashMap<String, Long>()
@@ -1034,10 +1066,6 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
         }
     }
 
-    if (known.isEmpty() && knownRuntimes.isEmpty() && knownFavs.isEmpty() && knownDateCreated.isEmpty() && knownPremiereDate.isEmpty()) {
-        return items
-    }
-
     return items.map { item ->
         var updated = item
         val saved = known[item.id]
@@ -1048,8 +1076,18 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
         if ((item.runTimeTicks ?: 0L) <= 0L && savedRuntime != null && savedRuntime > 0L) {
             updated = updated.copy(runTimeTicks = savedRuntime)
         }
-        if (!item.isFavorite && knownFavs.contains(item.id)) {
-            updated = updated.copy(isFavorite = true)
+        val savedFav = knownFavStates[item.id]
+        if (item.isFavorite) {
+            val resolvedFavAt = item.favoritedAtMs
+                ?: if (savedFav != null) savedFav.favoritedAtMs else nowMs
+            if (resolvedFavAt != updated.favoritedAtMs) {
+                updated = updated.copy(favoritedAtMs = resolvedFavAt)
+            }
+        } else if (savedFav != null) {
+            updated = updated.copy(
+                isFavorite = true,
+                favoritedAtMs = item.favoritedAtMs ?: savedFav.favoritedAtMs
+            )
         }
         val savedCreated = knownDateCreated[item.id]
         if ((item.dateCreatedMs ?: 0L) <= 0L && savedCreated != null && savedCreated > 0L) {
@@ -1065,7 +1103,8 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
 
 /** Variante de un solo ítem, para los sitios que guardan de uno en uno. */
 internal suspend fun JellyfinDao.preserveKnownLastPlayedDate(
-    item: JellyfinMediaEntity
-): JellyfinMediaEntity = preserveKnownLastPlayedDates(listOf(item)).first()
+    item: JellyfinMediaEntity,
+    nowMs: Long = System.currentTimeMillis()
+): JellyfinMediaEntity = preserveKnownLastPlayedDates(listOf(item), nowMs = nowMs).first()
 
 private const val MAX_SQL_IDS_PER_QUERY = 500

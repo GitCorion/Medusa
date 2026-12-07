@@ -11,8 +11,13 @@ import tv.medusa.app.data.local.db.JellyfinMediaEntity
 import tv.medusa.app.data.local.db.LibraryStats
 import tv.medusa.app.data.local.db.TmdbVoteCacheDao
 import tv.medusa.app.data.remote.jellyfin.JellyfinItemDto
+import tv.medusa.app.data.remote.jellyfin.JellyfinPersonDto
+import tv.medusa.app.data.remote.tmdb.TmdbCreditsResponse
 import tv.medusa.app.data.remote.tmdb.TmdbItemDto
 import tv.medusa.app.data.remote.tmdb.TmdbMovieDetailDto
+import tv.medusa.app.data.remote.tmdb.TmdbPersonCombinedCreditsResponse
+import tv.medusa.app.data.remote.tmdb.TmdbPersonDetailDto
+import tv.medusa.app.data.remote.tmdb.TmdbPersonSearchDto
 import tv.medusa.app.data.remote.tmdb.TmdbTvDetailDto
 import tv.medusa.app.data.remote.trakt.TraktMediaDto
 import tv.medusa.app.data.remote.trakt.TraktUserDto
@@ -240,6 +245,24 @@ class MediaRepository(
     suspend fun getNextUpEpisode(serverUrl: String, userId: String, token: String, seriesId: String): EpisodeItem? =
         jellyfinRemote.getNextUpEpisode(serverUrl, userId, token, seriesId)
 
+    suspend fun getItemPeople(serverUrl: String, userId: String, token: String, itemId: String): List<JellyfinPersonDto> =
+        jellyfinRemote.getItemPeople(serverUrl, userId, token, itemId)
+
+    suspend fun searchJellyfinPersons(serverUrl: String, userId: String, token: String, query: String, limit: Int = 20): List<JellyfinItemDto> =
+        jellyfinRemote.searchPersons(serverUrl, userId, token, query, limit)
+
+    suspend fun getItemsByPerson(serverUrl: String, userId: String, token: String, personId: String, limit: Int = 50): List<JellyfinMediaEntity> =
+        jellyfinRemote.getItemsByPerson(serverUrl, userId, token, personId, limit)
+
+    suspend fun getJellyfinPersonDetail(serverUrl: String, userId: String, token: String, personId: String): JellyfinItemDto? =
+        jellyfinRemote.getPersonDetailRemote(serverUrl, userId, token, personId)
+
+    suspend fun getFavoritePersonsRemote(serverUrl: String, userId: String, token: String): Result<List<JellyfinItemDto>> =
+        jellyfinRemote.getFavoritePersons(serverUrl, userId, token)
+
+    suspend fun togglePersonFavoriteRemote(serverUrl: String, userId: String, token: String, personId: String, makeFavorite: Boolean): Result<Boolean> =
+        jellyfinRemote.togglePersonFavoriteRemote(serverUrl, userId, token, personId, makeFavorite)
+
     // =========================================================================
     // TMDB
     // =========================================================================
@@ -316,6 +339,18 @@ class MediaRepository(
         withoutGenres: String? = null,
         maxPages: Int = 3
     ): Result<List<TmdbItemDto>> = tmdb.getTmdbSeasonalDiscover(apiKey, withKeywords, withGenres, withoutGenres, maxPages)
+
+    suspend fun getTmdbCredits(apiKey: String, tmdbId: Long, isTv: Boolean): TmdbCreditsResponse? =
+        tmdb.getCredits(apiKey, tmdbId, isTv)
+
+    suspend fun searchTmdbPeople(apiKey: String, query: String): List<TmdbPersonSearchDto> =
+        tmdb.searchPeople(apiKey, query)
+
+    suspend fun getTmdbPersonDetails(apiKey: String, personId: Long): TmdbPersonDetailDto? =
+        tmdb.getPersonDetails(apiKey, personId)
+
+    suspend fun getTmdbPersonCombinedCredits(apiKey: String, personId: Long): TmdbPersonCombinedCreditsResponse? =
+        tmdb.getPersonCombinedCredits(apiKey, personId)
 
     // =========================================================================
     // TRAKT

@@ -1,5 +1,6 @@
 package tv.medusa.app.domain.usecase
 
+import tv.medusa.app.data.local.db.FavoriteStateRow
 import tv.medusa.app.data.local.db.JellyfinDao
 import tv.medusa.app.data.local.db.JellyfinMediaEntity
 import tv.medusa.app.data.local.db.LastPlayedTicksRow
@@ -28,7 +29,7 @@ class FakeJellyfinDao : JellyfinDao {
     }
 
     override suspend fun insertOrUpdateAll(items: List<JellyfinMediaEntity>) {
-        localDb.addAll(items)
+        items.forEach { insertOrUpdate(it) }
     }
 
     override fun getAllItems(): Flow<List<JellyfinMediaEntity>> = flowOf(localDb)
@@ -181,17 +182,40 @@ class FakeJellyfinDao : JellyfinDao {
         )
     )
 
-    override suspend fun getFavorites(): List<JellyfinMediaEntity> = localDb.filter { it.isFavorite }
+    override suspend fun getFavorites(): List<JellyfinMediaEntity> = localDb
+        .filter { it.isFavorite }
+        .sortedWith(
+            compareByDescending<JellyfinMediaEntity> { it.favoritedAtMs ?: 0L }
+                .thenByDescending { it.dateCreatedMs ?: 0L }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+        )
 
-    override fun getFavoritesFlow(): Flow<List<JellyfinMediaEntity>> = flowOf(localDb.filter { it.isFavorite })
+    override fun getFavoritesFlow(): Flow<List<JellyfinMediaEntity>> = flowOf(
+        localDb.filter { it.isFavorite }.sortedWith(
+            compareByDescending<JellyfinMediaEntity> { it.favoritedAtMs ?: 0L }
+                .thenByDescending { it.dateCreatedMs ?: 0L }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+        )
+    )
 
-    override suspend fun updateFavoriteStatus(itemId: String, isFavorite: Boolean) {
+    override suspend fun updateFavoriteStatus(itemId: String, isFavorite: Boolean, favoritedAtMs: Long?) {
         val item = getItemById(itemId) ?: return
-        insertOrUpdate(item.copy(isFavorite = isFavorite))
+        insertOrUpdate(item.copy(isFavorite = isFavorite, favoritedAtMs = favoritedAtMs))
+    }
+
+    override suspend fun markFavoritePreservingTimestamp(itemId: String, favoritedAtMs: Long) {
+        val item = getItemById(itemId) ?: return
+        val nextTimestamp = if (item.isFavorite) item.favoritedAtMs else (item.favoritedAtMs ?: favoritedAtMs)
+        insertOrUpdate(item.copy(isFavorite = true, favoritedAtMs = nextTimestamp))
+    }
+
+    override suspend fun clearFavoriteStatusForIds(ids: List<String>) {
+        val idSet = ids.toSet()
+        localDb.replaceAll { if (it.id in idSet) it.copy(isFavorite = false, favoritedAtMs = null) else it }
     }
 
     override suspend fun clearAllFavoriteFlags() {
-        localDb.replaceAll { it.copy(isFavorite = false) }
+        localDb.replaceAll { it.copy(isFavorite = false, favoritedAtMs = null) }
     }
 
     override suspend fun updateFavoriteStatusForIds(ids: List<String>, value: Boolean) {
@@ -381,6 +405,13 @@ class FakeJellyfinDao : JellyfinDao {
 
     override suspend fun getKnownFavoriteIds(ids: Collection<String>): List<String> =
         localDb.filter { it.id in ids && it.isFavorite }.map { it.id }
+
+    override suspend fun getKnownFavoriteStates(ids: Collection<String>): List<FavoriteStateRow> =
+        localDb.filter { it.id in ids && it.isFavorite }
+            .map { FavoriteStateRow(id = it.id, isFavorite = it.isFavorite, favoritedAtMs = it.favoritedAtMs) }
+
+    override suspend fun getAllFavoriteIds(): List<String> =
+        localDb.filter { it.isFavorite }.map { it.id }
 
     override suspend fun getKnownLastPlayedTicks(ids: Collection<String>): List<LastPlayedTicksRow> =
         localDb.filter { it.id in ids && it.lastPlayedTicks > 0L }

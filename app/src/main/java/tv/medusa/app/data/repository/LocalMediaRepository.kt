@@ -491,6 +491,7 @@ class LocalMediaRepository(
             isPlayed = unplayedCount == 0 && playedCount > 0,
             playbackPositionTicks = 0L,
             isFavorite = entity.isFavorite,
+            favoritedAtMs = entity.favoritedAtMs,
             seriesId = null,
             seriesName = null,
             seriesPrimaryImageTag = null,
@@ -815,11 +816,16 @@ fun List<JellyfinMediaEntity>.deduplicateMediaEntities(): List<JellyfinMediaEnti
         val primaryItem = duplicates.firstOrNull { it.isPlayed || it.playbackPositionTicks > 0 }
             ?: cleanTitleItem
 
+        val bestFav = duplicates.any { it.isFavorite }
+        val latestFavoritedAt = duplicates.mapNotNull { it.favoritedAtMs }.maxOrNull() ?: cleanTitleItem.favoritedAtMs
+
         result.add(
             cleanTitleItem.copy(
                 id = primaryItem.id,
                 isPlayed = bestPlayed,
                 playbackPositionTicks = maxTicks,
+                isFavorite = bestFav || cleanTitleItem.isFavorite,
+                favoritedAtMs = latestFavoritedAt,
                 totalItemCount = bestTotal,
                 unplayedItemCount = bestUnplayed,
                 overview = cleanTitleItem.overview ?: duplicates.firstNotNullOfOrNull { it.overview },

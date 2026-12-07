@@ -46,6 +46,7 @@ object MediaItemSnapshotCodec {
             appendField(sb, item.premiereDateMs?.toString())
             appendField(sb, item.dateCreatedMs?.toString())
             appendField(sb, item.runTimeTicks?.toString())
+            appendField(sb, item.favoritedAtMs?.toString())
         }
         return sb.toString()
     }
@@ -81,7 +82,8 @@ object MediaItemSnapshotCodec {
                     seriesName = f[18].ifBlank { null },
                     premiereDateMs = f.getOrNull(19)?.toLongOrNull(),
                     dateCreatedMs = f.getOrNull(20)?.toLongOrNull(),
-                    runTimeTicks = f.getOrNull(21)?.toLongOrNull()
+                    runTimeTicks = f.getOrNull(21)?.toLongOrNull(),
+                    favoritedAtMs = f.getOrNull(22)?.toLongOrNull()
                 )
             )
         }
