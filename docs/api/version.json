@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000204,
-  "versionName": "2.6.1",
+  "versionCode": 1000205,
+  "versionName": "2.6.2",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Mejorado\n\n- **Tamaño y ergonomía del reparto en fichas (`DetailScreen`, `PersonCastCard`)**: sustituidas las tarjetas 2:3 de tamaño póster por avatares circulares compactos (`84.dp` dentro de celdas de `108.dp`) para distinguir visualmente personas de películas/series y dejar más espacio a las recomendaciones.\n\n### Corregido\n\n- **Filmografía en ficha de persona (`PersonRepository`, `JellyfinMediaRemoteRepository`, `TmdbRepository`, `JellyfinApiService`)**: añadido fallback directo a TMDB cuando el proxy del servidor no soporta endpoints de personas, búsqueda en `Users/{userId}/Items` por `PersonIds` y por nombre (`Persons`, incluyendo resolución de episodios a su serie padre) y garantía mínima con la ficha de origen cuando se accede desde una película o serie.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.1/Medusa.apk",
-  "apkSha256": "27a256ede10d9170534935f5166c63a497f886b9c83eded42a7f1c9b455c472b",
+  "releaseNotes": "### Corregido\n\n- **Navegación fluida entre fichas y personas (`DetailViewModel`, `DetailScreen`, `PersonViewModel`, `PersonScreen`, `PersonRepository`, `MediaCaches`)**: evitada la recarga destructiva de `DetailUiState`/`PersonUiState` al volver atrás si el mismo elemento ya está cargado, añadida caché TTL para `getPersonDetail`, `getSeriesStatus`, `/Medusa/Capabilities` y `audioLanguagePreference`, paralelizada la carga de versiones y corregido el `FocusRelatedWarning` al inicializar el foco tras `onGloballyPositioned`.\n- **Series vacías y falsos positivos en biblioteca (`FilterToLibraryUseCase`, `JellyfinDao`, `LocalMediaRepository`, `JellyfinApiService`, `JellyfinMediaRemoteRepository`, `GetSeasonalFeedUseCase`)**: excluidas las series sin capítulos reales (`totalItemCount <= 0` y `IsMissing=false` en temporadas/episodios/personas), bloqueado el lanzamiento del reproductor sobre un `seriesId` sin capítulos, acotado el fallback N+1 de SQLite mediante cruce por lotes de `title`/`originalTitle` y endurecida la validación `isPlausibleTitle` frente a spin-offs y títulos cortos.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.2/Medusa.apk",
+  "apkSha256": "ec7dce654c5f0560bbd1c003791df3c534584580e825552965aab88018c74278",
   "signatures": []
 }
