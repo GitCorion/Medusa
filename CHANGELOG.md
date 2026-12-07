@@ -10,6 +10,19 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-07
+
+### Añadido
+
+- **Personas en fichas, buscador y favoritos (`PersonRepository`, `PersonScreen`, `PersonCard`, `DetailScreen`, `SearchScreen`, `FavoritesScreen`)**:
+  - Nueva sección **Reparto y equipo** en las fichas (`DetailScreen`) con tarjetas de retrato, roles y acceso directo a la nueva ficha completa de persona (`person/{personKey}`) con biografía expandible, botón **Añadir a favoritos / En favoritos**, títulos disponibles en tu biblioteca y filmografía destacada.
+  - Búsqueda de personas en paralelo desde `SearchScreen` (TMDB, Jellyfin `/Persons` y favoritos locales) mediante carrusel horizontal compacto (`PersonCompactCard`) conectado por D-pad entre el teclado y la cuadrícula de resultados.
+  - Nuevo filtro **Personas** en `FavoritesScreen` (`FormatFilterBar`), persistencia en Room (`favorite_people`, `AppDatabase` v26 / `MIGRATION_25_26`), sincronización híbrida con Jellyfin (`IncludeItemTypes=Person`) y menú contextual por pulsación larga (`PersonContextMenuDialog`).
+
+### Corregido
+
+- **Ordenación por añadido en Favoritos (`FavoritesScreen`, `CatalogSortOption`, `JellyfinDao`, `AppDatabase`)**: introducido `favoritedAtMs` (`AppDatabase` v25 / `MIGRATION_24_25`) y `CatalogSortOption.FAVORITE_ADDED_DESC` para ordenar Favoritos (títulos y personas) por la fecha en que se añaden a Favoritos en lugar de `DateCreated` (fecha de alta en la librería), preservando los timestamps existentes durante las sincronizaciones de biblioteca.
+
 ## [2.5.23] - 2026-12-06
 - **Series existentes con episodios nuevos arriba en *Añadido recientemente*** (`JellyfinDao`, `LocalMediaRepository`, `JellyfinMediaRemoteRepository`, `MediaCaches`): incorporada la fecha `DateCreated` del episodio más reciente por serie tanto en las consultas remotas (`fetchLatest`) como en las locales de Room (`getLatestLocal`, `getLatestLocalRestricted`) y en el cache en memoria, evitando que series como *SAS Rogue Heroes* queden desplazadas por su `Series.DateCreated` original al reiniciar o recargar.
 - **Auto-reconciliación de `allowed_media_ids`** (`MediaSyncRepository`): en cambios incrementales de episodios se permite también la serie padre y en el sync delta se corrige automáticamente cualquier desfase previo (`allowedCount != count`) heredado de versiones anteriores.
