@@ -10,6 +10,16 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-07
+
+### Mejorado
+
+- **Tamaño y ergonomía del reparto en fichas (`DetailScreen`, `PersonCastCard`)**: sustituidas las tarjetas 2:3 de tamaño póster por avatares circulares compactos (`84.dp` dentro de celdas de `108.dp`) para distinguir visualmente personas de películas/series y dejar más espacio a las recomendaciones.
+
+### Corregido
+
+- **Filmografía en ficha de persona (`PersonRepository`, `JellyfinMediaRemoteRepository`, `TmdbRepository`, `JellyfinApiService`)**: añadido fallback directo a TMDB cuando el proxy del servidor no soporta endpoints de personas, búsqueda en `Users/{userId}/Items` por `PersonIds` y por nombre (`Persons`, incluyendo resolución de episodios a su serie padre) y garantía mínima con la ficha de origen cuando se accede desde una película o serie.
+
 ## [2.6.0] - 2026-12-07
 
 ### Añadido
