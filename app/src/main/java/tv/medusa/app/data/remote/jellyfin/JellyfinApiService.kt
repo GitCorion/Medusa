@@ -132,6 +132,7 @@ interface JellyfinApiService {
         @Header("Authorization") authHeader: String,
         @Path("seriesId") seriesId: String,
         @Query("UserId") userId: String,
+        @Query("IsMissing") isMissing: Boolean? = false,
         @Query("Fields") fields: String = "ItemCounts,PrimaryImageTag,Overview,UserData,RecursiveItemCount"
     ): JellyfinItemsResponse
 
@@ -142,6 +143,7 @@ interface JellyfinApiService {
         @Query("UserId") userId: String,
         @Query("SeasonId") seasonId: String? = null,
         @Query("Season") seasonNumber: Int? = null,
+        @Query("IsMissing") isMissing: Boolean? = false,
         @Query("Fields") fields: String = "Overview,PrimaryImageTag,UserData,IndexNumber,ParentIndexNumber,RunTimeTicks,SeriesPrimaryImageTag",
         @Query("Limit") limit: Int? = null
     ): JellyfinItemsResponse
@@ -258,6 +260,7 @@ interface JellyfinApiService {
         @Query("PersonIds") personIds: String? = null,
         @Query("Persons") persons: String? = null,
         @Query("Recursive") recursive: Boolean = true,
+        @Query("IsMissing") isMissing: Boolean? = false,
         @Query(value = "IncludeItemTypes", encoded = true) includeItemTypes: String = "Movie,Series,Episode",
         @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,ItemCounts,RecursiveItemCount,DateCreated,PremiereDate",
         @Query("SortBy") sortBy: String = "PremiereDate,SortName",

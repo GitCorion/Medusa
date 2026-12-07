@@ -384,7 +384,7 @@ class LocalMediaRepository(
                 false -> jellyfinDao.findMovieByTmdbOrImdb(tmdbId, imdbId)
                 null -> jellyfinDao.findByTmdbOrImdb(tmdbId, imdbId)
             }
-            if (matchedById != null) {
+            if (matchedById != null && !(matchedById.type.equals("Series", ignoreCase = true) && matchedById.totalItemCount != null && matchedById.totalItemCount <= 0)) {
                 return matchedById
             }
         }
@@ -398,6 +398,9 @@ class LocalMediaRepository(
 
             fun isCandidateAcceptable(candidate: JellyfinMediaEntity?): Boolean {
                 if (candidate == null) return false
+                if (candidate.type.equals("Series", ignoreCase = true) && candidate.totalItemCount != null && candidate.totalItemCount <= 0) {
+                    return false
+                }
                 if (isTv != null) {
                     val matchesType = when (isTv) {
                         true -> candidate.type.equals("Series", ignoreCase = true) || candidate.type.equals("Episode", ignoreCase = true)

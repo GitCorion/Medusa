@@ -98,7 +98,7 @@ class FilterToLibraryUseCase(
         val byTmdbId: Map<String, List<JellyfinMediaEntity>> = runCatching {
             mediaRepository.findLocalByTmdbIds(parsed.map { it.tmdbId }.distinct())
         }.getOrDefault(emptyList())
-            .filter { !it.tmdbId.isNullOrBlank() }
+            .filter { !it.tmdbId.isNullOrBlank() && isPlayableLibraryCandidate(it) }
             .groupBy { it.tmdbId!! }
 
         // 2. Fallback por título también por lotes: cubre bibliotecas sin TMDB ID sin hacer
@@ -108,16 +108,28 @@ class FilterToLibraryUseCase(
         }
         val titlesToQuery = unmatchedForTitle.flatMap { listOfNotNull(it.title, it.originalTitle) }.distinct()
         val byTitle: Map<String, List<JellyfinMediaEntity>> = if (titlesToQuery.isNotEmpty()) {
-            runCatching {
+            val matchedRows = runCatching {
                 mediaRepository.findLocalByTitles(titlesToQuery)
-            }.getOrDefault(emptyList()).groupBy { normalizeTitle(it.title) }
+            }.getOrDefault(emptyList())
+                .filter(::isPlayableLibraryCandidate)
+            buildMap<String, MutableList<JellyfinMediaEntity>> {
+                for (row in matchedRows) {
+                    getOrPut(normalizeTitle(row.title)) { mutableListOf() }.add(row)
+                    row.originalTitle?.takeIf { it.isNotBlank() }?.let { orig ->
+                        val normOrig = normalizeTitle(orig)
+                        if (normOrig != normalizeTitle(row.title)) {
+                            getOrPut(normOrig) { mutableListOf() }.add(row)
+                        }
+                    }
+                }
+            }
         } else {
             emptyMap()
         }
 
-        // El fallback individual (fuzzy incluido) solo se usa en listas pequeñas de la UI.
-        // Para el catálogo completo del indexador sería miles de queries: ahí manda el lote.
-        val allowPerItemFallback = tmdbItems.size <= 500
+        // El fallback individual (fuzzy incluido) se limita a lotes pequeños (<= 25 ítems) para
+        // evitar cientos de escaneos LIKE por pantalla en fichas de persona o catálogos grandes.
+        val allowPerItemFallback = tmdbItems.size <= 25
 
         val seenIds = mutableSetOf<String>()
         val results = mutableListOf<TmdbMatch>()
@@ -130,13 +142,14 @@ class FilterToLibraryUseCase(
             // NO se descarta por discrepancia de texto del título para no romper títulos traducidos
             // (ej. "The Odyssey" en Jellyfin vs "La Odisea" en TMDB).
             val typed = byTmdbId[p.tmdbId]
-                ?.firstOrNull { matchesType(it, p.isTv) }
+                ?.firstOrNull { matchesType(it, p.isTv) && isPlayableLibraryCandidate(it) }
             var entity = typed
 
             // Helper para validar si un candidato de fallback por título es admisible:
             // Si el candidato local ya tiene un tmdbId asignado y este difiere del que buscamos,
             // es una obra distinta en TMDB y NO debe emparejarse jamás.
             fun isFallbackCandidateValid(candidate: JellyfinMediaEntity, queryTitle: String): Boolean {
+                if (!isPlayableLibraryCandidate(candidate)) return false
                 if (!matchesType(candidate, p.isTv)) return false
                 val hasConflictingTmdb = !candidate.tmdbId.isNullOrBlank() && candidate.tmdbId != p.tmdbId
                 if (hasConflictingTmdb) return false
@@ -184,13 +197,19 @@ class FilterToLibraryUseCase(
 
             // 4. Un episodio se resuelve a su serie padre para pintar la tarjeta correcta.
             if (entity.type.equals("Episode", ignoreCase = true)) {
-                entity = mediaRepository.findLocal(
+                val resolvedParent = mediaRepository.findLocal(
                     tmdbId = p.tmdbId,
                     imdbId = null,
                     title = p.title,
                     year = p.year,
                     isTv = true
-                ) ?: entity
+                )
+                if (resolvedParent != null) {
+                    if (!isPlayableLibraryCandidate(resolvedParent)) continue
+                    entity = resolvedParent
+                }
+            } else if (!isPlayableLibraryCandidate(entity)) {
+                continue
             }
 
             if (!seenIds.add(entity.id)) continue
@@ -232,14 +251,21 @@ class FilterToLibraryUseCase(
                 entity.type.equals("BoxSet", ignoreCase = true)
         }
 
+    private fun isPlayableLibraryCandidate(entity: JellyfinMediaEntity): Boolean =
+        !(entity.type.equals("Series", ignoreCase = true) && entity.totalItemCount != null && entity.totalItemCount <= 0)
+
     private fun isPlausibleTitle(query: String, entity: JellyfinMediaEntity): Boolean {
         val cleanQuery = query.trim().lowercase().replace(Regex("[^a-z0-9]"), "")
-        if (cleanQuery.isEmpty()) return true
+        if (cleanQuery.isEmpty()) return false
         val cleanMatched = entity.title.trim().lowercase().replace(Regex("[^a-z0-9]"), "")
         val cleanOrig = (entity.originalTitle ?: "").trim().lowercase().replace(Regex("[^a-z0-9]"), "")
-        return cleanMatched.contains(cleanQuery) || cleanQuery.contains(cleanMatched) ||
-            (cleanOrig.isNotEmpty() &&
-                (cleanOrig.contains(cleanQuery) || cleanQuery.contains(cleanOrig)))
+        if (cleanQuery == cleanMatched || (cleanOrig.isNotEmpty() && cleanQuery == cleanOrig)) {
+            return true
+        }
+        // Solo permitir sufijo en el título local cuando la consulta tiene señal suficiente (>= 6 caracteres),
+        // evitando falsos positivos por palabras cortas o spin-offs ("La Serie: Subtítulo").
+        return cleanQuery.length >= 6 &&
+            (cleanMatched.startsWith(cleanQuery) || (cleanOrig.isNotEmpty() && cleanOrig.startsWith(cleanQuery)))
     }
 
     private fun normalizeTitle(title: String): String = title.trim().lowercase()

@@ -434,13 +434,16 @@ class TmdbRepository(
         jellyfinStatus: String?
     ): SeriesStatus {
         if (tmdbId != null && (tmdbApiKey.isNotBlank() || useServerProxy())) {
+            MediaCaches.tmdbSeriesStatusCache.get(tmdbId)?.let { return it }
             val tmdbStatus = runCatching {
                 val tmdbApi = tmdbService()
                 val detail = tmdbApi.getTvDetails(seriesId = tmdbId, apiKey = effectiveApiKey(tmdbApiKey))
                 detail.status
             }.getOrNull()
             if (!tmdbStatus.isNullOrBlank()) {
-                return SeriesStatus.from(tmdbStatus = tmdbStatus, jellyfinStatus = jellyfinStatus)
+                val resolved = SeriesStatus.from(tmdbStatus = tmdbStatus, jellyfinStatus = jellyfinStatus)
+                MediaCaches.tmdbSeriesStatusCache.put(tmdbId, resolved)
+                return resolved
             }
         }
         return SeriesStatus.from(tmdbStatus = null, jellyfinStatus = jellyfinStatus)

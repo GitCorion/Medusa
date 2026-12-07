@@ -369,7 +369,8 @@ class GetSeasonalFeedUseCase @Inject constructor(
         }
         val cleanGenres = genreTerms.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
         val cleanTitles = titleTerms.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
-        val restriction = if (restricted) " AND jm.id IN (SELECT mediaId FROM allowed_media_ids)" else ""
+        val emptySeriesExclusion = " AND NOT (jm.type = 'Series' AND jm.totalItemCount IS NOT NULL AND jm.totalItemCount <= 0)"
+        val restriction = (if (restricted) " AND jm.id IN (SELECT mediaId FROM allowed_media_ids)" else "") + emptySeriesExclusion
         val projection = """
             jm.id, jm.title, NULL AS originalTitle, jm.type,
             NULL AS tmdbId, NULL AS imdbId, NULL AS tvdbId, NULL AS overview,

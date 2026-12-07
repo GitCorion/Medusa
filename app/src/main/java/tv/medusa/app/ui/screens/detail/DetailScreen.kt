@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -142,6 +143,7 @@ fun DetailScreen(
 ) {
     var isShowingTrailer by remember { mutableStateOf(false) }
     var isLaunchingPlayer by remember { mutableStateOf(false) }
+    var returnedFromPlayer by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -178,6 +180,7 @@ fun DetailScreen(
     var contextMenuSeason by remember { mutableStateOf<SeasonItem?>(null) }
     var contextMenuPerson by remember { mutableStateOf<PersonSummary?>(null) }
     var hasAnyFocus by remember { mutableStateOf(false) }
+    var isPlayButtonAttached by remember { mutableStateOf(false) }
 
     // Al volver del reproductor la pantalla puede quedar sin foco visible hasta moverse.
     var resumeTick by remember { mutableStateOf(0) }
@@ -190,10 +193,18 @@ fun DetailScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(resumeTick) {
+        if (resumeTick > 0 && returnedFromPlayer) {
+            returnedFromPlayer = false
+            isLaunchingPlayer = false
+            viewModel.refreshPlaybackState()
+        }
+    }
+
     // No usar todo `uiState` como clave: cada metadato que llega robaba el foco al episodio.
     val episodeSignature = (uiState as? DetailUiState.Success)
         ?.episodes?.joinToString { it.id }?.hashCode() ?: 0
-    LaunchedEffect(lastPlayedEpisodeId, episodeSignature, resumeTick) {
+    LaunchedEffect(lastPlayedEpisodeId, episodeSignature, resumeTick, isPlayButtonAttached) {
         if (uiState is DetailUiState.Success) {
             val success = uiState as DetailUiState.Success
             val targetEpisodeIndex = if (lastPlayedEpisodeId != null) {
@@ -206,14 +217,9 @@ fun DetailScreen(
                     episodesLazyListState.scrollToItem(targetEpisodeIndex)
                     episodeFocusRequester.requestFocus()
                 }
-            } else if (!hasAnyFocus) {
-                // El botón puede no estar compuesto en el primer frame: reintenta antes de rendirse.
-                repeat(6) {
-                    if (runCatching { playButtonFocusRequester.requestFocus() }.isSuccess) {
-                        return@LaunchedEffect
-                    }
-                    delay(80)
-                }
+            } else if (!hasAnyFocus && isPlayButtonAttached) {
+                delay(60)
+                runCatching { playButtonFocusRequester.requestFocus() }
             }
         }
     }
@@ -254,7 +260,7 @@ fun DetailScreen(
                         val errFocusContent = currentFocusContentColor(isMonochrome)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
-                                onClick = { viewModel.loadDetail(itemId) },
+                                onClick = { viewModel.loadDetail(itemId, forceRefresh = true) },
                                 colors = ButtonDefaults.colors(
                                     containerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised,
                                     contentColor = TextPrimary,
@@ -658,6 +664,7 @@ fun DetailScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     // 1. Master Film Trigger (Gatillo Principal de Proyección)
+                                    val canPlaySeries = !isTvSeries || state.episodes.isNotEmpty()
                                     MasterFilmTrigger(
                                         label = playLabel,
                                         technicalSpec = null,
@@ -666,8 +673,18 @@ fun DetailScreen(
                                         focusContentColor = focusContent,
                                         focusRequester = playButtonFocusRequester,
                                         buttonStyle = state.buttonStyle,
+                                        modifier = Modifier.onGloballyPositioned { isPlayButtonAttached = true },
                                         onClick = {
+                                            if (!canPlaySeries) {
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.detail_no_episodes),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                                return@MasterFilmTrigger
+                                            }
                                             isLaunchingPlayer = true
+                                            returnedFromPlayer = true
                                             if (isTvSeries && state.nextUpEpisode != null) {
                                                 lastPlayedEpisodeId = state.nextUpEpisode.id
                                             }
@@ -1253,12 +1270,14 @@ fun DetailScreen(
                         focusContent = focusContent,
                         onPlay = {
                             isLaunchingPlayer = true
+                            returnedFromPlayer = true
                             lastPlayedEpisodeId = latestEp.id
                             onPlay(latestEp.id, state.selectedEpisodeVersions[latestEp.id])
                         },
                         onPlayFromBeginning = {
                             viewModel.clearEpisodeProgress(latestEp)
                             isLaunchingPlayer = true
+                            returnedFromPlayer = true
                             lastPlayedEpisodeId = latestEp.id
                             onPlay(latestEp.id, state.selectedEpisodeVersions[latestEp.id])
                         },
@@ -1283,6 +1302,7 @@ fun DetailScreen(
                             viewModel.selectEpisodeVersion(modal.episode.id, mediaSourceId)
                             viewModel.dismissEpisodeVersions()
                             isLaunchingPlayer = true
+                            returnedFromPlayer = true
                             lastPlayedEpisodeId = modal.episode.id
                             onPlay(modal.episode.id, mediaSourceId)
                         },

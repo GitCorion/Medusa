@@ -2,6 +2,7 @@ package tv.medusa.app.data.repository
 
 import tv.medusa.app.data.local.db.JellyfinMediaEntity
 import tv.medusa.app.data.remote.tmdb.TmdbItemDto
+import tv.medusa.app.domain.model.SeriesStatus
 import tv.medusa.app.util.SingleFlight
 import java.util.concurrent.ConcurrentHashMap
 
@@ -76,6 +77,7 @@ object MediaCaches {
     val tmdbGenreCache = TtlCache<String, List<TmdbItemDto>>(WEEK_MS)
     val tmdbProviderCache = TtlCache<String, List<TmdbItemDto>>(WEEK_MS)
     val tmdbPopularRegionCache = TtlCache<String, List<TmdbItemDto>>(WEEK_MS)
+    val tmdbSeriesStatusCache = TtlCache<Long, SeriesStatus>(6 * 3600 * 1000L, maxSize = 256)
 
     // Jellyfin remoto
     val serverTopMoviesCache = TtlCache<String, List<JellyfinMediaEntity>>(15 * 60 * 1000L)
@@ -83,6 +85,8 @@ object MediaCaches {
     val serverContinueWatchingCache = TtlCache<String, List<JellyfinMediaEntity>>(3 * 60 * 1000L)
     val serverLatestCache = TtlCache<String, List<JellyfinMediaEntity>>(10 * 60 * 1000L)
     val serverRecentlyPlayedCache = TtlCache<String, List<JellyfinMediaEntity>>(10 * 60 * 1000L)
+    val serverMedusaSupportedCache = TtlCache<String, Boolean>(15 * 60 * 1000L, maxSize = 16)
+    val userPreferredAudioCache = TtlCache<String, List<String>>(15 * 60 * 1000L, maxSize = 16)
 
     /**
      * Última fecha de incorporación de episodio conocida por serie (`seriesId -> epochMs`).
@@ -113,6 +117,8 @@ object MediaCaches {
         serverLatestCache.clear()
         serverTopMoviesCache.clear()
         serverTopSeriesCache.clear()
+        serverMedusaSupportedCache.clear()
+        userPreferredAudioCache.clear()
         seriesLatestEpisodeMs.clear()
     }
 
@@ -124,5 +130,6 @@ object MediaCaches {
         tmdbGenreCache.clear()
         tmdbProviderCache.clear()
         tmdbPopularRegionCache.clear()
+        tmdbSeriesStatusCache.clear()
     }
 }

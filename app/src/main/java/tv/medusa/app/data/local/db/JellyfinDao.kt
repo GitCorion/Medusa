@@ -23,13 +23,13 @@ interface JellyfinDao {
     @Query("SELECT * FROM jellyfin_media WHERE id IN (SELECT mediaId FROM allowed_media_ids)")
     fun getAllItemsRestricted(): Flow<List<JellyfinMediaEntity>>
 
-    @Query("SELECT * FROM jellyfin_media WHERE tmdbId = :tmdbId ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
+    @Query("SELECT * FROM jellyfin_media WHERE tmdbId = :tmdbId AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
     suspend fun findByTmdbId(tmdbId: String): JellyfinMediaEntity?
 
-    @Query("SELECT * FROM jellyfin_media WHERE imdbId = :imdbId ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
+    @Query("SELECT * FROM jellyfin_media WHERE imdbId = :imdbId AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
     suspend fun findByImdbId(imdbId: String): JellyfinMediaEntity?
 
-    @Query("SELECT * FROM jellyfin_media WHERE (:tmdbId IS NOT NULL AND tmdbId = :tmdbId) OR (:imdbId IS NOT NULL AND imdbId = :imdbId) ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
+    @Query("SELECT * FROM jellyfin_media WHERE ((:tmdbId IS NOT NULL AND tmdbId = :tmdbId) OR (:imdbId IS NOT NULL AND imdbId = :imdbId)) AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
     suspend fun findByTmdbOrImdb(tmdbId: String?, imdbId: String?): JellyfinMediaEntity?
 
     /**
@@ -37,23 +37,23 @@ interface JellyfinDao {
      * en vez de una query por título. El llamador debe trocear en bloques &lt; 999 (límite de
      * variables de SQLite).
      */
-    @Query("SELECT * FROM jellyfin_media WHERE tmdbId IN (:tmdbIds)")
+    @Query("SELECT * FROM jellyfin_media WHERE tmdbId IN (:tmdbIds) AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0)")
     suspend fun findByTmdbIds(tmdbIds: List<String>): List<JellyfinMediaEntity>
 
-    /** Fallback por lotes por título normalizado (`titleLower`) para bibliotecas sin TMDB ID. */
-    @Query("SELECT * FROM jellyfin_media WHERE titleLower IN (:titles)")
+    /** Fallback por lotes por título normalizado (`titleLower` / `originalTitleLower`) para bibliotecas sin TMDB ID. */
+    @Query("SELECT * FROM jellyfin_media WHERE (titleLower IN (:titles) OR originalTitleLower IN (:titles)) AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0)")
     suspend fun findByTitles(titles: List<String>): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Series', 'Episode') AND ((:tmdbId IS NOT NULL AND tmdbId = :tmdbId) OR (:imdbId IS NOT NULL AND imdbId = :imdbId)) ORDER BY CASE WHEN type = 'Series' THEN 0 ELSE 1 END LIMIT 1")
+    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Series', 'Episode') AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) AND ((:tmdbId IS NOT NULL AND tmdbId = :tmdbId) OR (:imdbId IS NOT NULL AND imdbId = :imdbId)) ORDER BY CASE WHEN type = 'Series' THEN 0 ELSE 1 END LIMIT 1")
     suspend fun findTvByTmdbOrImdb(tmdbId: String?, imdbId: String?): JellyfinMediaEntity?
 
     @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'BoxSet') AND ((:tmdbId IS NOT NULL AND tmdbId = :tmdbId) OR (:imdbId IS NOT NULL AND imdbId = :imdbId)) LIMIT 1")
     suspend fun findMovieByTmdbOrImdb(tmdbId: String?, imdbId: String?): JellyfinMediaEntity?
 
-    @Query("SELECT * FROM jellyfin_media WHERE (titleLower = LOWER(:title) OR originalTitleLower = LOWER(:title) OR seriesNameLower = LOWER(:title)) AND productionYear = :year ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
+    @Query("SELECT * FROM jellyfin_media WHERE (titleLower = LOWER(:title) OR originalTitleLower = LOWER(:title) OR seriesNameLower = LOWER(:title)) AND productionYear = :year AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
     suspend fun findByTitleAndYear(title: String, year: Int): JellyfinMediaEntity?
 
-    @Query("SELECT * FROM jellyfin_media WHERE titleLower = LOWER(:title) OR originalTitleLower = LOWER(:title) OR seriesNameLower = LOWER(:title) ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
+    @Query("SELECT * FROM jellyfin_media WHERE (titleLower = LOWER(:title) OR originalTitleLower = LOWER(:title) OR seriesNameLower = LOWER(:title)) AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) ORDER BY CASE WHEN type = 'Series' THEN 0 WHEN type = 'Movie' THEN 1 ELSE 2 END LIMIT 1")
     suspend fun findByTitle(title: String): JellyfinMediaEntity?
 
     /**
@@ -68,7 +68,9 @@ interface JellyfinDao {
     @Query(
         """
         SELECT * FROM jellyfin_media
-        WHERE (LOWER(title) LIKE '%' || LOWER(:title) || '%'
+        WHERE type IN ('Movie', 'Series', 'BoxSet')
+          AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0)
+          AND (LOWER(title) LIKE '%' || LOWER(:title) || '%'
             OR LOWER(originalTitle) LIKE '%' || LOWER(:title) || '%'
             OR LOWER(seriesName) LIKE '%' || LOWER(:title) || '%')
           AND (:year IS NULL OR productionYear IS NULL OR ABS(productionYear - :year) <= 1)
@@ -85,7 +87,7 @@ interface JellyfinDao {
     @Query("SELECT * FROM jellyfin_media WHERE seriesId = :seriesId AND type = 'Episode'")
     suspend fun getEpisodesForSeries(seriesId: String): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE (titleLower = LOWER(:title) OR originalTitleLower = LOWER(:title)) AND type = 'Series' LIMIT 1")
+    @Query("SELECT * FROM jellyfin_media WHERE (titleLower = LOWER(:title) OR originalTitleLower = LOWER(:title)) AND type = 'Series' AND (totalItemCount IS NULL OR totalItemCount > 0) LIMIT 1")
     suspend fun getSeriesByTitle(title: String): JellyfinMediaEntity?
 
     @Query(
@@ -93,6 +95,7 @@ interface JellyfinDao {
         SELECT jm.* FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type IN ('Movie', 'Series')
+          AND NOT (jm.type = 'Series' AND jm.totalItemCount IS NOT NULL AND jm.totalItemCount <= 0)
           AND (LOWER(jm.title) LIKE '%' || LOWER(:query) || '%' OR LOWER(jm.originalTitle) LIKE '%' || LOWER(:query) || '%')
         ORDER BY
           (COALESCE(ci.maxScore, 0.0) / (COALESCE(ci.maxScore, 0.0) + 12.0) * COALESCE(jm.communityRating, 6.0) +
@@ -109,6 +112,7 @@ interface JellyfinDao {
         SELECT jm.* FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type IN ('Movie', 'Series')
+          AND NOT (jm.type = 'Series' AND jm.totalItemCount IS NOT NULL AND jm.totalItemCount <= 0)
           AND (LOWER(jm.title) LIKE '%' || LOWER(:query) || '%' OR LOWER(jm.originalTitle) LIKE '%' || LOWER(:query) || '%')
           AND jm.id IN (SELECT mediaId FROM allowed_media_ids)
         ORDER BY
@@ -132,6 +136,7 @@ interface JellyfinDao {
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jellyfin_media_fts MATCH :match
         AND jm.type IN ('Movie', 'Series')
+        AND NOT (jm.type = 'Series' AND jm.totalItemCount IS NOT NULL AND jm.totalItemCount <= 0)
         ORDER BY
           (COALESCE(ci.maxScore, 0.0) / (COALESCE(ci.maxScore, 0.0) + 12.0) * COALESCE(jm.communityRating, 6.0) +
            12.0 / (COALESCE(ci.maxScore, 0.0) + 12.0) * 6.5) DESC,
@@ -152,6 +157,7 @@ interface JellyfinDao {
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jellyfin_media_fts MATCH :match
         AND jm.type IN ('Movie', 'Series')
+        AND NOT (jm.type = 'Series' AND jm.totalItemCount IS NOT NULL AND jm.totalItemCount <= 0)
         AND jm.id IN (SELECT mediaId FROM allowed_media_ids)
         ORDER BY
           (COALESCE(ci.maxScore, 0.0) / (COALESCE(ci.maxScore, 0.0) + 12.0) * COALESCE(jm.communityRating, 6.0) +
@@ -190,16 +196,16 @@ interface JellyfinDao {
     @Query("SELECT * FROM jellyfin_media WHERE type = 'Movie' AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY title ASC")
     suspend fun getMoviesRestricted(): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' ORDER BY title ASC")
+    @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' AND (totalItemCount IS NULL OR totalItemCount > 0) ORDER BY title ASC")
     suspend fun getSeries(): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY title ASC")
+    @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' AND (totalItemCount IS NULL OR totalItemCount > 0) AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY title ASC")
     suspend fun getSeriesRestricted(): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series')")
+    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0)")
     suspend fun getAllCatalog(): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND id IN (SELECT mediaId FROM allowed_media_ids)")
+    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) AND id IN (SELECT mediaId FROM allowed_media_ids)")
     suspend fun getAllCatalogRestricted(): List<JellyfinMediaEntity>
 
     /**
@@ -400,6 +406,7 @@ interface JellyfinDao {
             GROUP BY seriesId
         ) ep ON jm.type = 'Series' AND ep.seriesId = jm.id
         WHERE jm.type IN ('Movie', 'Series')
+          AND NOT (jm.type = 'Series' AND jm.totalItemCount IS NOT NULL AND jm.totalItemCount <= 0)
         ORDER BY MAX(COALESCE(jm.dateCreatedMs, 0), COALESCE(ep.maxEpCreatedMs, 0)) DESC, jm.rowid DESC
         LIMIT :limit
         """
@@ -416,6 +423,7 @@ interface JellyfinDao {
             GROUP BY seriesId
         ) ep ON jm.type = 'Series' AND ep.seriesId = jm.id
         WHERE jm.type IN ('Movie', 'Series')
+          AND NOT (jm.type = 'Series' AND jm.totalItemCount IS NOT NULL AND jm.totalItemCount <= 0)
           AND jm.id IN (SELECT mediaId FROM allowed_media_ids)
         ORDER BY MAX(COALESCE(jm.dateCreatedMs, 0), COALESCE(ep.maxEpCreatedMs, 0)) DESC, jm.rowid DESC
         LIMIT :limit
@@ -431,10 +439,10 @@ interface JellyfinDao {
      * independientemente de cuándo se incorporó al servidor. Es distinto de [getLatestLocal]
      * (añadido recientemente) y de [getTopRatedLocal] (mejor valorado).
      */
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, rowid DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, rowid DESC LIMIT :limit")
     suspend fun getNewReleasesLocal(limit: Int = 20): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, rowid DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE type IN ('Movie', 'Series') AND NOT (type = 'Series' AND totalItemCount IS NOT NULL AND totalItemCount <= 0) AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, rowid DESC LIMIT :limit")
     suspend fun getNewReleasesLocalRestricted(limit: Int = 20): List<JellyfinMediaEntity>
 
     @Query(
@@ -510,6 +518,7 @@ interface JellyfinDao {
         SELECT jm.* FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type = 'Series'
+          AND (jm.totalItemCount IS NULL OR jm.totalItemCount > 0)
           AND (jm.backdropImageTag IS NOT NULL AND jm.backdropImageTag != '')
         ORDER BY
           (COALESCE(ci.maxScore, 0.0) / (COALESCE(ci.maxScore, 0.0) + 12.0) * COALESCE(jm.communityRating, 6.0) +
@@ -527,6 +536,7 @@ interface JellyfinDao {
         SELECT jm.* FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type = 'Series'
+          AND (jm.totalItemCount IS NULL OR jm.totalItemCount > 0)
           AND (jm.backdropImageTag IS NOT NULL AND jm.backdropImageTag != '')
           AND jm.id IN (SELECT mediaId FROM allowed_media_ids)
         ORDER BY
@@ -818,6 +828,7 @@ interface JellyfinDao {
         SELECT jm.* FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type = 'Series'
+          AND (jm.totalItemCount IS NULL OR jm.totalItemCount > 0)
           AND (LOWER(jm.genres) LIKE '%' || LOWER(:genre) || '%' OR LOWER(jm.title) LIKE '%' || LOWER(:genre) || '%')
         ORDER BY
           (COALESCE(ci.maxScore, 0.0) / (COALESCE(ci.maxScore, 0.0) + 12.0) * COALESCE(jm.communityRating, 6.0) +
@@ -834,6 +845,7 @@ interface JellyfinDao {
         SELECT jm.* FROM jellyfin_media jm
         LEFT JOIN (SELECT mediaId, MAX(score) AS maxScore FROM collection_items GROUP BY mediaId) ci ON ci.mediaId = jm.id
         WHERE jm.type = 'Series'
+          AND (jm.totalItemCount IS NULL OR jm.totalItemCount > 0)
           AND (LOWER(jm.genres) LIKE '%' || LOWER(:genre) || '%' OR LOWER(jm.title) LIKE '%' || LOWER(:genre) || '%')
           AND jm.id IN (SELECT mediaId FROM allowed_media_ids)
         ORDER BY
@@ -852,10 +864,10 @@ interface JellyfinDao {
     @Query("SELECT * FROM jellyfin_media WHERE type = 'Movie' AND (LOWER(genres) LIKE '%' || LOWER(:genre) || '%' OR LOWER(title) LIKE '%' || LOWER(:genre) || '%') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, communityRating DESC LIMIT :limit")
     suspend fun getRecentMoviesByGenreRestricted(genre: String, limit: Int = 20): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' AND (LOWER(genres) LIKE '%' || LOWER(:genre) || '%' OR LOWER(title) LIKE '%' || LOWER(:genre) || '%') ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, communityRating DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' AND (totalItemCount IS NULL OR totalItemCount > 0) AND (LOWER(genres) LIKE '%' || LOWER(:genre) || '%' OR LOWER(title) LIKE '%' || LOWER(:genre) || '%') ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, communityRating DESC LIMIT :limit")
     suspend fun getRecentSeriesByGenre(genre: String, limit: Int = 20): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' AND (LOWER(genres) LIKE '%' || LOWER(:genre) || '%' OR LOWER(title) LIKE '%' || LOWER(:genre) || '%') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, communityRating DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE type = 'Series' AND (totalItemCount IS NULL OR totalItemCount > 0) AND (LOWER(genres) LIKE '%' || LOWER(:genre) || '%' OR LOWER(title) LIKE '%' || LOWER(:genre) || '%') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY COALESCE(premiereDateMs, (CAST(COALESCE(productionYear, 1970) AS INTEGER) - 1970) * 31536000000) DESC, communityRating DESC LIMIT :limit")
     suspend fun getRecentSeriesByGenreRestricted(genre: String, limit: Int = 20): List<JellyfinMediaEntity>
 
     @Query("SELECT * FROM jellyfin_media WHERE isFavorite = 1 ORDER BY COALESCE(favoritedAtMs, 0) DESC, COALESCE(dateCreatedMs, 0) DESC, title ASC")

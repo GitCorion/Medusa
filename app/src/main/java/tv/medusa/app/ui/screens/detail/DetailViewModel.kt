@@ -25,6 +25,7 @@ import tv.medusa.app.data.local.UserPreferencesRepository
 import tv.medusa.app.data.local.db.JellyfinDao
 import tv.medusa.app.data.local.db.JellyfinMediaEntity
 import tv.medusa.app.data.local.db.preserveKnownLastPlayedDate
+import tv.medusa.app.data.repository.MediaCaches
 import tv.medusa.app.data.repository.MediaRepository
 import tv.medusa.app.data.repository.PersonRepository
 import tv.medusa.app.domain.model.EpisodeItem
@@ -40,6 +41,7 @@ import tv.medusa.app.util.toOptimizedMediaItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -110,6 +112,8 @@ class DetailViewModel @Inject constructor(
 
     val isMonochrome: StateFlow<Boolean> = userPreferencesRepository.isMonochrome
 
+    private var loadedRequestKey: String? = null
+
     init {
         viewModelScope.launch {
             personRepository.getFavoritePeopleFlow().collect { favs ->
@@ -120,7 +124,11 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    fun loadDetail(itemId: String) {
+    fun loadDetail(itemId: String, forceRefresh: Boolean = false) {
+        if (!forceRefresh && loadedRequestKey == itemId && _uiState.value is DetailUiState.Success) {
+            return
+        }
+        loadedRequestKey = itemId
         viewModelScope.launch {
             try {
                 val prefs = userPreferencesRepository.userPreferencesFlow.first()
@@ -204,11 +212,13 @@ class DetailViewModel @Inject constructor(
                         )
                     }
                     if (remoteResult == null) {
+                        loadedRequestKey = null
                         _uiState.value = DetailUiState.Error(context.getString(R.string.detail_load_timeout))
                         return@launch
                     }
                     val remote = remoteResult.getOrNull()
                     remote ?: run {
+                        loadedRequestKey = null
                         _uiState.value = DetailUiState.Error(context.getString(R.string.detail_not_found))
                         return@launch
                     }
@@ -546,6 +556,7 @@ class DetailViewModel @Inject constructor(
 
             } catch (e: Exception) {
                 if (_uiState.value !is DetailUiState.Success) {
+                    loadedRequestKey = null
                     _uiState.value = DetailUiState.Error(e.localizedMessage ?: context.getString(R.string.detail_error_loading))
                 }
             }
@@ -681,76 +692,110 @@ class DetailViewModel @Inject constructor(
     ): PlayableVersionsPayload? {
         if (targetItemId.isBlank() || baseUrl.isBlank() || userId.isBlank()) return null
         return runCatching {
-            val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
-            val authHeader = buildJellyfinAuthHeader(token = token)
-            val detail = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = targetItemId)
-            val sources = detail.mediaSources
-            if (sources.isEmpty()) return@runCatching null
+            coroutineScope {
+                val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
+                val authHeader = buildJellyfinAuthHeader(token = token)
 
-            val supports4K = withContext(Dispatchers.Default) { JellyfinDeviceProfileBuilder.supportsDevice4kHevc() }
-            val supportsDv = withContext(Dispatchers.Default) { JellyfinDeviceProfileBuilder.supportsDeviceDolbyVision() }
-            val maxWidth = if (supports4K) 3840 else 1920
-            val preferredAudio = runCatching {
-                api.getUserConfiguration(authHeader = authHeader, userId = userId).effectiveAudioLanguage
-            }.getOrNull()?.let { listOf(it) } ?: emptyList()
-            val device = withContext(Dispatchers.Default) {
-                JellyfinDeviceProfileBuilder.createDeviceCapabilities(
-                    context = context,
-                    audioPassthroughMode = userPreferencesRepository.audioPassthroughMode.value,
-                    preferredAudio = preferredAudio
-                ).toQueryJson()
-            }
+                val detailDeferred = async {
+                    api.getItemDetail(authHeader = authHeader, userId = userId, itemId = targetItemId)
+                }
 
-            val medusaStatus = runCatching {
-                val caps = api.getMedusaCapabilities().body()
-                if (caps?.isSupported == true) {
-                    api.getMedusaStatus(
-                        authHeader = authHeader,
-                        itemId = targetItemId,
-                        maxWidth = maxWidth,
-                        supports4k = supports4K,
-                        supportsDv = supportsDv,
-                        device = device
-                    ).body()
+                val audioCacheKey = "${baseUrl.trimEnd('/')}|$userId"
+                val cachedAudio = MediaCaches.userPreferredAudioCache.get(audioCacheKey)
+                val audioDeferred = if (cachedAudio == null) {
+                    async<List<String>> {
+                        runCatching {
+                            api.getUserConfiguration(authHeader = authHeader, userId = userId).effectiveAudioLanguage
+                        }.getOrNull()?.let { listOf(it) } ?: emptyList()
+                    }
+                } else {
+                    null
+                }
+
+                val capsCacheKey = baseUrl.trimEnd('/')
+                val cachedCaps = MediaCaches.serverMedusaSupportedCache.get(capsCacheKey)
+                val capsDeferred = if (cachedCaps == null) {
+                    async<Boolean> {
+                        runCatching { api.getMedusaCapabilities().body()?.isSupported == true }.getOrDefault(false)
+                    }
+                } else {
+                    null
+                }
+
+                val supports4K = withContext(Dispatchers.Default) { JellyfinDeviceProfileBuilder.supportsDevice4kHevc() }
+                val supportsDv = withContext(Dispatchers.Default) { JellyfinDeviceProfileBuilder.supportsDeviceDolbyVision() }
+                val maxWidth = if (supports4K) 3840 else 1920
+                val preferredAudio = cachedAudio ?: audioDeferred!!.await().also {
+                    MediaCaches.userPreferredAudioCache.put(audioCacheKey, it)
+                }
+                val isMedusaSupported = cachedCaps ?: capsDeferred!!.await().also {
+                    MediaCaches.serverMedusaSupportedCache.put(capsCacheKey, it)
+                }
+                val device = withContext(Dispatchers.Default) {
+                    JellyfinDeviceProfileBuilder.createDeviceCapabilities(
+                        context = context,
+                        audioPassthroughMode = userPreferencesRepository.audioPassthroughMode.value,
+                        preferredAudio = preferredAudio
+                    ).toQueryJson()
+                }
+
+                val statusDeferred = if (isMedusaSupported) {
+                    async {
+                        runCatching {
+                            api.getMedusaStatus(
+                                authHeader = authHeader,
+                                itemId = targetItemId,
+                                maxWidth = maxWidth,
+                                supports4k = supports4K,
+                                supportsDv = supportsDv,
+                                device = device
+                            ).body()
+                        }.getOrNull()
+                    }
                 } else null
-            }.getOrNull()
 
-            val orderedSources = JellyfinPlaybackSourceResolver.orderVersionsForUi(sources)
-            val isCatalog = medusaStatus?.isCatalog == true
-            val mainStrmId = orderedSources.firstOrNull {
-                JellyfinPlaybackSourceResolver.isMultiVersionSource(it)
-            }?.id
-            // En el catálogo la opción por defecto es SIEMPRE el .strm
-            // multiversión: TOD decide en cada /play según capacidades y
-            // disponibilidad. La recomendación del addon es solo informativa,
-            // no se muestra como "Recomendada" ni se preselecciona.
-            val recommendedId = if (isCatalog) null else
-                MedusaVersionNegotiation.resolveRecommendation(medusaStatus, orderedSources)
-                    .mediaSourceId
-                    ?.takeIf { recId -> orderedSources.any { it.id == recId } }
-                    ?: JellyfinPlaybackSourceResolver.selectPreferredMediaSource(
-                        mediaSources = orderedSources,
-                        preferredMediaSourceId = null,
-                        supports4K = supports4K,
-                        supportsDolbyVision = supportsDv
-                    )?.id
-            val defaultId = if (isCatalog) mainStrmId else recommendedId
-            val classified = MediaVersionClassifier.classifyAndOrderVersions(
-                sources = orderedSources,
-                medusaVersions = medusaStatus?.versions ?: emptyList(),
-                recommendedVersionId = recommendedId,
-                supports4K = supports4K,
-                supportsDolbyVision = supportsDv,
-                isSeriesContext = isSeriesContext
-            )
+                val detail = detailDeferred.await()
+                val sources = detail.mediaSources
+                if (sources.isEmpty()) return@coroutineScope null
+                val medusaStatus = statusDeferred?.await()
 
-            PlayableVersionsPayload(
-                availableVersions = orderedSources,
-                classifiedVersions = classified,
-                medusaVersions = medusaStatus?.versions ?: emptyList(),
-                recommendedVersionId = recommendedId,
-                defaultVersionId = defaultId
-            )
+                val orderedSources = JellyfinPlaybackSourceResolver.orderVersionsForUi(sources)
+                val isCatalog = medusaStatus?.isCatalog == true
+                val mainStrmId = orderedSources.firstOrNull {
+                    JellyfinPlaybackSourceResolver.isMultiVersionSource(it)
+                }?.id
+                // En el catálogo la opción por defecto es SIEMPRE el .strm
+                // multiversión: TOD decide en cada /play según capacidades y
+                // disponibilidad. La recomendación del addon es solo informativa,
+                // no se muestra como "Recomendada" ni se preselecciona.
+                val recommendedId = if (isCatalog) null else
+                    MedusaVersionNegotiation.resolveRecommendation(medusaStatus, orderedSources)
+                        .mediaSourceId
+                        ?.takeIf { recId -> orderedSources.any { it.id == recId } }
+                        ?: JellyfinPlaybackSourceResolver.selectPreferredMediaSource(
+                            mediaSources = orderedSources,
+                            preferredMediaSourceId = null,
+                            supports4K = supports4K,
+                            supportsDolbyVision = supportsDv
+                        )?.id
+                val defaultId = if (isCatalog) mainStrmId else recommendedId
+                val classified = MediaVersionClassifier.classifyAndOrderVersions(
+                    sources = orderedSources,
+                    medusaVersions = medusaStatus?.versions ?: emptyList(),
+                    recommendedVersionId = recommendedId,
+                    supports4K = supports4K,
+                    supportsDolbyVision = supportsDv,
+                    isSeriesContext = isSeriesContext
+                )
+
+                PlayableVersionsPayload(
+                    availableVersions = orderedSources,
+                    classifiedVersions = classified,
+                    medusaVersions = medusaStatus?.versions ?: emptyList(),
+                    recommendedVersionId = recommendedId,
+                    defaultVersionId = defaultId
+                )
+            }
         }.getOrNull()
     }
 
@@ -970,6 +1015,33 @@ class DetailViewModel @Inject constructor(
                 refreshSeriesProgressFromServer(seriesTargetId, state.selectedSeasonId)
             } catch (e: Exception) {
                 _uiState.value = state
+            }
+        }
+    }
+
+    fun refreshPlaybackState() {
+        val current = _uiState.value as? DetailUiState.Success ?: return
+        viewModelScope.launch {
+            val isSeries = current.entity.type.equals("Series", ignoreCase = true)
+            val seriesId = if (current.entity.type.equals("Episode", ignoreCase = true)) {
+                current.entity.seriesId
+            } else if (isSeries) {
+                current.entity.id
+            } else null
+
+            if (!seriesId.isNullOrBlank()) {
+                refreshSeriesProgressFromServer(seriesId, current.selectedSeasonId)
+            } else {
+                val updated = jellyfinDao.getItemById(current.entity.id) ?: return@launch
+                (_uiState.value as? DetailUiState.Success)?.let { latest ->
+                    if (latest.entity.id == updated.id) {
+                        _uiState.value = latest.copy(
+                            entity = updated,
+                            isPlayed = updated.isEffectiveSeriesPlayed(),
+                            isFavorite = updated.isFavorite
+                        )
+                    }
+                }
             }
         }
     }

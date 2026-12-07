@@ -57,7 +57,10 @@ class FakeJellyfinDao : JellyfinDao {
 
     override suspend fun findByTitles(titles: List<String>): List<JellyfinMediaEntity> {
         val wanted = titles.toSet()
-        return localDb.filter { it.title.trim().lowercase() in wanted }
+        return localDb.filter {
+            it.title.trim().lowercase() in wanted ||
+                (it.originalTitle?.trim()?.lowercase() in wanted)
+        }
     }
 
     override suspend fun findTvByTmdbOrImdb(tmdbId: String?, imdbId: String?): JellyfinMediaEntity? {
@@ -924,5 +927,61 @@ class FilterToLibraryUseCaseTest {
         val hiddenById = setOf("103")
         assertTrue(customList.isUserHidden(hiddenById))
         assertFalse(moviesList.isUserHidden(hiddenById))
+    }
+
+    @Test
+    fun `filterTmdbItems excludes empty series with totalItemCount equal to 0`() = runTest {
+        val fakeDao = FakeJellyfinDao()
+        val emptySeries = JellyfinMediaEntity(
+            id = "series-empty-graham",
+            title = "The Graham Norton Show",
+            type = "Series",
+            tmdbId = "1220",
+            totalItemCount = 0
+        )
+        fakeDao.setLocalItems(listOf(emptySeries))
+
+        val repo = MediaRepository(fakeDao)
+        val useCase = FilterToLibraryUseCase(repo)
+
+        val tmdbItems = listOf(
+            TmdbItemDto(id = 1220, name = "The Graham Norton Show", firstAirDate = "2007-02-22")
+        )
+
+        val filtered = useCase.filterTmdbItems(tmdbItems, maxCandidates = 10)
+        assertTrue("Una serie con 0 capítulos no debe marcarse como disponible en biblioteca", filtered.isEmpty())
+    }
+
+    @Test
+    fun `filterTmdbItems does not falsely match spinoff or short substring titles when tmdbId differs`() = runTest {
+        val fakeDao = FakeJellyfinDao()
+        val walkingDead = JellyfinMediaEntity(
+            id = "series-twd",
+            title = "The Walking Dead",
+            type = "Series",
+            tmdbId = null,
+            productionYear = 2023,
+            totalItemCount = 177
+        )
+        val darkSeries = JellyfinMediaEntity(
+            id = "series-dark",
+            title = "Dark Shadows Forever",
+            type = "Series",
+            tmdbId = null,
+            productionYear = 2019,
+            totalItemCount = 12
+        )
+        fakeDao.setLocalItems(listOf(walkingDead, darkSeries))
+
+        val repo = MediaRepository(fakeDao)
+        val useCase = FilterToLibraryUseCase(repo)
+
+        val tmdbItems = listOf(
+            TmdbItemDto(id = 211_684, name = "The Walking Dead: Daryl Dixon", firstAirDate = "2023-09-10"),
+            TmdbItemDto(id = 70_523, name = "Dark", firstAirDate = "2017-12-01")
+        )
+
+        val filtered = useCase.filterTmdbItems(tmdbItems, maxCandidates = 10)
+        assertTrue("Ni un spin-off ni un título corto ambiguo deben emparejarse falsamente", filtered.isEmpty())
     }
 }

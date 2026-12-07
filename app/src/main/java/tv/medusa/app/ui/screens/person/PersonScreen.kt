@@ -64,6 +64,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -166,8 +167,8 @@ fun PersonScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
-                            onClick = { viewModel.loadPerson(personKey) },
-                            modifier = Modifier.handleTouchClick { viewModel.loadPerson(personKey) }
+                            onClick = { viewModel.loadPerson(personKey, forceRefresh = true) },
+                            modifier = Modifier.handleTouchClick { viewModel.loadPerson(personKey, forceRefresh = true) }
                         ) {
                             Text(stringResource(R.string.common_retry))
                         }
@@ -182,9 +183,13 @@ fun PersonScreen(
                 val focusColor = if (isMonochrome) TextPrimary else TvAccent.getColor(state.accentColor)
                 val focusContent = if (isMonochrome) TvPalette.FocusInk else TvAccent.getFocusedContentColor(state.accentColor)
 
-                LaunchedEffect(summary.id) {
-                    delay(80)
-                    runCatching { favoriteButtonFocusRequester.requestFocus() }
+                var isFavButtonAttached by remember(summary.id) { mutableStateOf(false) }
+
+                LaunchedEffect(summary.id, isFavButtonAttached) {
+                    if (isFavButtonAttached) {
+                        delay(80)
+                        runCatching { favoriteButtonFocusRequester.requestFocus() }
+                    }
                 }
 
                 CompositionLocalProvider(LocalBringIntoViewSpec provides CalmBringIntoViewSpec) {
@@ -302,6 +307,7 @@ fun PersonScreen(
                                             focusContent = focusContent,
                                             reduceMotion = reduceMotion,
                                             modifier = Modifier
+                                                .onGloballyPositioned { isFavButtonAttached = true }
                                                 .focusRequester(favoriteButtonFocusRequester)
                                                 .then(
                                                     if (detail.inLibraryCredits.isNotEmpty()) {

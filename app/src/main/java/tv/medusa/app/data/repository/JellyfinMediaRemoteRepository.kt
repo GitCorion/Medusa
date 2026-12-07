@@ -1109,7 +1109,9 @@ class JellyfinMediaRemoteRepository(
                     }.getOrNull()
                 }
 
-            (directEntities + resolvedSeries).deduplicateMediaEntities()
+            (directEntities + resolvedSeries)
+                .filterNot { it.type.equals("Series", ignoreCase = true) && it.totalItemCount != null && it.totalItemCount <= 0 }
+                .deduplicateMediaEntities()
         }.getOrDefault(emptyList())
     }
 

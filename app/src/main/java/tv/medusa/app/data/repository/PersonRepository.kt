@@ -44,6 +44,7 @@ class PersonRepository @Inject constructor(
     private val navHints = ConcurrentHashMap<String, PersonSummary>()
     private val sourceMediaHints = ConcurrentHashMap<String, String>()
     private val creditsCache = TtlCache<String, List<PersonSummary>>(15 * 60 * 1000L)
+    private val personDetailCache = TtlCache<String, PersonDetail>(15 * 60 * 1000L, maxSize = 64)
 
     fun rememberHint(person: PersonSummary, sourceMediaId: String? = null) {
         if (person.id.isNotBlank()) {
@@ -281,6 +282,16 @@ class PersonRepository @Inject constructor(
         tmdbId = tmdbId ?: storedFav?.tmdbId
         resolvedJfId = resolvedJfId ?: storedFav?.jellyfinId
 
+        val cacheKey = "$personKey|${prefs.jellyfinServerUrl}|${prefs.hasTmdbAccess}"
+        personDetailCache.get(cacheKey)?.let { cached ->
+            return cached.copy(
+                summary = cached.summary.copy(
+                    isFavorite = storedFav != null,
+                    favoritedAtMs = storedFav?.favoritedAtMs
+                )
+            )
+        }
+
         var baseName = hint?.name ?: storedFav?.name ?: ""
         var baseProfile = hint?.profileUrl ?: storedFav?.profileUrl
         var biography: String? = null
@@ -334,9 +345,28 @@ class PersonRepository @Inject constructor(
             coroutineScope {
                 val detailDeferred = async { mediaRepository.getTmdbPersonDetails(apiKey, tmdbId) }
                 val creditsDeferred = async { mediaRepository.getTmdbPersonCombinedCredits(apiKey, tmdbId) }
+                val jfSearchDeferred = if (
+                    resolvedJfId.isNullOrBlank() && baseName.isNotBlank() &&
+                    prefs.jellyfinServerUrl.isNotBlank() && prefs.jellyfinUserId.isNotBlank() && prefs.jellyfinAccessToken.isNotBlank()
+                ) {
+                    async {
+                        mediaRepository.searchJellyfinPersons(
+                            serverUrl = prefs.jellyfinServerUrl,
+                            userId = prefs.jellyfinUserId,
+                            token = prefs.jellyfinAccessToken,
+                            query = baseName,
+                            limit = 10
+                        )
+                    }
+                } else null
 
                 val tmdbDetail = detailDeferred.await()
                 val tmdbCredits = creditsDeferred.await()
+                if (jfSearchDeferred != null) {
+                    val jfMatches = jfSearchDeferred.await()
+                    resolvedJfId = jfMatches.firstOrNull { it.name.equals(baseName, ignoreCase = true) }?.id
+                        ?: jfMatches.firstOrNull()?.id
+                }
 
                 if (tmdbDetail != null) {
                     if (tmdbDetail.name.isNotBlank()) baseName = tmdbDetail.name
@@ -358,7 +388,8 @@ class PersonRepository @Inject constructor(
             }
         }
 
-        // Si viene de TMDB y no tenemos el ID de Jellyfin, intentar resolverlo por nombre en el servidor
+        // Si viene de TMDB y no tenemos el ID de Jellyfin (p. ej. porque no había baseName previo),
+        // resolverlo solo cuando aún no tenemos resolvedJfId.
         if (resolvedJfId.isNullOrBlank() && baseName.isNotBlank() &&
             prefs.jellyfinServerUrl.isNotBlank() && prefs.jellyfinUserId.isNotBlank() && prefs.jellyfinAccessToken.isNotBlank()
         ) {
@@ -383,9 +414,11 @@ class PersonRepository @Inject constructor(
                 personName = baseName,
                 limit = 60
             )
-            inLibraryCredits = jfEntities.map {
-                it.toOptimizedMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken, MediaSource.JELLYFIN)
-            }
+            inLibraryCredits = jfEntities
+                .filterNot { it.type.equals("Series", ignoreCase = true) && it.totalItemCount != null && it.totalItemCount <= 0 }
+                .map {
+                    it.toOptimizedMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken, MediaSource.JELLYFIN)
+                }
         }
 
         // Garantía mínima: si se entró desde la ficha de un título local y las consultas remotas no devolvieron nada,
@@ -429,7 +462,7 @@ class PersonRepository @Inject constructor(
             favoritedAtMs = storedFav?.favoritedAtMs
         )
 
-        return PersonDetail(
+        val detail = PersonDetail(
             summary = summary,
             biography = biography?.trim()?.takeIf { it.isNotBlank() },
             birthday = birthday?.takeIf { it.isNotBlank() },
@@ -439,6 +472,10 @@ class PersonRepository @Inject constructor(
             inLibraryCredits = inLibraryCredits,
             otherCredits = otherCredits
         )
+        if (inLibraryCredits.isNotEmpty() || otherCredits.isNotEmpty() || detail.biography != null) {
+            personDetailCache.put(cacheKey, detail)
+        }
+        return detail
     }
 
     private suspend fun splitTmdbPersonCredits(
@@ -617,6 +654,7 @@ internal fun rankCombinedCredits(credits: TmdbPersonCombinedCreditsResponse): Li
         .filter { !(it.title ?: it.name).isNullOrBlank() }
         .sortedByDescending { (it.popularity ?: 0.0) + ((it.voteCount ?: 0) * 0.02) }
         .distinctBy { "${it.mediaType}:${it.id}" }
+        .take(120)
         .toList()
 }
 

@@ -38,16 +38,48 @@ class PersonViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<PersonUiState>(PersonUiState.Loading)
     val uiState: StateFlow<PersonUiState> = _uiState.asStateFlow()
 
-    fun loadPerson(personKey: String) {
+    private var loadedPersonKey: String? = null
+
+    init {
+        viewModelScope.launch {
+            personRepository.getFavoritePeopleFlow().collect { favs ->
+                val current = _uiState.value as? PersonUiState.Success ?: return@collect
+                val summary = current.detail.summary
+                val favMatch = favs.firstOrNull {
+                    it.id == summary.id ||
+                        (summary.tmdbId != null && it.tmdbId == summary.tmdbId) ||
+                        (!summary.jellyfinId.isNullOrBlank() && it.jellyfinId == summary.jellyfinId)
+                }
+                val nextFav = favMatch != null
+                if (nextFav != summary.isFavorite) {
+                    _uiState.value = current.copy(
+                        detail = current.detail.copy(
+                            summary = summary.copy(
+                                isFavorite = nextFav,
+                                favoritedAtMs = favMatch?.favoritedAtMs
+                            )
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadPerson(personKey: String, forceRefresh: Boolean = false) {
+        if (!forceRefresh && loadedPersonKey == personKey && _uiState.value is PersonUiState.Success) {
+            return
+        }
         viewModelScope.launch {
             _uiState.value = PersonUiState.Loading
             try {
                 val prefs = userPreferencesRepository.userPreferencesFlow.first()
                 val detail = personRepository.getPersonDetail(personKey)
                 if (detail == null) {
+                    loadedPersonKey = null
                     _uiState.value = PersonUiState.Error(context.getString(R.string.person_not_found))
                     return@launch
                 }
+                loadedPersonKey = personKey
                 _uiState.value = PersonUiState.Success(
                     detail = detail,
                     accentColor = prefs.accentColor,
@@ -55,6 +87,7 @@ class PersonViewModel @Inject constructor(
                     isMonochrome = prefs.isMonochrome
                 )
             } catch (e: Exception) {
+                loadedPersonKey = null
                 _uiState.value = PersonUiState.Error(
                     e.localizedMessage ?: context.getString(R.string.person_error_loading)
                 )
