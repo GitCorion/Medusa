@@ -10,6 +10,13 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.6.2] - 2026-12-07
+
+### Corregido
+
+- **Navegación fluida entre fichas y personas (`DetailViewModel`, `DetailScreen`, `PersonViewModel`, `PersonScreen`, `PersonRepository`, `MediaCaches`)**: evitada la recarga destructiva de `DetailUiState`/`PersonUiState` al volver atrás si el mismo elemento ya está cargado, añadida caché TTL para `getPersonDetail`, `getSeriesStatus`, `/Medusa/Capabilities` y `audioLanguagePreference`, paralelizada la carga de versiones y corregido el `FocusRelatedWarning` al inicializar el foco tras `onGloballyPositioned`.
+- **Series vacías y falsos positivos en biblioteca (`FilterToLibraryUseCase`, `JellyfinDao`, `LocalMediaRepository`, `JellyfinApiService`, `JellyfinMediaRemoteRepository`, `GetSeasonalFeedUseCase`)**: excluidas las series sin capítulos reales (`totalItemCount <= 0` y `IsMissing=false` en temporadas/episodios/personas), bloqueado el lanzamiento del reproductor sobre un `seriesId` sin capítulos, acotado el fallback N+1 de SQLite mediante cruce por lotes de `title`/`originalTitle` y endurecida la validación `isPlausibleTitle` frente a spin-offs y títulos cortos.
+
 ## [2.6.1] - 2026-12-07
 
 ### Mejorado
