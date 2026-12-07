@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000202,
-  "versionName": "2.5.23",
+  "versionCode": 1000203,
+  "versionName": "2.6.0",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "- **Series existentes con episodios nuevos arriba en *Añadido recientemente*** (`JellyfinDao`, `LocalMediaRepository`, `JellyfinMediaRemoteRepository`, `MediaCaches`): incorporada la fecha `DateCreated` del episodio más reciente por serie tanto en las consultas remotas (`fetchLatest`) como en las locales de Room (`getLatestLocal`, `getLatestLocalRestricted`) y en el cache en memoria, evitando que series como *SAS Rogue Heroes* queden desplazadas por su `Series.DateCreated` original al reiniciar o recargar.\n- **Auto-reconciliación de `allowed_media_ids`** (`MediaSyncRepository`): en cambios incrementales de episodios se permite también la serie padre y en el sync delta se corrige automáticamente cualquier desfase previo (`allowedCount != count`) heredado de versiones anteriores.\n- **Prevención de `OutOfMemoryError` durante reproducción** (`CollectionIndexWorker`, `CollectionIndexUseCase`, `TmdbRepository`, `MedusaApplication`): pausado el indexado de colecciones cuando `AppForeground.isPlaybackActive` está activo, procesado `getTmdbProviderCatalog` en olas acotadas deduplicando de forma incremental, y liberadas cachés prescindibles en `onTrimMemory`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.5.23/Medusa.apk",
-  "apkSha256": "a7e65a2867b152a52329beb3c6b3b0e7ed3dedf7ab3b94fe65d1ef2fbb7a7d90",
+  "releaseNotes": "### Añadido\n\n- **Personas en fichas, buscador y favoritos (`PersonRepository`, `PersonScreen`, `PersonCard`, `DetailScreen`, `SearchScreen`, `FavoritesScreen`)**:\n  - Nueva sección **Reparto y equipo** en las fichas (`DetailScreen`) con tarjetas de retrato, roles y acceso directo a la nueva ficha completa de persona (`person/{personKey}`) con biografía expandible, botón **Añadir a favoritos / En favoritos**, títulos disponibles en tu biblioteca y filmografía destacada.\n  - Búsqueda de personas en paralelo desde `SearchScreen` (TMDB, Jellyfin `/Persons` y favoritos locales) mediante carrusel horizontal compacto (`PersonCompactCard`) conectado por D-pad entre el teclado y la cuadrícula de resultados.\n  - Nuevo filtro **Personas** en `FavoritesScreen` (`FormatFilterBar`), persistencia en Room (`favorite_people`, `AppDatabase` v26 / `MIGRATION_25_26`), sincronización híbrida con Jellyfin (`IncludeItemTypes=Person`) y menú contextual por pulsación larga (`PersonContextMenuDialog`).\n\n### Corregido\n\n- **Ordenación por añadido en Favoritos (`FavoritesScreen`, `CatalogSortOption`, `JellyfinDao`, `AppDatabase`)**: introducido `favoritedAtMs` (`AppDatabase` v25 / `MIGRATION_24_25`) y `CatalogSortOption.FAVORITE_ADDED_DESC` para ordenar Favoritos (títulos y personas) por la fecha en que se añaden a Favoritos en lugar de `DateCreated` (fecha de alta en la librería), preservando los timestamps existentes durante las sincronizaciones de biblioteca.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.0/Medusa.apk",
+  "apkSha256": "c99fbc27c1b02fecab3545bc12bb00b592d5dc5ab9e05b438f8afea9e939c765",
   "signatures": []
 }
