@@ -231,6 +231,200 @@ fun PersonCard(
 }
 
 /**
+ * Tarjeta circular compacta para la fila de «Reparto y equipo» en la ficha de detalle.
+ * Mucho más contenida que las tarjetas 2:3 de recomendaciones para diferenciar visualmente
+ * personas de títulos y dejar ver los carruseles inferiores.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun PersonCastCard(
+    person: PersonSummary,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    onFocus: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    var isFocused by remember { mutableStateOf(false) }
+
+    val accentKey = LocalAccentColor.current
+    val accentColor = TvAccent.getColor(accentKey)
+    val isMonochrome = LocalIsMonochromeTheme.current ||
+        LocalIndicatorTheme.current == INDICATOR_THEME_MONOCHROME
+    val focusColor = if (isMonochrome) TextPrimary else accentColor
+
+    val view = androidx.compose.ui.platform.LocalView.current
+    var lastLongClickTimestamp by remember { mutableStateOf(0L) }
+    var isLongPressConsumed by remember { mutableStateOf(false) }
+
+    val effectiveLongClick: (() -> Unit)? = onLongClick?.let { handler ->
+        {
+            isLongPressConsumed = true
+            lastLongClickTimestamp = android.os.SystemClock.uptimeMillis()
+            view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+            handler()
+        }
+    }
+
+    val safeOnClick: () -> Unit = {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (isLongPressConsumed || now - lastLongClickTimestamp < 1200L) {
+            isLongPressConsumed = false
+        } else {
+            onClick()
+        }
+    }
+
+    val textAlpha by animateFloatAsState(
+        targetValue = if (isFocused) 1.0f else 0.78f,
+        animationSpec = tween(durationMillis = TvMotion.DurationFadeMs),
+        label = "personCastTextAlpha"
+    )
+
+    Card(
+        onClick = safeOnClick,
+        onLongClick = effectiveLongClick,
+        colors = CardDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent
+        ),
+        scale = CardDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+        border = CardDefaults.border(border = Border.None, focusedBorder = Border.None),
+        shape = CardDefaults.shape(shape = RoundedCornerShape(0.dp)),
+        modifier = modifier
+            .width(108.dp)
+            .zIndex(if (isFocused) 10f else 0f)
+            .onFocusChanged {
+                isFocused = it.isFocused
+                if (it.isFocused) onFocus()
+            }
+            .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.size(84.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(TvPalette.SurfaceCard)
+                        .border(
+                            width = if (isFocused) 2.dp else 0.75.dp,
+                            color = if (isFocused) focusColor else Color.White.copy(alpha = 0.10f),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    var isImageError by remember(person.id, person.profileUrl) { mutableStateOf(false) }
+                    if (!isImageError && !person.profileUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = person.profileUrl,
+                            contentDescription = person.name,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxSize(),
+                            onError = { isImageError = true }
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(TvPalette.FallbackGradientTop, TvPalette.FallbackGradientBottom)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val initials = remember(person.name) { extractPersonInitials(person.name) }
+                            if (initials.isNotEmpty()) {
+                                Text(
+                                    text = initials,
+                                    color = Color.White.copy(alpha = 0.70f),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.45f),
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (person.isFavorite) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(20.dp)
+                            .background(TvPalette.BadgeBackdrop, CircleShape)
+                            .zIndex(2f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Favorite,
+                            contentDescription = stringResource(R.string.common_favorite),
+                            tint = focusColor,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = textAlpha },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = person.name,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = DmSansFamily,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    color = if (isFocused) TextPrimary else TvPalette.TextSoft,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.adaptiveMarquee(isFocused)
+                )
+
+                val subtitle = person.role?.takeIf { it.isNotBlank() }
+                if (subtitle != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = DmSansFamily,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
+                        color = TextSecondary,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.adaptiveMarquee(isFocused)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * Tarjeta compacta horizontal para el carrusel de Personas en el Buscador (`68.dp` de altura),
  * optimizada para mostrar Personas y la cuadrícula de Películas/Series simultáneamente.
  */

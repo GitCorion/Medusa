@@ -823,7 +823,8 @@ class DetailViewModel @Inject constructor(
     }
 
     fun rememberPersonHint(person: PersonSummary) {
-        personRepository.rememberHint(person)
+        val sourceMediaId = (_uiState.value as? DetailUiState.Success)?.entity?.id
+        personRepository.rememberHint(person, sourceMediaId = sourceMediaId)
     }
 
     fun togglePersonFavorite(person: PersonSummary) {

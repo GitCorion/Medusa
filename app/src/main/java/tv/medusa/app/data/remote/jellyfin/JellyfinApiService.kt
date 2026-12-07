@@ -251,6 +251,20 @@ interface JellyfinApiService {
         @Query("SortOrder") sortOrder: String = "Ascending"
     ): JellyfinItemsResponse
 
+    @GET("Users/{userId}/Items")
+    suspend fun getItemsByPerson(
+        @Header("Authorization") authHeader: String,
+        @Path("userId") userId: String,
+        @Query("PersonIds") personIds: String? = null,
+        @Query("Persons") persons: String? = null,
+        @Query("Recursive") recursive: Boolean = true,
+        @Query(value = "IncludeItemTypes", encoded = true) includeItemTypes: String = "Movie,Series,Episode",
+        @Query("Fields") fields: String = "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,UserData,Genres,ItemCounts,RecursiveItemCount,DateCreated,PremiereDate",
+        @Query("SortBy") sortBy: String = "PremiereDate,SortName",
+        @Query("SortOrder") sortOrder: String = "Descending",
+        @Query("Limit") limit: Int = 60
+    ): JellyfinItemsResponse
+
     @POST("Users/{userId}/PlayedItems/{itemId}")
     suspend fun markPlayed(
         @Header("Authorization") authHeader: String,

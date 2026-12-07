@@ -251,8 +251,15 @@ class MediaRepository(
     suspend fun searchJellyfinPersons(serverUrl: String, userId: String, token: String, query: String, limit: Int = 20): List<JellyfinItemDto> =
         jellyfinRemote.searchPersons(serverUrl, userId, token, query, limit)
 
-    suspend fun getItemsByPerson(serverUrl: String, userId: String, token: String, personId: String, limit: Int = 50): List<JellyfinMediaEntity> =
-        jellyfinRemote.getItemsByPerson(serverUrl, userId, token, personId, limit)
+    suspend fun getItemsByPerson(
+        serverUrl: String,
+        userId: String,
+        token: String,
+        personId: String? = null,
+        personName: String? = null,
+        limit: Int = 60
+    ): List<JellyfinMediaEntity> =
+        jellyfinRemote.getItemsByPerson(serverUrl, userId, token, personId, personName, limit)
 
     suspend fun getJellyfinPersonDetail(serverUrl: String, userId: String, token: String, personId: String): JellyfinItemDto? =
         jellyfinRemote.getPersonDetailRemote(serverUrl, userId, token, personId)

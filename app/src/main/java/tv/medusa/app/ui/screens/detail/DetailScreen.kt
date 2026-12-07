@@ -111,7 +111,7 @@ import tv.medusa.app.domain.model.SeriesStatusType
 import tv.medusa.app.ui.components.EpisodeActionDialog
 import tv.medusa.app.ui.components.EpisodeCard
 import tv.medusa.app.ui.components.EpisodeVersionsModal
-import tv.medusa.app.ui.components.PersonCard
+import tv.medusa.app.ui.components.PersonCastCard
 import tv.medusa.app.ui.components.PersonContextMenuDialog
 import tv.medusa.app.ui.components.SeasonActionDialog
 import tv.medusa.app.ui.components.InAppTrailerPlayer
@@ -1034,23 +1034,23 @@ fun DetailScreen(
                                         color = TextPrimary
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
                                 LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(TvSpacing.ShelfItemSpacing),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     contentPadding = PaddingValues(
                                         start = TvSpacing.ScreenSafeHorizontal,
                                         end = TvSpacing.ScreenSafeHorizontal,
-                                        top = 16.dp,
-                                        bottom = 24.dp
+                                        top = 8.dp,
+                                        bottom = 16.dp
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     items(
                                         items = state.credits,
                                         key = { "credit_${it.id}" },
-                                        contentType = { "person_card" }
+                                        contentType = { "person_cast_card" }
                                     ) { person ->
-                                        PersonCard(
+                                        PersonCastCard(
                                             person = person,
                                             onClick = {
                                                 viewModel.rememberPersonHint(person)

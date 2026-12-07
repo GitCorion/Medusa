@@ -1044,26 +1044,72 @@ class JellyfinMediaRemoteRepository(
         serverUrl: String,
         userId: String,
         token: String,
-        personId: String,
-        limit: Int = 50
+        personId: String? = null,
+        personName: String? = null,
+        limit: Int = 60
     ): List<JellyfinMediaEntity> {
-        if (serverUrl.isBlank() || userId.isBlank() || token.isBlank() || personId.isBlank()) return emptyList()
+        val cleanId = personId?.trim()?.takeIf { it.isNotBlank() }
+        val cleanName = personName?.trim()?.takeIf { it.isNotBlank() }
+        if (serverUrl.isBlank() || userId.isBlank() || token.isBlank() || (cleanId == null && cleanName == null)) {
+            return emptyList()
+        }
         return runCatching {
             val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
             val authHeader = buildJellyfinAuthHeader(token = token)
-            val entities = api.getLibraryItems(
-                authHeader = authHeader,
-                userId = userId,
-                personIds = personId,
-                includeItemTypes = "Movie,Series",
-                limit = limit,
-                sortBy = "PremiereDate,SortName",
-                sortOrder = "Descending"
-            ).items.map { it.toEntity() }
-            if (entities.isNotEmpty()) {
-                persistWithAccess(userId, entities)
+
+            var rawItems = if (cleanId != null) {
+                runCatching {
+                    api.getItemsByPerson(
+                        authHeader = authHeader,
+                        userId = userId,
+                        personIds = cleanId,
+                        limit = limit
+                    ).items
+                }.onFailure { e ->
+                    Log.w("JellyfinMediaRemoteRepo", "getItemsByPerson by id failed: ${e.message}")
+                }.getOrDefault(emptyList())
+            } else emptyList()
+
+            if (rawItems.isEmpty() && cleanName != null) {
+                rawItems = runCatching {
+                    api.getItemsByPerson(
+                        authHeader = authHeader,
+                        userId = userId,
+                        persons = cleanName,
+                        limit = limit
+                    ).items
+                }.onFailure { e ->
+                    Log.w("JellyfinMediaRemoteRepo", "getItemsByPerson by name failed: ${e.message}")
+                }.getOrDefault(emptyList())
             }
-            entities.deduplicateMediaEntities()
+
+            if (rawItems.isEmpty()) return@runCatching emptyList()
+
+            val directEntities = rawItems
+                .filter { !it.type.equals("Episode", ignoreCase = true) }
+                .map { it.toEntity() }
+            if (directEntities.isNotEmpty()) {
+                persistWithAccess(userId, directEntities)
+            }
+
+            val episodeSeriesIds = rawItems
+                .filter { it.type.equals("Episode", ignoreCase = true) }
+                .mapNotNull { it.seriesId?.takeIf { sId -> sId.isNotBlank() } }
+                .distinct()
+            val directIds = directEntities.map { it.id }.toHashSet()
+            val resolvedSeries = episodeSeriesIds
+                .filter { it !in directIds }
+                .mapNotNull { sId ->
+                    jellyfinDao.getItemById(sId) ?: runCatching {
+                        val seriesDto = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = sId)
+                        val entity = jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity())
+                        jellyfinDao.insertOrUpdate(entity)
+                        accessPolicy.addAllowedIdsIfSeeded(userId, listOf(entity.id))
+                        entity
+                    }.getOrNull()
+                }
+
+            (directEntities + resolvedSeries).deduplicateMediaEntities()
         }.getOrDefault(emptyList())
     }
 

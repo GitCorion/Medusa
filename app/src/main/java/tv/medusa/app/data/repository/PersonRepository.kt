@@ -42,11 +42,15 @@ class PersonRepository @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository
 ) {
     private val navHints = ConcurrentHashMap<String, PersonSummary>()
+    private val sourceMediaHints = ConcurrentHashMap<String, String>()
     private val creditsCache = TtlCache<String, List<PersonSummary>>(15 * 60 * 1000L)
 
-    fun rememberHint(person: PersonSummary) {
+    fun rememberHint(person: PersonSummary, sourceMediaId: String? = null) {
         if (person.id.isNotBlank()) {
             navHints[person.id] = person
+            if (!sourceMediaId.isNullOrBlank()) {
+                sourceMediaHints[person.id] = sourceMediaId
+            }
         }
     }
 
@@ -270,12 +274,12 @@ class PersonRepository @Inject constructor(
         val hint = navHints[personKey]
         var tmdbId = personKey.removePrefix("tmdb-person-").takeIf { personKey.startsWith("tmdb-person-") }?.toLongOrNull()
             ?: hint?.tmdbId
-        val jellyfinId = personKey.removePrefix("jf-person-").takeIf { personKey.startsWith("jf-person-") }
+        var resolvedJfId = personKey.removePrefix("jf-person-").takeIf { personKey.startsWith("jf-person-") }
             ?: hint?.jellyfinId
 
-        val storedFav = personDao.findFavorite(personKey, tmdbId, jellyfinId)
+        val storedFav = personDao.findFavorite(personKey, tmdbId, resolvedJfId)
         tmdbId = tmdbId ?: storedFav?.tmdbId
-        val resolvedJfId = jellyfinId ?: storedFav?.jellyfinId
+        resolvedJfId = resolvedJfId ?: storedFav?.jellyfinId
 
         var baseName = hint?.name ?: storedFav?.name ?: ""
         var baseProfile = hint?.profileUrl ?: storedFav?.profileUrl
@@ -354,17 +358,57 @@ class PersonRepository @Inject constructor(
             }
         }
 
-        // Si no se obtuvieron títulos locales vía TMDB (o no hay TMDB), consultar por PersonIds en Jellyfin
-        if (inLibraryCredits.isEmpty() && !resolvedJfId.isNullOrBlank()) {
+        // Si viene de TMDB y no tenemos el ID de Jellyfin, intentar resolverlo por nombre en el servidor
+        if (resolvedJfId.isNullOrBlank() && baseName.isNotBlank() &&
+            prefs.jellyfinServerUrl.isNotBlank() && prefs.jellyfinUserId.isNotBlank() && prefs.jellyfinAccessToken.isNotBlank()
+        ) {
+            val jfMatches = mediaRepository.searchJellyfinPersons(
+                serverUrl = prefs.jellyfinServerUrl,
+                userId = prefs.jellyfinUserId,
+                token = prefs.jellyfinAccessToken,
+                query = baseName,
+                limit = 10
+            )
+            resolvedJfId = jfMatches.firstOrNull { it.name.equals(baseName, ignoreCase = true) }?.id
+                ?: jfMatches.firstOrNull()?.id
+        }
+
+        // Si no se obtuvieron títulos locales vía TMDB (o falló el proxy TMDB), consultar en Jellyfin por PersonIds / nombre
+        if (inLibraryCredits.isEmpty() && (!resolvedJfId.isNullOrBlank() || baseName.isNotBlank())) {
             val jfEntities = mediaRepository.getItemsByPerson(
                 serverUrl = prefs.jellyfinServerUrl,
                 userId = prefs.jellyfinUserId,
                 token = prefs.jellyfinAccessToken,
                 personId = resolvedJfId,
-                limit = 50
+                personName = baseName,
+                limit = 60
             )
             inLibraryCredits = jfEntities.map {
                 it.toOptimizedMediaItem(prefs.jellyfinServerUrl, prefs.jellyfinAccessToken, MediaSource.JELLYFIN)
+            }
+        }
+
+        // Garantía mínima: si se entró desde la ficha de un título local y las consultas remotas no devolvieron nada,
+        // incluir al menos la ficha de origen (o su serie padre si era un episodio).
+        if (inLibraryCredits.isEmpty()) {
+            val sourceId = sourceMediaHints[personKey]
+            if (!sourceId.isNullOrBlank()) {
+                val sourceEntity = mediaRepository.getItemById(sourceId)?.let { entity ->
+                    if (entity.type.equals("Episode", ignoreCase = true) && !entity.seriesId.isNullOrBlank()) {
+                        mediaRepository.getItemById(entity.seriesId) ?: entity
+                    } else {
+                        entity
+                    }
+                }
+                if (sourceEntity != null) {
+                    inLibraryCredits = listOf(
+                        sourceEntity.toOptimizedMediaItem(
+                            prefs.jellyfinServerUrl,
+                            prefs.jellyfinAccessToken,
+                            MediaSource.JELLYFIN
+                        )
+                    )
+                }
             }
         }
 

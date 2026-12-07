@@ -474,34 +474,50 @@ class TmdbRepository(
         }
     }
 
-    suspend fun getCredits(apiKey: String, tmdbId: Long, isTv: Boolean): TmdbCreditsResponse? {
+    private suspend fun <T> callTmdbWithProxyFallback(
+        apiKey: String,
+        endpointName: String,
+        block: suspend (service: TmdbApiService, key: String) -> T
+    ): T? {
+        if (useServerProxy()) {
+            val proxied = runCatching { block(tmdbService(), "") }
+                .onFailure { e -> android.util.Log.w("TmdbRepository", "Proxy failed for $endpointName: ${e.message}") }
+                .getOrNull()
+            if (proxied != null) return proxied
+        }
+        if (apiKey.isBlank()) return null
         return runCatching {
-            val api = tmdbService()
-            if (isTv) {
-                api.getTvCredits(seriesId = tmdbId, apiKey = effectiveApiKey(apiKey))
-            } else {
-                api.getMovieCredits(movieId = tmdbId, apiKey = effectiveApiKey(apiKey))
-            }
+            val direct = NetworkClientFactory.createService(ApiConfig.TMDB_BASE_URL, TmdbApiService::class.java)
+            block(direct, apiKey)
+        }.onFailure { e ->
+            android.util.Log.w("TmdbRepository", "Direct TMDB failed for $endpointName: ${e.message}")
         }.getOrNull()
+    }
+
+    suspend fun getCredits(apiKey: String, tmdbId: Long, isTv: Boolean): TmdbCreditsResponse? {
+        return callTmdbWithProxyFallback(apiKey, "credits:$tmdbId") { api, key ->
+            if (isTv) api.getTvCredits(seriesId = tmdbId, apiKey = key)
+            else api.getMovieCredits(movieId = tmdbId, apiKey = key)
+        }
     }
 
     suspend fun searchPeople(apiKey: String, query: String): List<TmdbPersonSearchDto> {
         if (query.isBlank()) return emptyList()
-        return runCatching {
-            tmdbService().searchPeople(apiKey = effectiveApiKey(apiKey), query = query).results
-        }.getOrDefault(emptyList())
+        return callTmdbWithProxyFallback(apiKey, "searchPeople") { api, key ->
+            api.searchPeople(apiKey = key, query = query).results
+        }.orEmpty()
     }
 
     suspend fun getPersonDetails(apiKey: String, personId: Long): TmdbPersonDetailDto? {
-        return runCatching {
-            tmdbService().getPersonDetails(personId = personId, apiKey = effectiveApiKey(apiKey))
-        }.getOrNull()
+        return callTmdbWithProxyFallback(apiKey, "personDetails:$personId") { api, key ->
+            api.getPersonDetails(personId = personId, apiKey = key)
+        }
     }
 
     suspend fun getPersonCombinedCredits(apiKey: String, personId: Long): TmdbPersonCombinedCreditsResponse? {
-        return runCatching {
-            tmdbService().getPersonCombinedCredits(personId = personId, apiKey = effectiveApiKey(apiKey))
-        }.getOrNull()
+        return callTmdbWithProxyFallback(apiKey, "personCombinedCredits:$personId") { api, key ->
+            api.getPersonCombinedCredits(personId = personId, apiKey = key)
+        }
     }
 }
 
