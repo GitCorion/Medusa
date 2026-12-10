@@ -10,6 +10,14 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.6.4] - 2026-12-10
+
+### Corregido
+
+- **Detección de créditos finales (`TheIntroDB` / `MediaSegments`) y salto de episodio en versiones fusionadas (`PlayerViewModel`, `PlayerPlaybackGuards`)**:
+  - Consultado `/MediaSegments` (y el fallback de `Intro Skipper`) también en las versiones hermanas de `availableVersions` / `mediaSources` cuando el ID reproducido no tiene segmentos propios, y extendido `schedulePostStartSegmentsRefresh` hasta recibir tanto `Intro` como `Outro`.
+  - Evitada la repetición del mismo episodio en `fetchNextEpisode` / `refreshNextEpisode` cuando Jellyfin `Shows/NextUp` devuelve el ID primario u otra versión fusionada del capítulo en curso: se filtran todos los IDs hermanos, coincidencia por `(temporada, episodio)`, se espera al `PlaybackStopped`/`markPlayed` pendiente antes de refrescar y se añade fallback ordenado a `/Shows/{seriesId}/Episodes`.
+
 ## [2.6.3] - 2026-12-10
 
 ### Corregido
