@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000206,
-  "versionName": "2.6.3",
+  "versionCode": 1000207,
+  "versionName": "2.6.4",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Cierres por falta de memoria (`OutOfMemoryError`) en Android TV (`PlayerScreen`, `PlayerPlaybackGuards`, `MedusaViewModel`, `MedusaTagMatrixEngine`, `GenreViewModel`, `BrandViewModel`, `PersonRepository`, `GetHomeFeedUseCase`, `MedusaApplication`)**:\n  - Acotado el búfer de `DefaultLoadControl` en bytes y duración según el heap Java disponible (`40 MiB` y `10 s` de `backBuffer` en dispositivos de 384 MiB en lugar de ~130 MiB sin cota) con liberación al reiniciar el `DefaultAllocator`.\n  - Eliminada la retención duplicada del catálogo completo en `MedusaCache` / `MedusaViewModel`, acotadas `genreCache`, `brandCache`, `navHints` y `sourceMediaHints` con `TtlCache`, y conectada la limpieza completa de cachés en memoria a `MedusaApplication.onTrimMemory`.\n  - Reducido el consumo de objetos de `SearchPredictiveEngine` eliminando la lista de palabras y el conjunto de iniciales no usado por título, y cedida la indexación automática en `CollectionIndexUseCase` durante reproducción activa.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.3/Medusa.apk",
-  "apkSha256": "f73855b63f5ca1d50ff393df036b784bcfb0ed003802472a94d41e1b4dbe1560",
+  "releaseNotes": "### Corregido\n\n- **Detección de créditos finales (`TheIntroDB` / `MediaSegments`) y salto de episodio en versiones fusionadas (`PlayerViewModel`, `PlayerPlaybackGuards`)**:\n  - Consultado `/MediaSegments` (y el fallback de `Intro Skipper`) también en las versiones hermanas de `availableVersions` / `mediaSources` cuando el ID reproducido no tiene segmentos propios, y extendido `schedulePostStartSegmentsRefresh` hasta recibir tanto `Intro` como `Outro`.\n  - Evitada la repetición del mismo episodio en `fetchNextEpisode` / `refreshNextEpisode` cuando Jellyfin `Shows/NextUp` devuelve el ID primario u otra versión fusionada del capítulo en curso: se filtran todos los IDs hermanos, coincidencia por `(temporada, episodio)`, se espera al `PlaybackStopped`/`markPlayed` pendiente antes de refrescar y se añade fallback ordenado a `/Shows/{seriesId}/Episodes`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.4/Medusa.apk",
+  "apkSha256": "1b988aa9c35d50783f04da19dcb74a6d45797e3c13b02f81a889f7bea8089e2c",
   "signatures": []
 }
