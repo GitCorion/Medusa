@@ -66,6 +66,11 @@ class GetHomeFeedUseCase(
             memorySnapshotAt = 0L
         }
 
+        fun clearMemoryCaches() {
+            invalidateFeedCache()
+            clearMemorySnapshot()
+        }
+
         fun sectionPriority(title: String): Int = when {
             title == "Continuar Viendo" -> 0
             title.startsWith("Ciclo ") || title.startsWith("Selección Festiva") ||

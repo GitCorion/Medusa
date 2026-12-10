@@ -1,6 +1,6 @@
 package tv.medusa.app.ui.screens.genre
 
-import java.util.concurrent.ConcurrentHashMap
+import tv.medusa.app.data.repository.TtlCache
 import android.util.Log
 import tv.medusa.app.domain.model.MediaFormatFilter
 import tv.medusa.app.data.remote.ApiConfig
@@ -55,7 +55,10 @@ class GenreViewModel @Inject constructor(
 ) : ViewModel() {
 
     companion object {
-        private val genreCache = ConcurrentHashMap<String, Pair<GenreUiState.Success, List<Pair<GenreFormat, HomeSection>>>>()
+        private val genreCache = TtlCache<String, Pair<GenreUiState.Success, List<Pair<GenreFormat, HomeSection>>>>(
+            defaultTtlMillis = 30 * 60 * 1000L,
+            maxSize = 6
+        )
 
         fun clearAllCaches() = genreCache.clear()
     }
@@ -98,7 +101,7 @@ class GenreViewModel @Inject constructor(
         if (forceRefresh) {
             genreCache.remove(genreName)
         }
-        val cached = genreCache[genreName]
+        val cached = genreCache.get(genreName)
         if (cached != null && cached.first.sections.isNotEmpty()) {
             currentGenre = genreName
             currentFormat = GenreFormat.ALL
@@ -404,7 +407,7 @@ class GenreViewModel @Inject constructor(
         )
         _uiState.value = successState
         if (formatSections.isNotEmpty() && currentGenre.isNotBlank()) {
-            genreCache[currentGenre] = Pair(successState, formatSections)
+            genreCache.put(currentGenre, Pair(successState, formatSections))
         }
     }
 

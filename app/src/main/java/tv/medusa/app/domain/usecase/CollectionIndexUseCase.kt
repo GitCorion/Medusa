@@ -73,6 +73,8 @@ class CollectionIndexUseCase @Inject constructor(
 
             var built = 0
 
+            if (onlyPlatformId == null && !force && AppForeground.isPlaybackActive) return 0
+
             // 2. Tendencias y popular regional: alimentan el Top 10 y la cabecera.
             built += ensureCollection(
                 key = trendingKey(region),

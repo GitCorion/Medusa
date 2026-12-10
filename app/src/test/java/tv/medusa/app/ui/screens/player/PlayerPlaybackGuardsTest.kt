@@ -194,4 +194,18 @@ class PlayerPlaybackGuardsTest {
         assertTrue(genuineEnd.isCompleted)
         assertEquals(0L, genuineEnd.finalTicks)
     }
+
+    @Test
+    fun `resolvePlayerBufferBudget acota el buffer segun el heap Java maximo`() {
+        val mib = 1024L * 1024L
+        val low = resolvePlayerBufferBudget(256L * mib)
+        val medium = resolvePlayerBufferBudget(384L * mib)
+        val high = resolvePlayerBufferBudget(512L * mib)
+
+        assertEquals(24 * 1024 * 1024, low.targetBufferBytes)
+        assertEquals(40 * 1024 * 1024, medium.targetBufferBytes)
+        assertEquals(64 * 1024 * 1024, high.targetBufferBytes)
+        assertTrue(low.backBufferDurationMs <= medium.backBufferDurationMs)
+        assertTrue(medium.maxBufferMs <= high.maxBufferMs)
+    }
 }

@@ -38,12 +38,15 @@ data class MedusaUiState(
 )
 
 private object MedusaCache {
-    var rawCatalog: List<JellyfinMediaEntity> = emptyList()
     var matrixEngine: MedusaTagMatrixEngine? = null
     var uiState: MedusaUiState? = null
     var selectedMovie: MediaItem? = null
-    var lastFavorites: List<JellyfinMediaEntity> = emptyList()
-    var lastRecentWatched: List<JellyfinMediaEntity> = emptyList()
+
+    fun clear() {
+        matrixEngine = null
+        uiState = null
+        selectedMovie = null
+    }
 }
 
 @HiltViewModel
@@ -54,14 +57,13 @@ class MedusaViewModel @Inject constructor(
     private val filterToLibraryUseCase: FilterToLibraryUseCase
 ) : ViewModel() {
 
+    companion object {
+        fun clearCache() = MedusaCache.clear()
+    }
+
     private val matrixEngine = MedusaCache.matrixEngine ?: MedusaTagMatrixEngine()
-    private var rawCatalog: List<JellyfinMediaEntity> = emptyList()
     private var serverUrl: String = ""
     private var accessToken: String = ""
-    private var lastTmdbCanon: List<JellyfinMediaEntity> = emptyList()
-    private var lastTmdbTrending: List<JellyfinMediaEntity> = emptyList()
-    private var lastRecentWatched: List<JellyfinMediaEntity> = emptyList()
-    private var lastFavorites: List<JellyfinMediaEntity> = emptyList()
 
     private var filterJob: Job? = null
 
@@ -96,12 +98,9 @@ class MedusaViewModel @Inject constructor(
         filterJob?.cancel()
         viewModelScope.launch {
             val cachedState = MedusaCache.uiState
-            val hasValidCache = cachedState != null && MedusaCache.rawCatalog.isNotEmpty()
+            val hasValidCache = cachedState != null && MedusaCache.matrixEngine?.isInitialized() == true
 
             if (hasValidCache) {
-                rawCatalog = MedusaCache.rawCatalog
-                lastFavorites = MedusaCache.lastFavorites
-                lastRecentWatched = MedusaCache.lastRecentWatched
                 _selectedMovie.value = MedusaCache.selectedMovie
                 _uiState.value = cachedState.copy(isLoading = false)
             } else {
@@ -122,19 +121,15 @@ class MedusaViewModel @Inject constructor(
                 }
                 Pair(catD.await(), topD.await())
             }
-            rawCatalog = catalog
 
-            val favorites = rawCatalog.filter { it.isFavorite }
-            val recentWatched = rawCatalog.filter { it.isPlayed || it.playbackPositionTicks > 0 }
-
-            lastFavorites = favorites
-            lastRecentWatched = recentWatched
+            val favorites = catalog.filter { it.isFavorite }
+            val recentWatched = catalog.filter { it.isPlayed || it.playbackPositionTicks > 0 }
 
             val format = _uiState.value.format
 
             val (initialTags, initialMovies) = withContext(Dispatchers.Default) {
                 matrixEngine.initialize(
-                    catalog = rawCatalog,
+                    catalog = catalog,
                     tmdbTopRated = localTop,
                     tmdbTrending = localTop,
                     recentWatched = recentWatched,
@@ -157,18 +152,15 @@ class MedusaViewModel @Inject constructor(
                 mosaicTags = initialTags,
                 matchingMovies = initialMovies,
                 totalMatchingCount = totalCount,
-                totalCatalogCount = rawCatalog.size,
+                totalCatalogCount = catalog.size,
                 hideWatched = hideWatched,
                 isLoading = false
             )
             _uiState.value = newState
 
-            MedusaCache.rawCatalog = rawCatalog
             MedusaCache.matrixEngine = matrixEngine
             MedusaCache.uiState = newState
             MedusaCache.selectedMovie = _selectedMovie.value
-            MedusaCache.lastFavorites = favorites
-            MedusaCache.lastRecentWatched = recentWatched
 
             // Enriquecer en segundo plano con TMDB si hay conexión sin bloquear la UI
             val tmdbKey = prefs.tmdbApiKey.takeIf { it.isNotBlank() } ?: DEFAULT_TMDB_API_KEY
@@ -191,8 +183,6 @@ class MedusaViewModel @Inject constructor(
                     }
 
                     if (matchedCanon.isNotEmpty() || matchedTrending.isNotEmpty()) {
-                        lastTmdbCanon = matchedCanon
-                        lastTmdbTrending = matchedTrending
                         val updatedTags = withContext(Dispatchers.Default) {
                             // No se re-indexa el catálogo: solo se recalculan los bonus de prioridad
                             // (antes se repetía el initialize() completo sobre 33k filas aquí).
@@ -338,7 +328,6 @@ class MedusaViewModel @Inject constructor(
         if (currentMatches.isNotEmpty()) {
             return currentMatches.filter { !it.isPlayed }.randomOrNull() ?: currentMatches.randomOrNull()
         }
-        val pool = rawCatalog.filter { !it.isPlayed && (it.communityRating ?: 0f) >= 7.0f }
-        return pool.randomOrNull()?.toOptimizedMediaItem(serverUrl, accessToken)
+        return matrixEngine.pickRandomUnplayed()?.toOptimizedMediaItem(serverUrl, accessToken)
     }
 }

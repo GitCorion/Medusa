@@ -33,9 +33,7 @@ object SearchPredictiveEngine {
 
     data class IndexedTitle(
         val rawTitle: String,
-        val normalizedTitle: String,
-        val words: List<String>,
-        val startingChars: Set<Char>
+        val normalizedTitle: String
     )
 
     data class IndexedCatalog(
@@ -55,24 +53,16 @@ object SearchPredictiveEngine {
                     val norm = normalize(raw)
                     if (norm.isEmpty()) continue
 
-                    val words = norm.split(' ').filter { it.isNotEmpty() }
-                    val starting = mutableSetOf<Char>()
-
-                    val first = norm.first().uppercaseChar()
-                    if (first in ALL_KEYBOARD_CHARS) {
-                        starting.add(first)
-                        allStarting.add(first)
-                    }
-
-                    for (w in words) {
-                        val wFirst = w.first().uppercaseChar()
-                        if (wFirst in ALL_KEYBOARD_CHARS) {
-                            starting.add(wFirst)
-                            allStarting.add(wFirst)
+                    for (i in 0 until norm.length) {
+                        if (i == 0 || norm[i - 1] == ' ') {
+                            val ch = norm[i].uppercaseChar()
+                            if (ch in ALL_KEYBOARD_CHARS) {
+                                allStarting.add(ch)
+                            }
                         }
                     }
 
-                    indexedList.add(IndexedTitle(raw, norm, words, starting))
+                    indexedList.add(IndexedTitle(raw, norm))
                 }
 
                 val finalStarting = if (allStarting.isNotEmpty()) allStarting else ALL_KEYBOARD_CHARS
@@ -96,43 +86,6 @@ object SearchPredictiveEngine {
 
         for (item in catalog.titles) {
             val norm = item.normalizedTitle
-
-            // 1. Coincidencia al inicio del título
-            if (norm.startsWith(q)) {
-                val nextIdx = q.length
-                if (nextIdx < norm.length) {
-                    val nextChar = norm[nextIdx]
-                    if (nextChar == ' ' && nextIdx + 1 < norm.length) {
-                        nextChars.add(' ')
-                        val afterSpace = norm[nextIdx + 1].uppercaseChar()
-                        if (afterSpace in ALL_KEYBOARD_CHARS) {
-                            nextChars.add(afterSpace)
-                        }
-                    } else {
-                        val upper = nextChar.uppercaseChar()
-                        if (upper in ALL_KEYBOARD_CHARS || upper == ' ') {
-                            nextChars.add(upper)
-                        }
-                    }
-                }
-            }
-
-            // 2. Coincidencia al inicio de alguna palabra dentro del título
-            for (word in item.words) {
-                if (word.startsWith(q)) {
-                    val nextIdx = q.length
-                    if (nextIdx < word.length) {
-                        val upper = word[nextIdx].uppercaseChar()
-                        if (upper in ALL_KEYBOARD_CHARS) {
-                            nextChars.add(upper)
-                        }
-                    } else if (nextIdx == word.length) {
-                        nextChars.add(' ')
-                    }
-                }
-            }
-
-            // 3. Coincidencias dentro de la cadena (subcadena tras espacio o inicio)
             var startIndex = 0
             while (true) {
                 val foundIndex = norm.indexOf(q, startIndex)
@@ -187,7 +140,7 @@ object SearchPredictiveEngine {
             val score = when {
                 norm == q -> 100
                 norm.startsWith(q) -> 80
-                item.words.any { it.startsWith(q) } -> 60
+                hasWordStartingWith(norm, q) -> 60
                 norm.contains(q) -> 40
                 else -> -1
             }
@@ -215,6 +168,15 @@ object SearchPredictiveEngine {
     ): List<String> {
         val catalog = IndexedCatalog.build(catalogTitles)
         return generateAutocompleteSuggestions(query, catalog, limit)
+    }
+
+    private fun hasWordStartingWith(norm: String, q: String): Boolean {
+        var idx = norm.indexOf(q)
+        while (idx != -1) {
+            if (idx == 0 || norm[idx - 1] == ' ') return true
+            idx = norm.indexOf(q, idx + 1)
+        }
+        return false
     }
 
     private data class ScoredTitle(

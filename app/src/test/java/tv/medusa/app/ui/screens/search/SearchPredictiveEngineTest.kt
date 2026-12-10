@@ -155,5 +155,19 @@ class SearchPredictiveEngineTest {
             }
         }
     }
+
+    @Test
+    fun testWordBoundaryAndMultiWordPredictions() {
+        val indexed = SearchPredictiveEngine.IndexedCatalog.build(sampleCatalog)
+
+        // Tras "way" en "Spider-Man: No Way Home", debe sugerir espacio y la 'H' de Home
+        val nextAfterWay = SearchPredictiveEngine.findValidNextCharacters("way", indexed)
+        assertTrue(nextAfterWay.contains(' '))
+        assertTrue(nextAfterWay.contains('H'))
+
+        // Sugerencia por palabra interior (no al principio)
+        val sug = SearchPredictiveEngine.generateAutocompleteSuggestions("endg", indexed, limit = 3)
+        assertEquals(listOf("Avengers: Endgame"), sug)
+    }
 }
 

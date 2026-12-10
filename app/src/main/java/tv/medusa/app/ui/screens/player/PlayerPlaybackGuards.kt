@@ -104,3 +104,49 @@ internal fun shouldSkipUnseekableFallbackCandidate(
     val hasStartTicks = lower.contains("starttimeticks=") && !lower.contains("starttimeticks=0")
     return !hasStatic && !isAdaptive && !hasStartTicks
 }
+
+internal data class PlayerBufferBudget(
+    val minBufferMs: Int,
+    val maxBufferMs: Int,
+    val bufferForPlaybackMs: Int,
+    val bufferForPlaybackAfterRebufferMs: Int,
+    val backBufferDurationMs: Int,
+    val targetBufferBytes: Int
+)
+
+private const val MIB_IN_BYTES = 1024 * 1024
+
+/**
+ * Calcula un presupuesto de búfer acotado en bytes y segundos para [DefaultLoadControl]
+ * según el límite real de heap Java del dispositivo. Evita que Media3 reserve ~130-140 MiB
+ * en `byte[]` de golpe en TV boxes con 384 MiB de heap (`OutOfMemoryError`).
+ */
+internal fun resolvePlayerBufferBudget(maxJavaHeapBytes: Long): PlayerBufferBudget {
+    val heapMb = if (maxJavaHeapBytes > 0L) maxJavaHeapBytes / (1024L * 1024L) else 256L
+    return when {
+        heapMb <= 256L -> PlayerBufferBudget(
+            minBufferMs = 15_000,
+            maxBufferMs = 35_000,
+            bufferForPlaybackMs = 2_500,
+            bufferForPlaybackAfterRebufferMs = 6_000,
+            backBufferDurationMs = 8_000,
+            targetBufferBytes = 24 * MIB_IN_BYTES
+        )
+        heapMb <= 448L -> PlayerBufferBudget(
+            minBufferMs = 18_000,
+            maxBufferMs = 45_000,
+            bufferForPlaybackMs = 2_500,
+            bufferForPlaybackAfterRebufferMs = 6_000,
+            backBufferDurationMs = 10_000,
+            targetBufferBytes = 40 * MIB_IN_BYTES
+        )
+        else -> PlayerBufferBudget(
+            minBufferMs = 25_000,
+            maxBufferMs = 60_000,
+            bufferForPlaybackMs = 2_500,
+            bufferForPlaybackAfterRebufferMs = 6_000,
+            backBufferDurationMs = 15_000,
+            targetBufferBytes = 64 * MIB_IN_BYTES
+        )
+    }
+}

@@ -184,6 +184,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Border
@@ -701,14 +702,18 @@ private fun PlayerContent(
         )
         val mediaSourceFactory = DefaultMediaSourceFactory(resolvingDataSourceFactory, extractorsFactory)
 
+        val bufferBudget = resolvePlayerBufferBudget(Runtime.getRuntime().maxMemory())
         val loadControl = DefaultLoadControl.Builder()
+            .setAllocator(DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
             .setBufferDurationsMs(
-                /* minBufferMs = */ 30_000,
-                /* maxBufferMs = */ 90_000,
-                /* bufferForPlaybackMs = */ 3_000,
-                /* bufferForPlaybackAfterRebufferMs = */ 8_000
+                /* minBufferMs = */ bufferBudget.minBufferMs,
+                /* maxBufferMs = */ bufferBudget.maxBufferMs,
+                /* bufferForPlaybackMs = */ bufferBudget.bufferForPlaybackMs,
+                /* bufferForPlaybackAfterRebufferMs = */ bufferBudget.bufferForPlaybackAfterRebufferMs
             )
-            .setBackBuffer(30_000, true)
+            .setTargetBufferBytes(bufferBudget.targetBufferBytes)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBackBuffer(bufferBudget.backBufferDurationMs, true)
             .build()
 
         val audioCapabilities = when (audioPassthroughMode) {

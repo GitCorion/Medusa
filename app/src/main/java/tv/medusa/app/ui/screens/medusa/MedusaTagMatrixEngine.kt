@@ -238,6 +238,25 @@ class MedusaTagMatrixEngine {
         tagMetadataMap.putAll(updates)
     }
 
+    fun isInitialized(): Boolean = indexedEntities.isNotEmpty()
+
+    /**
+     * Elige aleatoriamente una obra no vista con valoración mínima sin copiar ni retener el catálogo.
+     */
+    fun pickRandomUnplayed(minRating: Float = 7.0f): JellyfinMediaEntity? {
+        var selected: JellyfinMediaEntity? = null
+        var count = 0
+        for (entity in indexedEntities) {
+            if (!entity.isPlayed && (entity.communityRating ?: 0f) >= minRating) {
+                count++
+                if (kotlin.random.Random.nextInt(count) == 0) {
+                    selected = entity
+                }
+            }
+        }
+        return selected
+    }
+
     private fun resolveMatchingIndices(
         chain: List<MedusaMosaicTag>,
         format: MediaFormat,

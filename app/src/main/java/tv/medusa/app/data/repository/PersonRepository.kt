@@ -26,7 +26,6 @@ import tv.medusa.app.domain.model.buildCanonicalPersonId
 import tv.medusa.app.domain.usecase.FilterToLibraryUseCase
 import tv.medusa.app.util.JellyfinImageUtils
 import tv.medusa.app.util.toOptimizedMediaItem
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,16 +40,16 @@ class PersonRepository @Inject constructor(
     private val filterToLibraryUseCase: FilterToLibraryUseCase,
     private val userPreferencesRepository: UserPreferencesRepository
 ) {
-    private val navHints = ConcurrentHashMap<String, PersonSummary>()
-    private val sourceMediaHints = ConcurrentHashMap<String, String>()
+    private val navHints = TtlCache<String, PersonSummary>(15 * 60 * 1000L, maxSize = 64)
+    private val sourceMediaHints = TtlCache<String, String>(15 * 60 * 1000L, maxSize = 64)
     private val creditsCache = TtlCache<String, List<PersonSummary>>(15 * 60 * 1000L)
     private val personDetailCache = TtlCache<String, PersonDetail>(15 * 60 * 1000L, maxSize = 64)
 
     fun rememberHint(person: PersonSummary, sourceMediaId: String? = null) {
         if (person.id.isNotBlank()) {
-            navHints[person.id] = person
+            navHints.put(person.id, person)
             if (!sourceMediaId.isNullOrBlank()) {
-                sourceMediaHints[person.id] = sourceMediaId
+                sourceMediaHints.put(person.id, sourceMediaId)
             }
         }
     }
@@ -272,7 +271,7 @@ class PersonRepository @Inject constructor(
 
     suspend fun getPersonDetail(personKey: String): PersonDetail? {
         val prefs = userPreferencesRepository.userPreferencesFlow.first()
-        val hint = navHints[personKey]
+        val hint = navHints.get(personKey)
         var tmdbId = personKey.removePrefix("tmdb-person-").takeIf { personKey.startsWith("tmdb-person-") }?.toLongOrNull()
             ?: hint?.tmdbId
         var resolvedJfId = personKey.removePrefix("jf-person-").takeIf { personKey.startsWith("jf-person-") }
@@ -424,7 +423,7 @@ class PersonRepository @Inject constructor(
         // Garantía mínima: si se entró desde la ficha de un título local y las consultas remotas no devolvieron nada,
         // incluir al menos la ficha de origen (o su serie padre si era un episodio).
         if (inLibraryCredits.isEmpty()) {
-            val sourceId = sourceMediaHints[personKey]
+            val sourceId = sourceMediaHints.get(personKey)
             if (!sourceId.isNullOrBlank()) {
                 val sourceEntity = mediaRepository.getItemById(sourceId)?.let { entity ->
                     if (entity.type.equals("Episode", ignoreCase = true) && !entity.seriesId.isNullOrBlank()) {

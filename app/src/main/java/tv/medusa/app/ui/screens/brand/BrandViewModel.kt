@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
-import java.util.concurrent.ConcurrentHashMap
+import tv.medusa.app.data.repository.TtlCache
 import javax.inject.Inject
 
 data class BrandInfo(
@@ -82,7 +82,10 @@ class BrandViewModel @Inject constructor(
         private const val INDEX_POLL_ATTEMPTS = 20
         private const val INDEX_POLL_DELAY_MS = 1_500L
 
-        private val brandCache = ConcurrentHashMap<String, BrandUiState.Success>()
+        private val brandCache = TtlCache<String, BrandUiState.Success>(
+            defaultTtlMillis = 30 * 60 * 1000L,
+            maxSize = 6
+        )
 
         fun clearCache(brandId: String? = null) {
             if (brandId != null) {
@@ -211,7 +214,7 @@ class BrandViewModel @Inject constructor(
         if (forceRefresh) {
             brandCache.remove(brandId)
         }
-        val cached = brandCache[brandId]
+        val cached = brandCache.get(brandId)
         // Si la marca es Trakt y solo tiene 1 sección (probablemente tendencias pre-login), no usamos la caché
         val isStaleTraktCache = brandId.equals("trakt", ignoreCase = true) && cached != null && cached.sections.size <= 1
         if (cached != null && cached.sections.isNotEmpty() && !isStaleTraktCache && !cached.fromIndex) {
@@ -425,7 +428,7 @@ class BrandViewModel @Inject constructor(
                         showAll = currentShowAll
                     )
                     _uiState.value = successState
-                    brandCache[brandId] = successState.copy(sections = allRawSections, format = MediaFormatFilter.ALL)
+                    brandCache.put(brandId, successState.copy(sections = allRawSections, format = MediaFormatFilter.ALL))
                 }
 
                 Log.d("BrandVM", "=== Loading brand feed: id=${brand.id}, name=${brand.name}, providerId=${brand.providerId}, region=$effectiveRegion ===")
@@ -557,7 +560,7 @@ class BrandViewModel @Inject constructor(
                 showAll = currentShowAll
             )
             if (sections.isNotEmpty()) {
-                brandCache[brandId] = successState.copy(sections = allRawSections, format = MediaFormatFilter.ALL)
+                brandCache.put(brandId, successState.copy(sections = allRawSections, format = MediaFormatFilter.ALL))
             }
             _uiState.value = successState
             if (brand.id != "trakt" && !successState.fromIndex) {
@@ -696,7 +699,7 @@ class BrandViewModel @Inject constructor(
         )
         allRawSections = sections
         _uiState.value = success
-        brandCache[brand.id] = success
+        brandCache.put(brand.id, success)
         return true
     }
 
