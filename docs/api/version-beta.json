@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000205,
-  "versionName": "2.6.2",
+  "versionCode": 1000206,
+  "versionName": "2.6.3",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Navegación fluida entre fichas y personas (`DetailViewModel`, `DetailScreen`, `PersonViewModel`, `PersonScreen`, `PersonRepository`, `MediaCaches`)**: evitada la recarga destructiva de `DetailUiState`/`PersonUiState` al volver atrás si el mismo elemento ya está cargado, añadida caché TTL para `getPersonDetail`, `getSeriesStatus`, `/Medusa/Capabilities` y `audioLanguagePreference`, paralelizada la carga de versiones y corregido el `FocusRelatedWarning` al inicializar el foco tras `onGloballyPositioned`.\n- **Series vacías y falsos positivos en biblioteca (`FilterToLibraryUseCase`, `JellyfinDao`, `LocalMediaRepository`, `JellyfinApiService`, `JellyfinMediaRemoteRepository`, `GetSeasonalFeedUseCase`)**: excluidas las series sin capítulos reales (`totalItemCount <= 0` y `IsMissing=false` en temporadas/episodios/personas), bloqueado el lanzamiento del reproductor sobre un `seriesId` sin capítulos, acotado el fallback N+1 de SQLite mediante cruce por lotes de `title`/`originalTitle` y endurecida la validación `isPlausibleTitle` frente a spin-offs y títulos cortos.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.2/Medusa.apk",
-  "apkSha256": "ec7dce654c5f0560bbd1c003791df3c534584580e825552965aab88018c74278",
+  "releaseNotes": "### Corregido\n\n- **Cierres por falta de memoria (`OutOfMemoryError`) en Android TV (`PlayerScreen`, `PlayerPlaybackGuards`, `MedusaViewModel`, `MedusaTagMatrixEngine`, `GenreViewModel`, `BrandViewModel`, `PersonRepository`, `GetHomeFeedUseCase`, `MedusaApplication`)**:\n  - Acotado el búfer de `DefaultLoadControl` en bytes y duración según el heap Java disponible (`40 MiB` y `10 s` de `backBuffer` en dispositivos de 384 MiB en lugar de ~130 MiB sin cota) con liberación al reiniciar el `DefaultAllocator`.\n  - Eliminada la retención duplicada del catálogo completo en `MedusaCache` / `MedusaViewModel`, acotadas `genreCache`, `brandCache`, `navHints` y `sourceMediaHints` con `TtlCache`, y conectada la limpieza completa de cachés en memoria a `MedusaApplication.onTrimMemory`.\n  - Reducido el consumo de objetos de `SearchPredictiveEngine` eliminando la lista de palabras y el conjunto de iniciales no usado por título, y cedida la indexación automática en `CollectionIndexUseCase` durante reproducción activa.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.3/Medusa.apk",
+  "apkSha256": "f73855b63f5ca1d50ff393df036b784bcfb0ed003802472a94d41e1b4dbe1560",
   "signatures": []
 }
