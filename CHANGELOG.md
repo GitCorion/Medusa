@@ -10,6 +10,15 @@ no tienen entrada detallada en este archivo; su histórico está en los Releases
 
 ## [Unreleased]
 
+## [2.6.3] - 2026-12-10
+
+### Corregido
+
+- **Cierres por falta de memoria (`OutOfMemoryError`) en Android TV (`PlayerScreen`, `PlayerPlaybackGuards`, `MedusaViewModel`, `MedusaTagMatrixEngine`, `GenreViewModel`, `BrandViewModel`, `PersonRepository`, `GetHomeFeedUseCase`, `MedusaApplication`)**:
+  - Acotado el búfer de `DefaultLoadControl` en bytes y duración según el heap Java disponible (`40 MiB` y `10 s` de `backBuffer` en dispositivos de 384 MiB en lugar de ~130 MiB sin cota) con liberación al reiniciar el `DefaultAllocator`.
+  - Eliminada la retención duplicada del catálogo completo en `MedusaCache` / `MedusaViewModel`, acotadas `genreCache`, `brandCache`, `navHints` y `sourceMediaHints` con `TtlCache`, y conectada la limpieza completa de cachés en memoria a `MedusaApplication.onTrimMemory`.
+  - Reducido el consumo de objetos de `SearchPredictiveEngine` eliminando la lista de palabras y el conjunto de iniciales no usado por título, y cedida la indexación automática en `CollectionIndexUseCase` durante reproducción activa.
+
 ## [2.6.2] - 2026-12-07
 
 ### Corregido
