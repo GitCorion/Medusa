@@ -1,5 +1,7 @@
 package tv.medusa.app.ui.screens.player
 
+import tv.medusa.app.data.remote.jellyfin.JellyfinItemDto
+
 private const val END_OF_PLAYBACK_WINDOW_MS = 15_000L
 private const val MIN_RESUME_FOR_SEEKABLE_GUARD_MS = 10_000L
 internal const val MIN_COMPLETABLE_DURATION_MS = 60_000L
@@ -149,4 +151,122 @@ internal fun resolvePlayerBufferBudget(maxJavaHeapBytes: Long): PlayerBufferBudg
             targetBufferBytes = 64 * MIB_IN_BYTES
         )
     }
+}
+
+internal fun normalizeJellyfinId(id: String?): String =
+    id?.trim()?.replace("-", "")?.lowercase().orEmpty()
+
+private fun isJellyfinItemGuid(id: String?): Boolean {
+    val norm = normalizeJellyfinId(id)
+    return norm.length == 32 && norm.all { it in '0'..'9' || it in 'a'..'f' }
+}
+
+/**
+ * Devuelve la lista ordenada de IDs de Jellyfin sobre los que consultar `MediaSegments`
+ * para cubrir versiones fusionadas (`Merge Versions`), donde plugins como `TheIntroDB` suelen
+ * guardar los segmentos solo en el ID primario del episodio y no en las versiones secundarias.
+ */
+internal fun collectMediaSegmentCandidateIds(
+    primaryItemId: String,
+    availableMediaSourceIds: List<String>,
+    mediaSourceId: String? = null
+): List<String> {
+    val seen = linkedSetOf<String>()
+    val result = mutableListOf<String>()
+
+    fun addIfNew(rawId: String?) {
+        val trimmed = rawId?.trim().orEmpty()
+        if (trimmed.isEmpty()) return
+        val norm = normalizeJellyfinId(trimmed)
+        if (seen.add(norm)) {
+            result.add(trimmed)
+        }
+    }
+
+    addIfNew(primaryItemId)
+    if (isJellyfinItemGuid(mediaSourceId)) addIfNew(mediaSourceId)
+    for (id in availableMediaSourceIds) {
+        if (isJellyfinItemGuid(id)) addIfNew(id)
+    }
+    return result
+}
+
+internal fun collectNormalizedEpisodeVersionIds(
+    currentItemId: String,
+    availableMediaSourceIds: List<String>,
+    mediaSourceId: String? = null
+): Set<String> = buildSet {
+    normalizeJellyfinId(currentItemId).takeIf { it.isNotEmpty() }?.let(::add)
+    normalizeJellyfinId(mediaSourceId).takeIf { it.isNotEmpty() }?.let(::add)
+    for (id in availableMediaSourceIds) {
+        normalizeJellyfinId(id).takeIf { it.isNotEmpty() }?.let(::add)
+    }
+}
+
+internal fun isSameEpisodeCandidate(
+    candidate: JellyfinItemDto,
+    currentEpisodeIds: Set<String>,
+    currentSeasonEpisode: Pair<Int, Int>?
+): Boolean {
+    val candidateNormId = normalizeJellyfinId(candidate.id)
+    if (candidateNormId.isNotEmpty() && candidateNormId in currentEpisodeIds) {
+        return true
+    }
+    if (currentSeasonEpisode != null &&
+        candidate.parentIndexNumber != null &&
+        candidate.indexNumber != null &&
+        candidate.parentIndexNumber == currentSeasonEpisode.first &&
+        candidate.indexNumber == currentSeasonEpisode.second
+    ) {
+        return true
+    }
+    return false
+}
+
+/**
+ * Selecciona el siguiente episodio real evitando cualquier versión fusionada o repetición del
+ * episodio en curso (incluso si Jellyfin aún no ha procesado `markPlayed`).
+ */
+internal fun selectNextEpisodeCandidate(
+    nextUpItems: List<JellyfinItemDto>,
+    seriesEpisodes: List<JellyfinItemDto> = emptyList(),
+    currentEpisodeIds: Set<String>,
+    currentSeasonEpisode: Pair<Int, Int>?
+): JellyfinItemDto? {
+    val fromNextUp = nextUpItems.firstOrNull { candidate ->
+        !isSameEpisodeCandidate(candidate, currentEpisodeIds, currentSeasonEpisode)
+    }
+    if (fromNextUp != null) return fromNextUp
+
+    if (seriesEpisodes.isEmpty()) return null
+
+    if (currentSeasonEpisode != null) {
+        val (curSeason, curEp) = currentSeasonEpisode
+        val afterCurrent = seriesEpisodes
+            .filter { ep ->
+                val s = ep.parentIndexNumber
+                val e = ep.indexNumber
+                s != null && e != null &&
+                    (s > 0 || curSeason == 0) &&
+                    !isSameEpisodeCandidate(ep, currentEpisodeIds, currentSeasonEpisode) &&
+                    (s > curSeason || (s == curSeason && e > curEp))
+            }
+            .minWithOrNull(
+                compareBy<JellyfinItemDto>(
+                    { it.parentIndexNumber ?: Int.MAX_VALUE },
+                    { it.indexNumber ?: Int.MAX_VALUE }
+                )
+            )
+        if (afterCurrent != null) return afterCurrent
+    }
+
+    val currentIdx = seriesEpisodes.indexOfLast { ep ->
+        isSameEpisodeCandidate(ep, currentEpisodeIds, currentSeasonEpisode)
+    }
+    if (currentIdx >= 0) {
+        return seriesEpisodes
+            .drop(currentIdx + 1)
+            .firstOrNull { !isSameEpisodeCandidate(it, currentEpisodeIds, currentSeasonEpisode) }
+    }
+    return null
 }

@@ -2,8 +2,10 @@ package tv.medusa.app.ui.screens.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tv.medusa.app.data.remote.jellyfin.JellyfinItemDto
 
 class PlayerPlaybackGuardsTest {
 
@@ -207,5 +209,82 @@ class PlayerPlaybackGuardsTest {
         assertEquals(64 * 1024 * 1024, high.targetBufferBytes)
         assertTrue(low.backBufferDurationMs <= medium.backBufferDurationMs)
         assertTrue(medium.maxBufferMs <= high.maxBufferMs)
+    }
+
+    @Test
+    fun `collectMediaSegmentCandidateIds incluye versiones hermanas GUID y descarta no GUID`() {
+        val candidates = collectMediaSegmentCandidateIds(
+            primaryItemId = "cacf737c73acda9fc120aeeea9072a7d",
+            mediaSourceId = "CACF737C-73AC-DA9F-C120-AEEEA9072A7D",
+            availableMediaSourceIds = listOf(
+                "cacf737c73acda9fc120aeeea9072a7d",
+                "fc8fa3b86f46276b0b56e2ccf6abc0a5",
+                "release-42",
+                "20adfac798258bfc6c788c7b144534c3"
+            )
+        )
+
+        assertEquals(
+            listOf(
+                "cacf737c73acda9fc120aeeea9072a7d",
+                "fc8fa3b86f46276b0b56e2ccf6abc0a5",
+                "20adfac798258bfc6c788c7b144534c3"
+            ),
+            candidates
+        )
+    }
+
+    @Test
+    fun `selectNextEpisodeCandidate ignora version fusionada repetida y cae al episodio siguiente`() {
+        val ep3Primary = JellyfinItemDto(
+            id = "fc8fa3b86f46276b0b56e2ccf6abc0a5",
+            name = "El baño inaugural",
+            parentIndexNumber = 1,
+            indexNumber = 3
+        )
+        val ep3AltIdSameSeasonEp = JellyfinItemDto(
+            id = "2a4a380cfbd272e4a84a6709ad181728",
+            name = "El baño inaugural",
+            parentIndexNumber = 1,
+            indexNumber = 3
+        )
+        val ep4 = JellyfinItemDto(
+            id = "778298b8d3cfbf537c752e6c8cb8c0e8",
+            name = "Lectura playera",
+            parentIndexNumber = 1,
+            indexNumber = 4
+        )
+        val ep5 = JellyfinItemDto(
+            id = "482f12fa743baf6d0e1d4964716948ed",
+            name = "Qué esperar de tu viaje",
+            parentIndexNumber = 1,
+            indexNumber = 5
+        )
+
+        val currentIds = collectNormalizedEpisodeVersionIds(
+            currentItemId = "cacf737c73acda9fc120aeeea9072a7d",
+            availableMediaSourceIds = listOf(
+                "cacf737c73acda9fc120aeeea9072a7d",
+                "fc8fa3b86f46276b0b56e2ccf6abc0a5"
+            )
+        )
+
+        // Caso real: NextUp devuelve el ID primario del mismo episodio 3
+        val selected = selectNextEpisodeCandidate(
+            nextUpItems = listOf(ep3Primary, ep3AltIdSameSeasonEp),
+            seriesEpisodes = listOf(ep3Primary, ep4, ep5),
+            currentEpisodeIds = currentIds,
+            currentSeasonEpisode = 1 to 3
+        )
+        assertEquals(ep4.id, selected?.id)
+
+        // Último episodio de la serie -> debe devolver null, nunca repetir el mismo
+        val noneAfterLast = selectNextEpisodeCandidate(
+            nextUpItems = listOf(ep5),
+            seriesEpisodes = listOf(ep3Primary, ep4, ep5),
+            currentEpisodeIds = setOf(ep5.id),
+            currentSeasonEpisode = 1 to 5
+        )
+        assertNull(noneAfterLast)
     }
 }
