@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000207,
-  "versionName": "2.6.4",
+  "versionCode": 1000208,
+  "versionName": "2.6.5",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Detección de créditos finales (`TheIntroDB` / `MediaSegments`) y salto de episodio en versiones fusionadas (`PlayerViewModel`, `PlayerPlaybackGuards`)**:\n  - Consultado `/MediaSegments` (y el fallback de `Intro Skipper`) también en las versiones hermanas de `availableVersions` / `mediaSources` cuando el ID reproducido no tiene segmentos propios, y extendido `schedulePostStartSegmentsRefresh` hasta recibir tanto `Intro` como `Outro`.\n  - Evitada la repetición del mismo episodio en `fetchNextEpisode` / `refreshNextEpisode` cuando Jellyfin `Shows/NextUp` devuelve el ID primario u otra versión fusionada del capítulo en curso: se filtran todos los IDs hermanos, coincidencia por `(temporada, episodio)`, se espera al `PlaybackStopped`/`markPlayed` pendiente antes de refrescar y se añade fallback ordenado a `/Shows/{seriesId}/Episodes`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.4/Medusa.apk",
-  "apkSha256": "1b988aa9c35d50783f04da19dcb74a6d45797e3c13b02f81a889f7bea8089e2c",
+  "releaseNotes": "### Corregido\n\n- **Textos del overlay de preparación de torrent (`TorrentPreparationOverlay`, `PlayerViewModel`, `MedusaModels`, `strings.xml` ES/EN)**:\n  - Una sola línea de estado por pantalla: retirados el chip de fase duplicado, la explicación secundaria repetida siempre y la fila de velocidad redundante; velocidad y tiempo restante solo se muestran cuando hay datos.\n  - Vocabulario único de cara al usuario («versión» para la copia elegible) y fuera la jerga «semillas/pares/enjambre/búfer»; retirados de la vista el contador de semillas/pares y el contador de bytes sin contexto, sustituidos por «Preparación: n %».\n  - Errores con siguiente paso («Elige otra versión o inténtalo de nuevo», «Ninguna versión está disponible ahora…») y textos de cambio de versión movidos a recursos; eliminados los literales en español, el `reasonText`/`detailText` muertos y la detección de indisponibilidad buscando la frase «No hay ninguna fuente» en el mensaje.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.6.5/Medusa.apk",
+  "apkSha256": "3ff7fdec1ebc88f58790488bf65b1e00fab1cdd8282587b630c871a34bc8afa7",
   "signatures": []
 }
