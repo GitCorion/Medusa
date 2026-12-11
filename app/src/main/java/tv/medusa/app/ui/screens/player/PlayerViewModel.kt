@@ -1215,9 +1215,11 @@ class PlayerViewModel @Inject constructor(
                         val cachedVersions = _streamInfo.value?.availableVersions ?: emptyList()
                         _streamInfo.value = null
                         val isUnavail = status.state.equals("UNAVAILABLE", ignoreCase = true)
-                        val errMsg = appContext.getString(
-                            if (isUnavail) R.string.torrent_unavailable else R.string.torrent_error
-                        )
+                        val errMsg = if (isUnavail) {
+                            unavailableOverlayMessage(status.reason, null)
+                        } else {
+                            appContext.getString(R.string.torrent_prepare_failed)
+                        }
                         applyTorrentOverlayError(
                             playableId = targetItemId,
                             title = currentPlayableTitle.ifBlank { nowPlaying?.title ?: "" },
@@ -2006,7 +2008,7 @@ class PlayerViewModel @Inject constructor(
 
         if (statusRes.code() == 503) {
             val body = runCatching { statusRes.errorBody()?.string() }.getOrNull()
-            val message = medusaErrorMessage(body) ?: "No se pudo preparar la descarga."
+            val message = medusaErrorMessage(body) ?: appContext.getString(R.string.torrent_prepare_failed)
             applyTorrentOverlayError(
                 playableId = playableId,
                 title = title,
@@ -2179,7 +2181,6 @@ class PlayerViewModel @Inject constructor(
                 isError = false,
                 isUnavailable = false,
                 statusText = appContext.getString(R.string.torrent_searching_alternatives),
-                reasonText = appContext.getString(R.string.torrent_searching_alternatives_desc),
                 errorMessage = null
             )
             currentReleaseId = null
@@ -2247,7 +2248,7 @@ class PlayerViewModel @Inject constructor(
 
             if (pollRes.code() == 503) {
                 val body = runCatching { pollRes.errorBody()?.string() }.getOrNull()
-                val message = medusaErrorMessage(body) ?: "No se pudo preparar la descarga."
+                val message = medusaErrorMessage(body) ?: appContext.getString(R.string.torrent_prepare_failed)
                 applyTorrentOverlayError(
                     playableId = playableId,
                     title = title,
@@ -2312,7 +2313,7 @@ class PlayerViewModel @Inject constructor(
                     playableId = playableId,
                     title = title,
                     backdropUrl = backdropUrl,
-                    message = appContext.getString(R.string.torrent_error),
+                    message = appContext.getString(R.string.torrent_prepare_failed),
                     unavailable = false,
                     availableVersions = availableVersions,
                     currentMediaSourceId = effectiveMediaSourceId
@@ -2358,17 +2359,13 @@ class PlayerViewModel @Inject constructor(
         title: String,
         backdropUrl: String?,
         message: String,
-        unavailable: Boolean = message.contains("No hay ninguna fuente", ignoreCase = true),
+        unavailable: Boolean = false,
         availableVersions: List<JellyfinMediaSourceDto> = emptyList(),
         currentMediaSourceId: String? = null,
         recommendedMediaSourceId: String? = null,
         recommendedVersionLabel: String? = null
     ) {
-        val displayMessage = if (message.contains("No hay ninguna fuente", ignoreCase = true)) {
-            appContext.getString(R.string.torrent_no_alternatives_found)
-        } else {
-            message
-        }
+        val displayMessage = message
         val current = _torrentOverlayState.value ?: TorrentOverlayUiState(
             itemId = playableId,
             title = title,
@@ -2407,7 +2404,6 @@ class PlayerViewModel @Inject constructor(
                 backdropUrl = backdropUrl,
                 state = "COLD",
                 statusText = appContext.getString(R.string.torrent_preparing),
-                reasonText = appContext.getString(R.string.torrent_buffering_desc),
                 availableVersions = availableVersions,
                 currentMediaSourceId = currentMediaSourceId,
                 recommendedMediaSourceId = null,
@@ -2449,25 +2445,13 @@ class PlayerViewModel @Inject constructor(
             isSwitching -> appContext.getString(R.string.torrent_searching_alternatives)
             isZeroProgressFor10s -> appContext.getString(R.string.torrent_connecting_peers)
             status.state.equals("COLD", ignoreCase = true) -> appContext.getString(R.string.torrent_preparing)
+            status.state.equals("DOWNLOADING", ignoreCase = true) && speedBps == 0L -> appContext.getString(R.string.torrent_starting_download)
             status.state.equals("DOWNLOADING", ignoreCase = true) -> appContext.getString(R.string.torrent_buffering)
             status.state.equals("PAUSED", ignoreCase = true) -> appContext.getString(R.string.torrent_paused)
             status.state.equals("SEEDING", ignoreCase = true) || status.state.equals("AVAILABLE", ignoreCase = true) -> appContext.getString(R.string.torrent_ready)
-            status.state.equals("ERROR", ignoreCase = true) -> appContext.getString(R.string.torrent_error)
+            status.state.equals("ERROR", ignoreCase = true) -> appContext.getString(R.string.torrent_prepare_failed)
             status.state.equals("UNAVAILABLE", ignoreCase = true) -> unavailableOverlayMessage(status.reason, recommendedVersionLabel)
             else -> appContext.getString(R.string.torrent_preparing)
-        }
-
-        val reasonText = when {
-            isSwitching -> appContext.getString(R.string.torrent_searching_alternatives_desc)
-            isZeroProgressFor10s -> appContext.getString(R.string.torrent_connecting_peers_desc)
-            else -> appContext.getString(R.string.torrent_buffering_desc)
-        }
-
-        val detailParts = mutableListOf<String>()
-        if (!status.quality.isNullOrBlank()) detailParts.add(status.quality)
-        if (!status.audio.isNullOrBlank()) detailParts.add(status.audio)
-        if (seeds > 0 || peers > 0) {
-            detailParts.add(appContext.getString(R.string.torrent_seeds_peers, seeds, peers))
         }
 
         val isUnavailable = status.state.equals("UNAVAILABLE", ignoreCase = true)
@@ -2495,8 +2479,6 @@ class PlayerViewModel @Inject constructor(
             quality = status.quality,
             audio = status.audio,
             statusText = statusText,
-            reasonText = reasonText,
-            detailText = detailParts.joinToString("   "),
             isZeroProgressFor10s = isZeroProgressFor10s,
             isError = isError,
             isUnavailable = isUnavailable,
@@ -2566,10 +2548,10 @@ class PlayerViewModel @Inject constructor(
         if (sessionFinished) return
         val reason = status.streamSwitchReason
         val switchMessage = when (reason) {
-            "no_contiguous_buffer" -> "La fuente no tenía el inicio; cambiando de versión…"
-            "slow_swarm" -> "La fuente iba demasiado lenta; cambiando de versión…"
-            "buffer_stalled" -> "El buffer se quedó parado; cambiando de versión…"
-            else -> "Cambiando de fuente…"
+            "no_contiguous_buffer" -> appContext.getString(R.string.torrent_switch_no_start)
+            "slow_swarm" -> appContext.getString(R.string.torrent_switch_slow)
+            "buffer_stalled" -> appContext.getString(R.string.torrent_switch_stalled)
+            else -> appContext.getString(R.string.torrent_switching_version)
         }
         generationJob?.cancel()
         generationJob = null
@@ -2580,8 +2562,6 @@ class PlayerViewModel @Inject constructor(
             backdropUrl = currentPlayableBackdropUrl ?: nowPlaying?.backdropUrl,
             state = "COLD",
             statusText = switchMessage,
-            reasonText = switchMessage,
-            errorMessage = switchMessage,
             isError = false,
             isUnavailable = false,
             currentMediaSourceId = activeMediaSourceId.takeIf { it.isNotBlank() }

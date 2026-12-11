@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import tv.medusa.app.data.remote.jellyfin.MediaVersionClassifier
 import tv.medusa.app.ui.components.ClassifiedVersionList
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -186,47 +185,7 @@ fun TorrentPreparationOverlay(
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val phaseLabel = when {
-                state.isUnavailable -> stringResource(R.string.torrent_unavailable)
-                state.isError -> stringResource(R.string.torrent_error)
-                state.isZeroProgressFor10s -> stringResource(R.string.torrent_connecting_swarm)
-                state.speedBps > 0L -> stringResource(R.string.torrent_buffer_title)
-                else -> stringResource(R.string.torrent_preparing)
-            }
-            val phaseTint = when {
-                state.isUnavailable -> Color(0xFFF59E0B)
-                state.isError -> Color(0xFFFCA5A5)
-                state.isZeroProgressFor10s -> Color(0xFFFBBF24)
-                else -> focusColor
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(phaseTint.copy(alpha = 0.12f))
-                    .border(1.dp, phaseTint.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(phaseTint)
-                )
-                Text(
-                    text = phaseLabel.uppercase(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp,
-                    color = phaseTint,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             if (state.title.isNotBlank()) {
                 Text(
@@ -244,9 +203,6 @@ fun TorrentPreparationOverlay(
             val metaParts = buildList {
                 if (!state.quality.isNullOrBlank()) add(state.quality.uppercase())
                 if (!state.audio.isNullOrBlank()) add(state.audio.replaceFirstChar { it.uppercase() })
-                if (state.seeds > 0 || state.peers > 0) {
-                    add(stringResource(R.string.torrent_seeds_peers, state.seeds, state.peers))
-                }
             }
             if (metaParts.isNotEmpty()) {
                 Text(
@@ -262,15 +218,11 @@ fun TorrentPreparationOverlay(
             Spacer(modifier = Modifier.height(24.dp))
 
             if (!state.isError && !state.isUnavailable) {
-                val downloadedStr = TodFormatUtils.formatBytes(state.downloadedBytes)
-                val targetStr = TodFormatUtils.formatBytes(state.targetBufferBytes)
                 val pct = (animatedProgress * 100).toInt().coerceIn(0, 100)
                 val speedText = if (state.speedBps > 0) {
                     TodFormatUtils.formatSpeed(state.speedBps)
-                } else if (state.isZeroProgressFor10s) {
-                    stringResource(R.string.torrent_connecting_swarm)
                 } else {
-                    stringResource(R.string.torrent_starting_download)
+                    null
                 }
                 val etaFormatted = TodFormatUtils.formatEta(state.etaSeconds)
                 val etaText = if (state.speedBps > 0 && etaFormatted.isNotBlank()) {
@@ -296,38 +248,15 @@ fun TorrentPreparationOverlay(
                         color = TextPrimary,
                         textAlign = TextAlign.Center
                     )
-                    if (state.reasonText.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = state.reasonText,
-                            fontSize = 12.sp,
-                            color = tv.medusa.app.ui.theme.TvPalette.TextMuted,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "$downloadedStr / $targetStr",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextSecondary
-                        )
-                        Text(
-                            text = "$pct %",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = focusColor
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.torrent_preparation_progress, pct),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = focusColor,
+                        textAlign = TextAlign.Center
+                    )
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(
@@ -347,22 +276,26 @@ fun TorrentPreparationOverlay(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = speedText,
-                            fontSize = 12.sp,
-                            color = TextSecondary
-                        )
-                        if (etaText != null) {
-                            Text(
-                                text = etaText,
-                                fontSize = 12.sp,
-                                color = TextSecondary
-                            )
+                    if (speedText != null || etaText != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (speedText != null) {
+                                Text(
+                                    text = speedText,
+                                    fontSize = 12.sp,
+                                    color = TextSecondary
+                                )
+                            }
+                            if (etaText != null) {
+                                Text(
+                                    text = etaText,
+                                    fontSize = 12.sp,
+                                    color = TextSecondary
+                                )
+                            }
                         }
                     }
                 }
