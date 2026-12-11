@@ -23,17 +23,18 @@ Medusa TV is a native Jellyfin client for Android TV, Google TV, Fire TV, and
 tablets. It syncs your library into a local Room database for responsive
 browsing and plays media via Media3 and FFmpeg.
 
-## Ecosystem
+## Medusa ecosystem
 
 Medusa works standalone with any Jellyfin server. If you also use
 [TOD](https://github.com/GitCorion/TOD) for on-demand `.strm` playback, the
-Jellyfin companion plugin bridges both services:
+[Medusa-Jellyfin-Plugin](https://github.com/GitCorion/Medusa-Jellyfin-Plugin)
+bridges both services:
 
-| Piece | Role | When you need it |
+| Component | Function | When you need it |
 |---|---|---|
-| [Medusa](https://github.com/GitCorion/Medusa) (this repository) | Native Android TV and tablet client. Plays through Jellyfin. | Always |
-| [Medusa-Jellyfin-Plugin](https://github.com/GitCorion/Medusa-Jellyfin-Plugin) | Jellyfin↔TOD bridge: status, preparation, lease, and version negotiation. | Only if using TOD |
-| [TOD](https://github.com/GitCorion/TOD) | On-demand library: releases, qBittorrent queue, `.strm` generation, and range streaming. | Only for on-demand content |
+| **Medusa** (this repository) | Native client for Android TV, Google TV, Fire TV, and tablet that plays from Jellyfin. | Always |
+| [Medusa-Jellyfin-Plugin](https://github.com/GitCorion/Medusa-Jellyfin-Plugin) | Bridge between Jellyfin and TOD: status, preparation, lease, and version negotiation. | Only if using TOD |
+| [TOD](https://github.com/GitCorion/TOD) | On-demand library: releases, qBittorrent queue, `.strm`, and range streaming. | Only for on-demand content |
 
 ```text
 Medusa TV ──▶ Jellyfin ──▶ Medusa plugin ──▶ TOD :8773 ──▶ qBittorrent
