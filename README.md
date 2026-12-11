@@ -23,16 +23,16 @@ Medusa TV es un cliente nativo de Jellyfin para Android TV, Google TV, Fire TV
 y tablet. Sincroniza el catálogo en una base local (Room) para navegar sin
 latencia de red y reproduce mediante Media3 y FFmpeg.
 
-## Ecosistema
+## Ecosistema Medusa
 
 Medusa funciona de forma independiente con cualquier servidor Jellyfin. Si
 además utilizas [TOD](https://github.com/GitCorion/TOD) para contenido bajo
 demanda (`.strm`), el plugin para Jellyfin enlaza ambos servicios:
 
-| Pieza | Rol | Cuándo hace falta |
+| Componente | Función | Cuándo hace falta |
 |---|---|---|
-| [Medusa](https://github.com/GitCorion/Medusa) (este repositorio) | Cliente nativo para Android TV y tablet. Reproduce desde Jellyfin. | Siempre |
-| [Medusa-Jellyfin-Plugin](https://github.com/GitCorion/Medusa-Jellyfin-Plugin) | Puente Jellyfin↔TOD: estado, preparación, lease y negociación de versiones. | Solo si usas TOD |
+| **Medusa** (este repositorio) | Cliente nativo para Android TV, Google TV, Fire TV y tablet que reproduce desde Jellyfin. | Siempre |
+| [Medusa-Jellyfin-Plugin](https://github.com/GitCorion/Medusa-Jellyfin-Plugin) | Puente entre Jellyfin y TOD: estado, preparación, *lease* y negociación de versiones. | Solo si usas TOD |
 | [TOD](https://github.com/GitCorion/TOD) | Biblioteca bajo demanda: releases, cola de qBittorrent, `.strm` y streaming por rangos. | Solo para contenido bajo demanda |
 
 ```text
