@@ -8,7 +8,14 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
-## [Unreleased]
+## [2.6.5] - 2026-12-11
+
+### Corregido
+
+- **Textos del overlay de preparación de torrent (`TorrentPreparationOverlay`, `PlayerViewModel`, `MedusaModels`, `strings.xml` ES/EN)**:
+  - Una sola línea de estado por pantalla: retirados el chip de fase duplicado, la explicación secundaria repetida siempre y la fila de velocidad redundante; velocidad y tiempo restante solo se muestran cuando hay datos.
+  - Vocabulario único de cara al usuario («versión» para la copia elegible) y fuera la jerga «semillas/pares/enjambre/búfer»; retirados de la vista el contador de semillas/pares y el contador de bytes sin contexto, sustituidos por «Preparación: n %».
+  - Errores con siguiente paso («Elige otra versión o inténtalo de nuevo», «Ninguna versión está disponible ahora…») y textos de cambio de versión movidos a recursos; eliminados los literales en español, el `reasonText`/`detailText` muertos y la detección de indisponibilidad buscando la frase «No hay ninguna fuente» en el mensaje.
 
 ## [2.6.4] - 2026-12-10
 
