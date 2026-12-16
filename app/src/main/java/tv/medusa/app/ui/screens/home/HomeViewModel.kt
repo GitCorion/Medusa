@@ -14,6 +14,7 @@ import tv.medusa.app.data.repository.MediaRepository
 import tv.medusa.app.data.repository.MedusaSyncRepository
 import tv.medusa.app.domain.model.HomeSection
 import tv.medusa.app.domain.model.HomeSectionKind
+import tv.medusa.app.domain.model.HomeSectionLayout
 import tv.medusa.app.domain.model.MediaItem
 import tv.medusa.app.domain.model.MediaSource
 import tv.medusa.app.domain.usecase.GetHomeFeedUseCase
@@ -118,6 +119,16 @@ class HomeViewModel @Inject constructor(
     private val _selectedFormat = MutableStateFlow(MediaFormatFilter.ALL)
     val selectedFormat: StateFlow<MediaFormatFilter> = _selectedFormat.asStateFlow()
 
+    private val _unreadRecommendationsCount = MutableStateFlow(0)
+    val unreadRecommendationsCount: StateFlow<Int> = _unreadRecommendationsCount.asStateFlow()
+
+    private val _unnotifiedRecommendations = MutableStateFlow<List<MediaItem>>(emptyList())
+    val unnotifiedRecommendations: StateFlow<List<MediaItem>> = _unnotifiedRecommendations.asStateFlow()
+
+    @Volatile
+    private var latestRecommendedSection: HomeSection? = null
+    private val recommendationsMutex = Mutex()
+
     private var focusDebounceJob: kotlinx.coroutines.Job? = null
 
     // Estado mutado tanto desde el feed (Main) como desde el refresco de "Continuar Viendo"
@@ -149,6 +160,11 @@ class HomeViewModel @Inject constructor(
                 refreshContinueWatching()
             }
         }
+        viewModelScope.launch {
+            MedusaSyncRepository.onRecommendationsChanged.collect {
+                refreshUserRecommendations()
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val count = mediaRepository.getLocalCount()
             MediaRepository.checkActiveWorkerSync(context, count)
@@ -169,6 +185,7 @@ class HomeViewModel @Inject constructor(
                     if (!isFirstForeground) {
                         delay(1500L)
                         refreshContinueWatching()
+                        refreshUserRecommendations()
                         checkLibraryChanges()
                         if (_uiState.value is HomeUiState.Error) {
                             loadHomeFeed(forceRefresh = true)
@@ -258,6 +275,10 @@ class HomeViewModel @Inject constructor(
                     lastFeedConfigKey = null
                     lastSections = null
                     lastGenres = emptyList()
+                    latestRecommendedSection = null
+                    _unreadRecommendationsCount.value = 0
+                    _unnotifiedRecommendations.value = emptyList()
+                    MedusaSyncRepository.clearRecommendationsSnapshot()
                     _uiState.value = HomeUiState.Loading
                 }
 
@@ -295,6 +316,7 @@ class HomeViewModel @Inject constructor(
                         forceRefresh = syncCompleted,
                         startSync = !syncCompleted
                     )
+                    refreshUserRecommendations()
                 }
             }
         }
@@ -468,9 +490,9 @@ class HomeViewModel @Inject constructor(
             }
         }
 
-        lastSections = baseSections
-        lastStaticSections = baseSections
-        val filtered = filterSections(baseSections, _selectedFormat.value)
+        lastSections = mergeRecommendedSection(baseSections)
+        lastStaticSections = lastSections
+        val filtered = filterSections(lastSections ?: baseSections, _selectedFormat.value)
         val validFocused = current.focusedItem?.takeIf { focused ->
             filtered.any { section -> section.items.any { it.id == focused.id } }
         }
@@ -561,15 +583,16 @@ class HomeViewModel @Inject constructor(
                 getHomeFeedUseCase(prefs, forceRefresh = forceRefresh).conflate().collect { sections ->
                     if (sections.isNotEmpty()) {
                         hasEmitted = true
-                        lastSections = sections
-                        lastStaticSections = sections
+                        val mergedSections = mergeRecommendedSection(sections)
+                        lastSections = mergedSections
+                        lastStaticSections = mergedSections
                         // La agregación de géneros se calcula una sola vez para evitar escaneos pesados de SQLite a mitad de scroll.
                         if (cachedGenresList == null || forceRefresh) {
                             cachedGenresList = withContext(Dispatchers.Default) { mediaRepository.getMostWatchedGenres() }
                         }
                         lastGenres = cachedGenresList ?: emptyList()
                         lastStaticGenres = lastGenres
-                        val filtered = filterSections(sections, _selectedFormat.value)
+                        val filtered = filterSections(mergedSections, _selectedFormat.value)
                         val currentFocused = (_uiState.value as? HomeUiState.Success)?.focusedItem
                         val validFocused = currentFocused?.takeIf { focused ->
                             filtered.any { section -> section.items.any { it.id == focused.id } }
@@ -739,6 +762,140 @@ class HomeViewModel @Inject constructor(
                 onPlay(item.id)
             }
         }
+    }
+
+    fun refreshUserRecommendations() {
+        viewModelScope.launch(Dispatchers.IO) {
+            recommendationsMutex.withLock {
+                val prefs = userPreferencesRepository.userPreferencesFlow.first()
+                if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank()) return@withLock
+                if (!MedusaSyncRepository.supportsRecommendations(prefs.jellyfinServerUrl)) return@withLock
+
+                val inbox = MedusaSyncRepository.getRecommendationsInbox(
+                    serverUrl = prefs.jellyfinServerUrl,
+                    token = prefs.jellyfinAccessToken
+                ).getOrNull() ?: return@withLock
+
+                val itemIds = inbox.items.map { it.itemId }.filter { it.isNotBlank() }.distinct()
+                val localById = if (itemIds.isNotEmpty()) {
+                    mediaRepository.getItemsByIds(itemIds).associateBy { it.id }
+                } else {
+                    emptyMap()
+                }
+
+                val hydrated = mutableListOf<MediaItem>()
+                val unnotified = mutableListOf<MediaItem>()
+
+                for (rec in inbox.items) {
+                    val entity = localById[rec.itemId]
+                        ?: mediaRepository.getItemDetail(
+                            serverUrl = prefs.jellyfinServerUrl,
+                            userId = prefs.jellyfinUserId,
+                            token = prefs.jellyfinAccessToken,
+                            itemId = rec.itemId
+                        ).getOrNull()
+
+                    val baseItem = entity?.toOptimizedMediaItem(
+                        baseUrl = prefs.jellyfinServerUrl,
+                        token = prefs.jellyfinAccessToken,
+                        source = MediaSource.JELLYFIN
+                    ) ?: MediaItem(
+                        id = rec.itemId,
+                        title = rec.itemName.ifBlank { rec.itemId },
+                        type = rec.itemType.ifBlank { "Movie" },
+                        year = rec.productionYear,
+                        backdropUrl = "${prefs.jellyfinServerUrl.trimEnd('/')}/Items/${rec.itemId}/Images/Backdrop/0?maxWidth=960&quality=85",
+                        posterUrl = "${prefs.jellyfinServerUrl.trimEnd('/')}/Items/${rec.itemId}/Images/Primary?fillWidth=420&quality=85",
+                        source = MediaSource.JELLYFIN
+                    )
+
+                    val mediaItem = baseItem.copy(
+                        recommendationId = rec.id,
+                        recommendedBy = rec.fromUserName,
+                        recommendationNote = rec.note,
+                        recommendationUnread = rec.status.equals("unread", ignoreCase = true)
+                    )
+                    hydrated.add(mediaItem)
+                    if (!rec.isNotified) {
+                        unnotified.add(mediaItem)
+                    }
+                }
+
+                latestRecommendedSection = if (hydrated.isNotEmpty()) {
+                    HomeSection(
+                        title = "Recomendado para ti",
+                        items = hydrated,
+                        kind = HomeSectionKind.USER_RECOMMENDATIONS,
+                        layout = HomeSectionLayout.LANDSCAPE
+                    )
+                } else {
+                    null
+                }
+
+                _unreadRecommendationsCount.value = inbox.unreadCount
+                _unnotifiedRecommendations.value = unnotified
+
+                withContext(Dispatchers.Main.immediate) {
+                    val current = _uiState.value as? HomeUiState.Success ?: return@withContext
+                    val baseSections = lastSections ?: current.sections
+                    val merged = mergeRecommendedSection(baseSections)
+                    lastSections = merged
+                    lastStaticSections = merged
+                    val filtered = filterSections(merged, _selectedFormat.value)
+                    val validFocused = current.focusedItem?.takeIf { focused ->
+                        filtered.any { section -> section.items.any { it.id == focused.id } }
+                    }
+                    _uiState.value = current.copy(sections = filtered, focusedItem = validFocused)
+                }
+            }
+        }
+    }
+
+    fun markUnnotifiedRecommendationsNotified() {
+        val ids = _unnotifiedRecommendations.value.mapNotNull { it.recommendationId }.distinct()
+        _unnotifiedRecommendations.value = emptyList()
+        if (ids.isEmpty()) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val prefs = userPreferencesRepository.userPreferencesFlow.first()
+            if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank()) return@launch
+            MedusaSyncRepository.markRecommendationsNotified(
+                serverUrl = prefs.jellyfinServerUrl,
+                token = prefs.jellyfinAccessToken,
+                ids = ids
+            )
+        }
+    }
+
+    fun markRecommendationRead(item: MediaItem) {
+        val recId = item.recommendationId?.takeIf { it.isNotBlank() } ?: return
+        if (item.recommendationUnread) {
+            updateItemInState(item.id) { it.copy(recommendationUnread = false) }
+            _unreadRecommendationsCount.value = (_unreadRecommendationsCount.value - 1).coerceAtLeast(0)
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val prefs = userPreferencesRepository.userPreferencesFlow.first()
+            if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank()) return@launch
+            MedusaSyncRepository.markRecommendationRead(
+                serverUrl = prefs.jellyfinServerUrl,
+                token = prefs.jellyfinAccessToken,
+                recommendationId = recId
+            )
+        }
+    }
+
+    private fun mergeRecommendedSection(sections: List<HomeSection>): List<HomeSection> {
+        val withoutRecs = sections.filterNot {
+            it.kind == HomeSectionKind.USER_RECOMMENDATIONS ||
+                it.title.equals("Recomendado para ti", ignoreCase = true)
+        }.toMutableList()
+        val recSection = latestRecommendedSection?.takeIf { it.items.isNotEmpty() } ?: return withoutRecs
+        val cwIndex = withoutRecs.indexOfFirst {
+            it.kind == HomeSectionKind.CONTINUE_WATCHING || it.title.equals("Continuar Viendo", ignoreCase = true)
+        }
+        val insertIndex = if (cwIndex >= 0) cwIndex + 1 else 0
+        withoutRecs.add(insertIndex, recSection)
+        return withoutRecs
     }
 
     private fun updateItemInState(itemId: String, transform: (MediaItem) -> MediaItem) {

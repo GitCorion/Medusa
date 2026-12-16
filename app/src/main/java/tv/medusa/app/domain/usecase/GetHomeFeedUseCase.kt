@@ -73,6 +73,7 @@ class GetHomeFeedUseCase(
 
         fun sectionPriority(title: String): Int = when {
             title == "Continuar Viendo" -> 0
+            title == "Recomendado para ti" -> 1
             title.startsWith("Ciclo ") || title.startsWith("Selección Festiva") ||
             title.startsWith("Temporada de Premios") || title.startsWith("Especial ") -> 1
             // La tendencia del día es la señal más fuerte de "qué ver ahora": va justo después
@@ -107,6 +108,7 @@ class GetHomeFeedUseCase(
          */
         fun sectionPriority(section: HomeSection): Int = when (section.kind) {
             HomeSectionKind.CONTINUE_WATCHING -> 0
+            HomeSectionKind.USER_RECOMMENDATIONS -> 1
             HomeSectionKind.TRENDING -> 2
             HomeSectionKind.NEW_RELEASES -> 5
             HomeSectionKind.RECENTLY_ADDED -> 20

@@ -1,11 +1,21 @@
 package tv.medusa.app.data.repository
 
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import tv.medusa.app.data.remote.NetworkClientFactory
 import tv.medusa.app.data.remote.medusa.MedusaConfigDto
 import tv.medusa.app.data.remote.medusa.MedusaLibraryChangesDto
 import tv.medusa.app.data.remote.medusa.MedusaSyncApiService
+import tv.medusa.app.data.remote.medusa.RecommendationCreateRequestDto
+import tv.medusa.app.data.remote.medusa.RecommendationCreateResponseDto
+import tv.medusa.app.data.remote.medusa.RecommendationIdsRequestDto
+import tv.medusa.app.data.remote.medusa.RecommendationInboxResponseDto
+import tv.medusa.app.data.remote.medusa.RecommendationItemDto
+import tv.medusa.app.data.remote.medusa.RecommendationNotifiedResponseDto
+import tv.medusa.app.data.remote.medusa.RecommendationTargetsResponseDto
 import tv.medusa.app.data.remote.medusa.TraktCredentialsDto
 import tv.medusa.app.data.remote.medusa.TraktCredentialsUploadDto
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Acceso a la configuración compartida del plugin Medusa instalado en el servidor Jellyfin.
@@ -14,6 +24,13 @@ import tv.medusa.app.data.remote.medusa.TraktCredentialsUploadDto
  * los fallos de red se ignoran (fail-open), de modo que el modo local sigue operativo.
  */
 object MedusaSyncRepository {
+
+    private val recommendationsSupportCache = TtlCache<String, Boolean>(defaultTtlMillis = 5 * 60 * 1000L)
+    private val activeRecommendationIdsByItem = ConcurrentHashMap<String, List<String>>()
+    private val activeUnreadByRecommendationId = ConcurrentHashMap<String, Boolean>()
+
+    private val _onRecommendationsChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 32)
+    val onRecommendationsChanged = _onRecommendationsChanged.asSharedFlow()
 
     private fun api(serverUrl: String): MedusaSyncApiService {
         val baseUrl = "${NetworkClientFactory.normalizeUrl(serverUrl)}/Medusa/"
@@ -52,5 +69,180 @@ object MedusaSyncRepository {
             since = since,
             instanceId = instanceId
         )
+    }
+
+    suspend fun supportsRecommendations(serverUrl: String, forceRefresh: Boolean = false): Boolean {
+        val key = NetworkClientFactory.normalizeUrl(serverUrl)
+        if (key.isBlank()) return false
+        if (!forceRefresh) {
+            recommendationsSupportCache.get(key)?.let { return it }
+        }
+        val supported = runCatching { api(serverUrl).getCapabilities().supportsRecommendations }.getOrDefault(false)
+        recommendationsSupportCache.put(key, supported)
+        return supported
+    }
+
+    fun cacheRecommendationsSupport(serverUrl: String, supported: Boolean) {
+        val key = NetworkClientFactory.normalizeUrl(serverUrl)
+        if (key.isNotBlank()) {
+            recommendationsSupportCache.put(key, supported)
+        }
+    }
+
+    suspend fun getRecommendationTargets(
+        serverUrl: String,
+        token: String
+    ): Result<RecommendationTargetsResponseDto> = runCatching {
+        api(serverUrl).getRecommendationTargets(buildJellyfinAuthHeader(token = token))
+    }
+
+    suspend fun createRecommendation(
+        serverUrl: String,
+        token: String,
+        toUserIds: List<String>,
+        itemId: String,
+        note: String?
+    ): Result<RecommendationCreateResponseDto> = runCatching {
+        api(serverUrl).createRecommendation(
+            authHeader = buildJellyfinAuthHeader(token = token),
+            body = RecommendationCreateRequestDto(
+                toUserIds = toUserIds,
+                itemId = itemId,
+                note = note?.trim()?.takeIf { it.isNotEmpty() }
+            )
+        )
+    }
+
+    suspend fun getRecommendationsInbox(
+        serverUrl: String,
+        token: String
+    ): Result<RecommendationInboxResponseDto> = runCatching {
+        api(serverUrl).getRecommendationsInbox(buildJellyfinAuthHeader(token = token)).also { inbox ->
+            updateActiveInboxSnapshot(inbox.items)
+        }
+    }
+
+    suspend fun markRecommendationsNotified(
+        serverUrl: String,
+        token: String,
+        ids: List<String>
+    ): Result<RecommendationNotifiedResponseDto> = runCatching {
+        if (ids.isEmpty()) return@runCatching RecommendationNotifiedResponseDto(updated = 0)
+        api(serverUrl).markRecommendationsNotified(
+            authHeader = buildJellyfinAuthHeader(token = token),
+            body = RecommendationIdsRequestDto(ids = ids)
+        ).also {
+            _onRecommendationsChanged.tryEmit(Unit)
+        }
+    }
+
+    suspend fun markRecommendationRead(
+        serverUrl: String,
+        token: String,
+        recommendationId: String
+    ): Result<RecommendationItemDto> = runCatching {
+        api(serverUrl).markRecommendationRead(
+            authHeader = buildJellyfinAuthHeader(token = token),
+            recommendationId = recommendationId
+        ).also {
+            activeUnreadByRecommendationId[recommendationId] = false
+            _onRecommendationsChanged.tryEmit(Unit)
+        }
+    }
+
+    suspend fun markRecommendationsReadForItem(
+        serverUrl: String,
+        token: String,
+        itemId: String
+    ) {
+        val recIds = activeRecommendationIdsByItem[itemId].orEmpty()
+        for (recId in recIds) {
+            if (activeUnreadByRecommendationId[recId] == true) {
+                markRecommendationRead(serverUrl, token, recId)
+            }
+        }
+    }
+
+    suspend fun deleteRecommendation(
+        serverUrl: String,
+        token: String,
+        recommendationId: String
+    ): Result<Unit> = runCatching {
+        api(serverUrl).deleteRecommendation(
+            authHeader = buildJellyfinAuthHeader(token = token),
+            recommendationId = recommendationId
+        ).also {
+            removeFromLocalSnapshot(recommendationId)
+            _onRecommendationsChanged.tryEmit(Unit)
+        }
+    }
+
+    /**
+     * Auto-oculta en el servidor y en la Home las recomendaciones asociadas al ítem
+     * reproducido (o a su serie padre si se reproduce un episodio).
+     */
+    suspend fun consumeRecommendationsForMedia(
+        serverUrl: String,
+        token: String,
+        itemId: String,
+        seriesId: String? = null
+    ) {
+        if (serverUrl.isBlank() || token.isBlank()) return
+        val candidateIds = buildSet {
+            addAll(activeRecommendationIdsByItem[itemId].orEmpty())
+            if (!seriesId.isNullOrBlank()) {
+                addAll(activeRecommendationIdsByItem[seriesId].orEmpty())
+            }
+        }
+        if (candidateIds.isEmpty()) return
+
+        var anyRemoved = false
+        for (recId in candidateIds) {
+            val result = runCatching {
+                api(serverUrl).deleteRecommendation(
+                    authHeader = buildJellyfinAuthHeader(token = token),
+                    recommendationId = recId
+                )
+            }
+            if (result.isSuccess) {
+                removeFromLocalSnapshot(recId)
+                anyRemoved = true
+            }
+        }
+        if (anyRemoved) {
+            _onRecommendationsChanged.tryEmit(Unit)
+        }
+    }
+
+    fun clearRecommendationsSnapshot() {
+        activeRecommendationIdsByItem.clear()
+        activeUnreadByRecommendationId.clear()
+    }
+
+    private fun updateActiveInboxSnapshot(items: List<RecommendationItemDto>) {
+        activeRecommendationIdsByItem.clear()
+        activeUnreadByRecommendationId.clear()
+        items.groupBy { it.itemId }.forEach { (itemId, recs) ->
+            if (itemId.isNotBlank()) {
+                activeRecommendationIdsByItem[itemId] = recs.map { it.id }
+            }
+        }
+        items.forEach { rec ->
+            activeUnreadByRecommendationId[rec.id] = rec.status.equals("unread", ignoreCase = true)
+        }
+    }
+
+    private fun removeFromLocalSnapshot(recommendationId: String) {
+        activeUnreadByRecommendationId.remove(recommendationId)
+        for ((itemId, ids) in activeRecommendationIdsByItem.entries) {
+            if (ids.contains(recommendationId)) {
+                val remaining = ids.filterNot { it == recommendationId }
+                if (remaining.isEmpty()) {
+                    activeRecommendationIdsByItem.remove(itemId)
+                } else {
+                    activeRecommendationIdsByItem[itemId] = remaining
+                }
+            }
+        }
     }
 }

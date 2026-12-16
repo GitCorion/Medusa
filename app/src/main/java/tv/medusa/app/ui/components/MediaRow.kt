@@ -77,6 +77,9 @@ fun MediaRow(
         val isContinueWatching = section.kind == HomeSectionKind.CONTINUE_WATCHING ||
                 section.title.equals("Continuar Viendo", ignoreCase = true)
 
+        val isUserRecommendations = section.kind == HomeSectionKind.USER_RECOMMENDATIONS ||
+                section.title.equals("Recomendado para ti", ignoreCase = true)
+
         val isRankedSection = section.isRanked ||
                 section.layout == HomeSectionLayout.RANKED ||
                 section.kind == HomeSectionKind.TRENDING ||
@@ -105,6 +108,7 @@ fun MediaRow(
                 contentType = { _, _ ->
                     when {
                         isContinueWatching -> "continue_watching_card"
+                        isUserRecommendations -> "recommended_media_card"
                         isRankedSection -> "ranked_media_card"
                         isSagasSection -> "landscape_media_card"
                         else -> "media_card"
@@ -133,6 +137,15 @@ fun MediaRow(
                 when {
                     isContinueWatching -> {
                         ContinueWatchingCard(
+                            item = displayItem,
+                            onClick = onClickLambda,
+                            onFocus = onFocusLambda,
+                            onLongClick = onLongClickLambda,
+                            isRowFocused = isRowFocused
+                        )
+                    }
+                    isUserRecommendations -> {
+                        RecommendedMediaCard(
                             item = displayItem,
                             onClick = onClickLambda,
                             onFocus = onFocusLambda,

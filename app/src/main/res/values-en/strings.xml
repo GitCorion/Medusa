@@ -817,4 +817,35 @@
     <string name="person_not_in_library_hint">Not in your library</string>
     <string name="person_no_credits">No associated titles available.</string>
 
+    <!-- User-to-user recommendations -->
+    <string name="section_user_recommendations">Recommended for You</string>
+    <string name="recommendation_from_user">From %1$s</string>
+    <string name="recommendation_from_user_long">%1$s recommends</string>
+    <string name="recommendation_topbar_single">1 new recommendation</string>
+    <string name="recommendation_topbar_plural">%1$d new recommendations</string>
+    <string name="recommendation_alert_title_single">%1$s recommended a title to you</string>
+    <string name="recommendation_alert_title_plural">You have %1$d new recommendations</string>
+    <string name="recommendation_alert_open_detail">View details</string>
+    <string name="recommendation_alert_go_to_row">Go to row</string>
+    <string name="recommendation_alert_later">Later</string>
+    <string name="detail_recommend">Recommend</string>
+    <string name="context_menu_recommend">Recommend to user</string>
+    <string name="context_menu_dismiss_recommendation">Dismiss recommendation</string>
+    <string name="recommend_dialog_title">Recommend “%1$s”</string>
+    <string name="recommend_dialog_subtitle">Choose who will receive this recommendation on Home</string>
+    <string name="recommend_dialog_loading_users">Loading users…</string>
+    <string name="recommend_dialog_no_users">No other users are available on this server.</string>
+    <string name="recommend_dialog_note_label">Quick note (optional)</string>
+    <string name="recommend_dialog_note_placeholder">Write a short note…</string>
+    <string name="recommend_dialog_chip_none">No note</string>
+    <string name="recommend_dialog_chip_must_watch">Must watch!</string>
+    <string name="recommend_dialog_chip_weekend">For this weekend</string>
+    <string name="recommend_dialog_chip_your_style">Your style</string>
+    <string name="recommend_dialog_send">Send (%1$d)</string>
+    <string name="recommend_dialog_send_empty">Send</string>
+    <string name="recommend_dialog_sending">Sending…</string>
+    <string name="recommend_dialog_cancel">Cancel</string>
+    <string name="recommend_sent_toast">Recommendation sent</string>
+    <string name="recommend_error_send">Could not send recommendation</string>
+
 </resources>

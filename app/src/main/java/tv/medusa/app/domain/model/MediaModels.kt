@@ -37,7 +37,11 @@ data class MediaItem(
     val premiereDateMs: Long? = null,
     val dateCreatedMs: Long? = null,
     val runTimeTicks: Long? = null,
-    val favoritedAtMs: Long? = null
+    val favoritedAtMs: Long? = null,
+    val recommendationId: String? = null,
+    val recommendedBy: String? = null,
+    val recommendationNote: String? = null,
+    val recommendationUnread: Boolean = false
 )
 
 /**
@@ -46,6 +50,7 @@ data class MediaItem(
  */
 enum class HomeSectionKind {
     CONTINUE_WATCHING,
+    USER_RECOMMENDATIONS,
     TRENDING,
     NEW_RELEASES,
     RECENTLY_ADDED,

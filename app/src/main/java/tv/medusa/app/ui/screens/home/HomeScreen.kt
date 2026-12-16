@@ -104,6 +104,7 @@ import tv.medusa.app.ui.components.GenreRow
 import tv.medusa.app.ui.components.HeroBanner
 import tv.medusa.app.ui.components.MediaContextMenuDialog
 import tv.medusa.app.ui.components.MediaRow
+import tv.medusa.app.ui.components.RecommendationNotificationDialog
 import tv.medusa.app.ui.components.SeasonalParticles
 import tv.medusa.app.ui.theme.TvAccent
 
@@ -161,6 +162,8 @@ fun HomeScreen(
     }
     val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
     val localMediaCount by viewModel.localMediaCount.collectAsStateWithLifecycle()
+    val unreadRecommendationsCount by viewModel.unreadRecommendationsCount.collectAsStateWithLifecycle()
+    val unnotifiedRecommendations by viewModel.unnotifiedRecommendations.collectAsStateWithLifecycle()
     val currentSuccess = uiState as? HomeUiState.Success
     val daySeed = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR).toLong() }
     val activeSeasonalEvent = remember { SeasonalEventsManager.getActiveEvent() }
@@ -173,6 +176,7 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshContinueWatching()
+                viewModel.refreshUserRecommendations()
                 viewModel.checkLibraryChangesNow()
             }
         }
@@ -456,6 +460,9 @@ fun HomeScreen(
                         MediaRow(
                             section = section,
                             onItemClick = { item ->
+                                if (item.recommendationId != null && item.recommendationUnread) {
+                                    viewModel.markRecommendationRead(item)
+                                }
                                 if (section.title == "Continuar Viendo") {
                                     onPlayMedia(item.id)
                                 } else {
@@ -511,6 +518,7 @@ fun HomeScreen(
                     isMonochrome = isMonochrome,
                     syncProgress = syncProgress,
                     localMediaCount = localMediaCount,
+                    unreadRecommendationsCount = unreadRecommendationsCount,
                     homeFocusRequester = topBarHomeFocusRequester,
                     onDownNav = {
                         coroutineScope.launch {
@@ -531,6 +539,33 @@ fun HomeScreen(
             }
         }
 
+        if (currentSuccess != null && unnotifiedRecommendations.isNotEmpty()) {
+            RecommendationNotificationDialog(
+                items = unnotifiedRecommendations,
+                accentColorKey = accentColorKey,
+                isMonochrome = isMonochrome,
+                onOpenItem = { item ->
+                    viewModel.markUnnotifiedRecommendationsNotified()
+                    viewModel.markRecommendationRead(item)
+                    onDetailMedia(item.id)
+                },
+                onGoToRow = {
+                    viewModel.markUnnotifiedRecommendationsNotified()
+                    val recSectionIndex = currentSuccess.sections.indexOfFirst {
+                        it.kind == tv.medusa.app.domain.model.HomeSectionKind.USER_RECOMMENDATIONS
+                    }
+                    if (recSectionIndex >= 0) {
+                        val headerCount = 2 + if (hasDiscoverySource) 1 else 0
+                        coroutineScope.launch {
+                            listState.animateScrollToItem(headerCount + recSectionIndex)
+                        }
+                    }
+                },
+                onDismiss = {
+                    viewModel.markUnnotifiedRecommendationsNotified()
+                }
+            )
+        }
 
     }
 }

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
@@ -94,12 +95,15 @@ fun MediaContextMenuDialog(
     accentColorKey: String,
     isMonochrome: Boolean,
     isFromContinueWatching: Boolean = false,
+    canRecommend: Boolean = false,
     onPlayMedia: (String) -> Unit,
     onPlayFromBeginning: (MediaItem) -> Unit,
     onDetailMedia: (String) -> Unit,
     onToggleFavorite: (MediaItem) -> Unit,
     onTogglePlayed: (MediaItem) -> Unit,
     onRemoveFromContinue: (MediaItem) -> Unit,
+    onRecommend: ((MediaItem) -> Unit)? = null,
+    onDismissRecommendation: ((MediaItem) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val view = LocalView.current
@@ -141,8 +145,10 @@ fun MediaContextMenuDialog(
     val stringAddFavorite = stringResource(R.string.context_menu_add_favorite)
     val stringRemoveFavorite = stringResource(R.string.context_menu_remove_favorite)
     val stringRemoveFromContinue = stringResource(R.string.context_menu_remove_from_continue)
+    val stringRecommend = stringResource(R.string.context_menu_recommend)
+    val stringDismissRecommendation = stringResource(R.string.context_menu_dismiss_recommendation)
 
-    val actions = remember(item, isFromContinueWatching) {
+    val actions = remember(item, isFromContinueWatching, canRecommend) {
         val list = mutableListOf<ContextActionItem>()
         val hasProgress = item.playbackPositionTicks > 0
         val isEpisode = item.type.equals("Episode", ignoreCase = true)
@@ -251,6 +257,29 @@ fun MediaContextMenuDialog(
                     icon = Icons.Rounded.DeleteOutline,
                     iconTint = if (!isMonochrome) Color(0xFFF87171) else null,
                     action = { onRemoveFromContinue(item) }
+                )
+            )
+        }
+
+        if (canRecommend && onRecommend != null) {
+            list.add(
+                ContextActionItem(
+                    id = "recommend",
+                    label = stringRecommend,
+                    icon = Icons.Rounded.Send,
+                    action = { onRecommend(item) }
+                )
+            )
+        }
+
+        if (!item.recommendationId.isNullOrBlank() && onDismissRecommendation != null) {
+            list.add(
+                ContextActionItem(
+                    id = "dismiss_recommendation",
+                    label = stringDismissRecommendation,
+                    icon = Icons.Rounded.DeleteOutline,
+                    iconTint = if (!isMonochrome) Color(0xFFF87171) else null,
+                    action = { onDismissRecommendation(item) }
                 )
             )
         }

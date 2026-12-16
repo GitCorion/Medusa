@@ -22,6 +22,7 @@ fun localizedSectionTitle(section: HomeSection): String {
     val title = section.title
     return when {
         title == "Continuar Viendo" -> stringResource(R.string.section_continue_watching)
+        title == "Recomendado para ti" -> stringResource(R.string.section_user_recommendations)
         title == "Añadido recientemente" -> stringResource(R.string.section_recently_added)
         title == "Grandes Producciones de tu colección" -> stringResource(R.string.section_top_movies)
         title == "Series Destacadas" -> stringResource(R.string.section_top_series)

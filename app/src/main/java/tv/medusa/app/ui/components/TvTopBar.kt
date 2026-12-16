@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowCircleUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
@@ -105,6 +106,7 @@ fun TvTopBar(
     modifier: Modifier = Modifier,
     syncProgress: SyncProgress? = null,
     localMediaCount: Int = 0,
+    unreadRecommendationsCount: Int = 0,
     homeFocusRequester: FocusRequester? = null,
     medusaFocusRequester: FocusRequester? = null,
     favoritesFocusRequester: FocusRequester? = null,
@@ -192,6 +194,39 @@ fun TvTopBar(
                     Text(
                         text = syncProgress.message,
                         color = Color(0xFFFEE2E2),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+            } else if (unreadRecommendationsCount > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .widthIn(max = 260.dp)
+                        .background(
+                            if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassRaised else AmberCinema.copy(alpha = 0.18f),
+                            RoundedCornerShape(16.dp)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = if (isMonochrome) TextPrimary else AmberCinema,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (unreadRecommendationsCount == 1) {
+                            stringResource(R.string.recommendation_topbar_single)
+                        } else {
+                            stringResource(R.string.recommendation_topbar_plural, unreadRecommendationsCount)
+                        },
+                        color = TextPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

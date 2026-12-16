@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tv.medusa.app.data.local.UserPreferencesRepository
 import tv.medusa.app.data.repository.MediaRepository
+import tv.medusa.app.data.repository.MedusaSyncRepository
 import tv.medusa.app.domain.model.MediaItem
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -99,6 +100,28 @@ class MediaActionHandler @Inject constructor(
             withContext(Dispatchers.Main) {
                 onPlay(item.id)
             }
+        }
+    }
+
+    suspend fun readServerAuth(): Pair<String, String>? {
+        val prefs = userPreferencesRepository.userPreferencesFlow.first()
+        val url = prefs.jellyfinServerUrl
+        val token = prefs.jellyfinAccessToken
+        return if (url.isNotBlank() && token.isNotBlank()) url to token else null
+    }
+
+    suspend fun canRecommend(item: MediaItem): Boolean {
+        if (item.source != tv.medusa.app.domain.model.MediaSource.JELLYFIN) return false
+        if (item.type.equals("BoxSet", ignoreCase = true)) return false
+        val (url, _) = readServerAuth() ?: return false
+        return MedusaSyncRepository.supportsRecommendations(url)
+    }
+
+    fun dismissRecommendation(item: MediaItem) {
+        val recId = item.recommendationId?.takeIf { it.isNotBlank() } ?: return
+        scope.launch {
+            val (url, token) = readServerAuth() ?: return@launch
+            MedusaSyncRepository.deleteRecommendation(url, token, recId)
         }
     }
 }

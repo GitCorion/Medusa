@@ -27,6 +27,7 @@ import tv.medusa.app.data.local.db.JellyfinMediaEntity
 import tv.medusa.app.data.local.db.preserveKnownLastPlayedDate
 import tv.medusa.app.data.repository.MediaCaches
 import tv.medusa.app.data.repository.MediaRepository
+import tv.medusa.app.data.repository.MedusaSyncRepository
 import tv.medusa.app.data.repository.PersonRepository
 import tv.medusa.app.domain.model.EpisodeItem
 import tv.medusa.app.domain.model.MediaItem
@@ -69,6 +70,8 @@ sealed interface DetailUiState {
         val trailerUrl: String? = null,
         val themeSongUrl: String? = null,
         val baseUrl: String? = null,
+        val accessToken: String? = null,
+        val canRecommend: Boolean = false,
         val isFavorite: Boolean = false,
         val isPlayed: Boolean = false,
         val buttonStyle: String = "ICONS_ONLY",
@@ -182,6 +185,7 @@ class DetailViewModel @Inject constructor(
                         backdropUrl = backdropUrl,
                         logoUrl = logoUrl,
                         baseUrl = baseUrl,
+                        accessToken = token,
                         isFavorite = initialEntity.isFavorite,
                         isPlayed = initialEntity.isEffectiveSeriesPlayed(),
                         buttonStyle = prefs.buttonStyle,
@@ -270,6 +274,7 @@ class DetailViewModel @Inject constructor(
                         backdropUrl = backdropUrl,
                         logoUrl = logoUrl,
                         baseUrl = baseUrl,
+                        accessToken = token,
                         isFavorite = finalEntity.isFavorite,
                         isPlayed = finalEntity.isEffectiveSeriesPlayed(),
                         buttonStyle = prefs.buttonStyle,
@@ -279,6 +284,25 @@ class DetailViewModel @Inject constructor(
                 }
 
                 // 2.5 Enriquecer overview en segundo plano SIN BLOQUEAR la UI ni los demás loaders
+                if (baseUrl.isNotBlank() && token.isNotBlank() && !finalEntity.id.startsWith("tmdb-")) {
+                    launch {
+                        val supported = MedusaSyncRepository.supportsRecommendations(baseUrl)
+                        if (supported && !finalEntity.type.equals("BoxSet", ignoreCase = true)) {
+                            (_uiState.value as? DetailUiState.Success)?.let { curr ->
+                                if (curr.entity.id == finalEntity.id) {
+                                    _uiState.value = curr.copy(canRecommend = true)
+                                }
+                            }
+                        }
+                        if (supported) {
+                            MedusaSyncRepository.markRecommendationsReadForItem(
+                                serverUrl = baseUrl,
+                                token = token,
+                                itemId = finalEntity.id
+                            )
+                        }
+                    }
+                }
                 launch {
                     try {
                         var enrichedEntity = finalEntity

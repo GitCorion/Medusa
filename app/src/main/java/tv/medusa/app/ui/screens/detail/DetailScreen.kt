@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
@@ -114,6 +115,7 @@ import tv.medusa.app.ui.components.EpisodeCard
 import tv.medusa.app.ui.components.EpisodeVersionsModal
 import tv.medusa.app.ui.components.PersonCastCard
 import tv.medusa.app.ui.components.PersonContextMenuDialog
+import tv.medusa.app.ui.components.RecommendMediaDialog
 import tv.medusa.app.ui.components.SeasonActionDialog
 import tv.medusa.app.ui.components.InAppTrailerPlayer
 import tv.medusa.app.ui.components.MediaCard
@@ -142,6 +144,7 @@ fun DetailScreen(
     viewModel: DetailViewModel = hiltViewModel()
 ) {
     var isShowingTrailer by remember { mutableStateOf(false) }
+    var showRecommendDialog by remember { mutableStateOf(false) }
     var isLaunchingPlayer by remember { mutableStateOf(false) }
     var returnedFromPlayer by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -756,6 +759,19 @@ fun DetailScreen(
                                         focusContentColor = focusContent,
                                         onClick = { viewModel.togglePlayed() }
                                     )
+
+                                    // 6. Recomendar a otro usuario
+                                    if (state.canRecommend && !state.baseUrl.isNullOrBlank() && !state.accessToken.isNullOrBlank()) {
+                                        DetailHeroSecondaryAction(
+                                            label = stringResource(R.string.detail_recommend),
+                                            icon = Icons.Rounded.Send,
+                                            buttonStyle = state.buttonStyle,
+                                            isActive = false,
+                                            focusColor = focusColor,
+                                            focusContentColor = focusContent,
+                                            onClick = { showRecommendDialog = true }
+                                        )
+                                    }
                                 }
                             }
 
@@ -1227,6 +1243,18 @@ fun DetailScreen(
                     InAppTrailerPlayer(
                         trailerUrl = state.trailerUrl,
                         onClose = { isShowingTrailer = false }
+                    )
+                }
+
+                if (showRecommendDialog && !state.baseUrl.isNullOrBlank() && !state.accessToken.isNullOrBlank()) {
+                    RecommendMediaDialog(
+                        itemId = entity.id,
+                        itemTitle = entity.title,
+                        serverUrl = state.baseUrl,
+                        accessToken = state.accessToken,
+                        accentColorKey = state.accentColor,
+                        isMonochrome = isMonochrome,
+                        onDismiss = { showRecommendDialog = false }
                     )
                 }
 

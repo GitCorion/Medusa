@@ -49,6 +49,9 @@ data class MedusaCapabilitiesDto(
 
     val supportsVersionNegotiation: Boolean
         get() = features.any { it.equals("version-negotiation", ignoreCase = true) }
+
+    val supportsRecommendations: Boolean
+        get() = features.any { it.equals("recommendations", ignoreCase = true) }
 }
 
 @Serializable

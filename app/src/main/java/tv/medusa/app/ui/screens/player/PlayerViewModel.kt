@@ -1272,11 +1272,21 @@ class PlayerViewModel @Inject constructor(
         val reportedItemId = currentPlayableId
         val baseUrl = jellyfinBaseUrl
         val authHeader = jellyfinAuthHeader
+        val recToken = _streamInfo.value?.token.orEmpty()
+        val recSeriesId = _streamInfo.value?.seriesId
 
         hasReportedStart = true
         lastReportedPositionMs = positionMs
 
         reportScope.launch {
+            runCatching {
+                tv.medusa.app.data.repository.MedusaSyncRepository.consumeRecommendationsForMedia(
+                    serverUrl = baseUrl,
+                    token = recToken,
+                    itemId = reportedItemId,
+                    seriesId = recSeriesId
+                )
+            }
             runCatching {
                 val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
                 val ticks = positionMs * 10_000L
