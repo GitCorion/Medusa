@@ -8,6 +8,21 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.7.1] - 2026-12-16
+
+### Cambiado
+
+- **Botón «Versiones» en ficha y listas emergentes sin cajas (`DetailScreen`, `MasterFilmTrigger`, `SeriesManagementComponents`, `RecommendMediaDialog`, `RecommendationNotificationDialog`, `PlayerScreen`)**:
+  - Sustituida la fila horizontal de chips de versión en la ficha por un botón compacto **Versiones** junto a **Recomendar** que abre el selector en modal (`MediaVersionsModal`), ajustando padding, altura (`42.dp`) y truncado en una línea para que todos los botones con icono y texto encajen sin recortarse.
+  - Eliminadas las cajas y bordes de tabla en reposo en el diálogo de recomendar (ampliado a `660.dp`), el selector de versiones (`ClassifiedVersionList`), el aviso de recomendaciones y las listas de audio/subtítulos/versiones del reproductor (`TrackOptionItem`).
+
+### Corregido
+
+- **Soporte táctil en diálogos de recomendaciones y foco TV en selector de versiones (`RecommendMediaDialog`, `RecommendationNotificationDialog`, `SeriesManagementComponents`, `TorrentPreparationOverlay`, `MedusaSyncRepository`)**:
+  - Añadido `.handleTouchClick(...)` a las filas de destinatarios, chips de nota y botones de acción de ambos diálogos para poder seleccionar usuarios y enviar desde tablet.
+  - Corregido el enlace de foco inicial en `ClassifiedVersionList` (donde el índice global mutado impedía enfocar la primera versión en TV) y convertido `VersionSelectorModal` en `Dialog` real para encerrar el foco D-Pad dentro del modal.
+  - Evitado que `supportsRecommendations` cachee fallos puntuales de red como `false` durante 5 minutos.
+
 ## [2.7.0] - 2026-12-16
 
 ### Añadido
