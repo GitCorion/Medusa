@@ -8,6 +8,21 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.7.0] - 2026-12-16
+
+### Añadido
+
+- **Recomendaciones entre usuarios (`MedusaSyncRepository`, `HomeScreen`, `RecommendMediaDialog`, `RecommendationNotificationDialog`, `RecommendedMediaCard`, `DetailScreen`, `PlayerViewModel`)**:
+  - Nuevo carril horizontal **Recomendado para ti** (`HomeSectionKind.USER_RECOMMENDATIONS`) justo después de *Continuar Viendo*, con tarjetas panorámicas 16:9, píldora del remitente, indicador de no leída y nota breve integrada.
+  - Diálogo de notificación inicial única entre dispositivos (`is_notified = false` / `POST /Medusa/Recommendations/Notified`), píldora de recomendaciones pendientes en la barra superior (`TvTopBar`) y marcado automático como leída al abrir la ficha.
+  - Selector D-Pad multiselección de destinatarios con chips de nota rápida y texto libre desde la ficha y el menú contextual (`Recomendar a otro usuario` / `Descartar recomendación`), además de auto-ocultado al iniciar reproducción (`consumeRecommendationsForMedia`, incluyendo `seriesId` en episodios).
+
+### Seguridad
+
+- **Aislamiento por sesión y protección de token (`MedusaSyncRepository`, `SettingsViewModel`, `HomeViewModel`, `DetailViewModel`, `ContextMenuHost`, `MediaActionHandler`)**:
+  - Vinculado el snapshot en memoria de recomendaciones al alcance `(serverUrl + token)` y limpiado al cerrar sesión o cambiar de identidad desde Ajustes o al vaciar credenciales en Inicio.
+  - Retirado `accessToken` del estado UI (`DetailUiState.Success` y `ContextMenuHost`), delegando las peticiones de recomendación en `DetailViewModel` y `MediaActionHandler`.
+
 ## [2.6.5] - 2026-12-11
 
 ### Corregido
