@@ -60,6 +60,7 @@ import tv.medusa.app.ui.theme.TextSecondary
 import tv.medusa.app.ui.theme.TvAccent
 import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.theme.adaptiveDialogWidth
+import tv.medusa.app.ui.util.handleTouchClick
 
 /**
  * Aviso mostrado la primera vez que llegan recomendaciones nuevas para el usuario.
@@ -112,16 +113,16 @@ fun RecommendationNotificationDialog(
         ) {
             Column(
                 modifier = Modifier
-                    .adaptiveDialogWidth(580.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .adaptiveDialogWidth(620.dp)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(AbyssVoid.copy(alpha = 0.96f))
-                    .border(BorderStroke(0.75.dp, BorderSubtle), RoundedCornerShape(20.dp))
+                    .border(BorderStroke(0.5.dp, Color(0x16FFFFFF)), RoundedCornerShape(24.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {}
                     )
-                    .padding(26.dp)
+                    .padding(28.dp)
             ) {
                 val single = items.singleOrNull()
                 Row(
@@ -209,28 +210,31 @@ fun RecommendationNotificationDialog(
                                     fontSize = 14.sp,
                                     fontStyle = FontStyle.Italic,
                                     maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(AbyssSurfaceElevated, RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
                 } else {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        items.take(4).forEach { item ->
+                        val visibleItems = items.take(4)
+                        visibleItems.forEachIndexed { idx, item ->
+                            if (idx > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(Color(0x12FFFFFF))
+                                )
+                            }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(AbyssSurfaceElevated, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .padding(vertical = 10.dp)
                             ) {
                                 Text(
                                     text = item.recommendedBy?.takeIf { it.isNotBlank() }?.let {
@@ -271,14 +275,15 @@ fun RecommendationNotificationDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val primaryAction: () -> Unit = {
+                        if (single != null) {
+                            onOpenItem(single)
+                        } else {
+                            onGoToRow()
+                        }
+                    }
                     Button(
-                        onClick = {
-                            if (single != null) {
-                                onOpenItem(single)
-                            } else {
-                                onGoToRow()
-                            }
-                        },
+                        onClick = primaryAction,
                         colors = ButtonDefaults.colors(
                             containerColor = focusColor.copy(alpha = 0.24f),
                             contentColor = TextPrimary,
@@ -289,6 +294,7 @@ fun RecommendationNotificationDialog(
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .handleTouchClick(onClick = primaryAction)
                             .focusRequester(primaryFocusRequester)
                     ) {
                         Text(
@@ -312,7 +318,9 @@ fun RecommendationNotificationDialog(
                         ),
                         shape = ButtonDefaults.shape(RoundedCornerShape(12.dp)),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .handleTouchClick(onClick = onDismiss)
                     ) {
                         Text(
                             text = stringResource(R.string.recommendation_alert_later),

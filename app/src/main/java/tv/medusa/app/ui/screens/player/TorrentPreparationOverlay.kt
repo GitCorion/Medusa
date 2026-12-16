@@ -1,17 +1,13 @@
 package tv.medusa.app.ui.screens.player
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +54,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +77,7 @@ import tv.medusa.app.ui.theme.TvPill
 import tv.medusa.app.ui.util.handleTouchClick
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
+import tv.medusa.app.ui.theme.adaptiveDialogWidth
 
 /**
  * Pantalla de búfer y preparación de torrent con diseño Anti-Slop cinemático:
@@ -376,11 +375,7 @@ fun TorrentPreparationOverlay(
         }
 
         // 4. Modal / Diálogo de selección de versión disponible
-        AnimatedVisibility(
-            visible = showVersionSelector,
-            enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.96f),
-            exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.96f)
-        ) {
+        if (showVersionSelector) {
             VersionSelectorModal(
                 versions = state.availableVersions,
                 currentMediaSourceId = state.currentMediaSourceId,
@@ -468,72 +463,87 @@ private fun VersionSelectorModal(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.72f))
-            .clickable { onClose() }
-            .onPreviewKeyEvent { keyEvent ->
-                if (keyEvent.type == KeyEventType.KeyDown && (keyEvent.key == Key.Back || keyEvent.key == Key.Escape)) {
-                    onClose()
-                    true
-                } else false
-            },
-        contentAlignment = Alignment.Center
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false
+        )
     ) {
         Box(
             modifier = Modifier
-                .width(560.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xF6090D18))
-                .border(1.dp, focusColor.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
-                .clickable(enabled = false) {}
-                .padding(24.dp)
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.72f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onClose() }
+                .onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.type == KeyEventType.KeyDown && (keyEvent.key == Key.Back || keyEvent.key == Key.Escape)) {
+                        onClose()
+                        true
+                    } else false
+                },
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            Box(
+                modifier = Modifier
+                    .adaptiveDialogWidth(640.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xF6090D18))
+                    .border(0.5.dp, Color(0x16FFFFFF), RoundedCornerShape(24.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {}
+                    .padding(28.dp)
             ) {
-                // Cabecera del modal
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    // Cabecera del modal
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Layers,
-                            contentDescription = null,
-                            tint = focusColor,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Layers,
+                                contentDescription = null,
+                                tint = focusColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.torrent_choose_version),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                        }
+
                         Text(
-                            text = stringResource(R.string.torrent_choose_version),
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            text = pluralStringResource(R.plurals.torrent_options_count, versions.size, versions.size),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool
                         )
                     }
 
-                    Text(
-                        text = pluralStringResource(R.plurals.torrent_options_count, versions.size, versions.size),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool
+                    ClassifiedVersionList(
+                        versions = classifiedVersions,
+                        currentMediaSourceId = currentMediaSourceId,
+                        focusColor = focusColor,
+                        focusContent = focusContent,
+                        onSelectVersion = onSelectVersion,
+                        modifier = Modifier.heightIn(max = 360.dp)
                     )
                 }
-
-                ClassifiedVersionList(
-                    versions = classifiedVersions,
-                    currentMediaSourceId = currentMediaSourceId,
-                    focusColor = focusColor,
-                    focusContent = focusContent,
-                    onSelectVersion = onSelectVersion,
-                    modifier = Modifier.heightIn(max = 360.dp)
-                )
             }
         }
     }

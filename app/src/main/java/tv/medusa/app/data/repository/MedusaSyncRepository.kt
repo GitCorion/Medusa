@@ -81,9 +81,9 @@ object MedusaSyncRepository {
         if (!forceRefresh) {
             recommendationsSupportCache.get(key)?.let { return it }
         }
-        val supported = runCatching { api(serverUrl).getCapabilities().supportsRecommendations }.getOrDefault(false)
-        recommendationsSupportCache.put(key, supported)
-        return supported
+        return runCatching { api(serverUrl).getCapabilities().supportsRecommendations }
+            .onSuccess { recommendationsSupportCache.put(key, it) }
+            .getOrDefault(false)
     }
 
     fun cacheRecommendationsSupport(serverUrl: String, supported: Boolean) {

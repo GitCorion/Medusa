@@ -26,9 +26,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -52,10 +53,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -63,14 +67,14 @@ import tv.medusa.app.R
 import tv.medusa.app.data.remote.medusa.RecommendationCreateResponseDto
 import tv.medusa.app.data.remote.medusa.RecommendationTargetDto
 import tv.medusa.app.data.remote.medusa.RecommendationTargetsResponseDto
-import tv.medusa.app.ui.theme.AbyssSurfaceElevated
 import tv.medusa.app.ui.theme.AbyssVoid
-import tv.medusa.app.ui.theme.BorderSubtle
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
 import tv.medusa.app.ui.theme.TvAccent
+import tv.medusa.app.ui.theme.TvChipDefaults
 import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.theme.adaptiveDialogWidth
+import tv.medusa.app.ui.util.handleTouchClick
 
 /**
  * Diálogo D-Pad para recomendar un ítem de Jellyfin a uno o varios usuarios
@@ -101,6 +105,8 @@ fun RecommendMediaDialog(
 
     val firstFocusRequester = remember { FocusRequester() }
     val cancelFocusRequester = remember { FocusRequester() }
+    val noteFocusRequester = remember { FocusRequester() }
+    var isNoteFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(itemId) {
         isLoadingTargets = true
@@ -154,33 +160,33 @@ fun RecommendMediaDialog(
         ) {
             Column(
                 modifier = Modifier
-                    .adaptiveDialogWidth(580.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .adaptiveDialogWidth(660.dp)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(AbyssVoid.copy(alpha = 0.96f))
-                    .border(BorderStroke(0.75.dp, BorderSubtle), RoundedCornerShape(20.dp))
+                    .border(BorderStroke(0.5.dp, Color(0x16FFFFFF)), RoundedCornerShape(24.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {}
                     )
-                    .padding(24.dp)
+                    .padding(28.dp)
             ) {
                 Text(
                     text = stringResource(R.string.recommend_dialog_title, itemTitle),
                     color = TextPrimary,
-                    fontSize = 19.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = stringResource(R.string.recommend_dialog_subtitle),
                     color = TextSecondary,
                     fontSize = 13.sp
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 when {
                     isLoadingTargets -> {
@@ -188,7 +194,7 @@ fun RecommendMediaDialog(
                             text = stringResource(R.string.recommend_dialog_loading_users),
                             color = TextSecondary,
                             fontSize = 14.sp,
-                            modifier = Modifier.padding(vertical = 16.dp)
+                            modifier = Modifier.padding(vertical = 20.dp)
                         )
                     }
                     loadError != null -> {
@@ -196,7 +202,7 @@ fun RecommendMediaDialog(
                             text = loadError ?: stringResource(R.string.recommend_error_send),
                             color = TvPalette.SemanticError,
                             fontSize = 14.sp,
-                            modifier = Modifier.padding(vertical = 12.dp)
+                            modifier = Modifier.padding(vertical = 16.dp)
                         )
                     }
                     targets.isEmpty() -> {
@@ -204,52 +210,68 @@ fun RecommendMediaDialog(
                             text = stringResource(R.string.recommend_dialog_no_users),
                             color = TextSecondary,
                             fontSize = 14.sp,
-                            modifier = Modifier.padding(vertical = 16.dp)
+                            modifier = Modifier.padding(vertical = 20.dp)
                         )
                     }
                     else -> {
                         LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 210.dp)
+                                .heightIn(max = 260.dp)
                         ) {
                             itemsIndexed(targets, key = { _, u -> u.id }) { index, user ->
                                 val isSelected = selectedUserIds.contains(user.id)
-                                Button(
-                                    onClick = {
-                                        selectedUserIds = if (isSelected) {
-                                            selectedUserIds - user.id
-                                        } else {
-                                            selectedUserIds + user.id
-                                        }
-                                    },
-                                    colors = ButtonDefaults.colors(
-                                        containerColor = if (isSelected) focusColor.copy(alpha = 0.22f) else AbyssSurfaceElevated,
+                                var isRowFocused by remember { mutableStateOf(false) }
+                                val toggleUser: () -> Unit = {
+                                    selectedUserIds = if (selectedUserIds.contains(user.id)) {
+                                        selectedUserIds - user.id
+                                    } else {
+                                        selectedUserIds + user.id
+                                    }
+                                }
+                                Surface(
+                                    onClick = toggleUser,
+                                    colors = ClickableSurfaceDefaults.colors(
+                                        containerColor = if (isSelected) focusColor.copy(alpha = 0.14f) else Color.Transparent,
                                         contentColor = TextPrimary,
                                         focusedContainerColor = focusColor,
                                         focusedContentColor = focusContent
                                     ),
-                                    shape = ButtonDefaults.shape(RoundedCornerShape(12.dp)),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    border = ClickableSurfaceDefaults.border(
+                                        border = Border.None,
+                                        focusedBorder = Border.None
+                                    ),
+                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                                    scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .handleTouchClick(onClick = toggleUser)
+                                        .onFocusChanged { isRowFocused = it.isFocused }
                                         .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 11.dp)
                                     ) {
                                         Icon(
                                             imageVector = if (isSelected) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                                            tint = when {
+                                                isRowFocused -> focusContent
+                                                isSelected -> focusColor
+                                                else -> TextSecondary
+                                            },
+                                            modifier = Modifier.size(19.dp)
                                         )
                                         Text(
                                             text = user.name.ifBlank { user.id },
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isRowFocused) focusContent else TextPrimary,
+                                            fontSize = 15.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -259,6 +281,13 @@ fun RecommendMediaDialog(
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Color(0x12FFFFFF))
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
                             text = stringResource(R.string.recommend_dialog_note_label),
@@ -266,7 +295,7 @@ fun RecommendMediaDialog(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -275,35 +304,51 @@ fun RecommendMediaDialog(
                         ) {
                             quickChips.forEach { (value, label) ->
                                 val active = noteText == value
+                                val selectChip: () -> Unit = { noteText = value }
                                 Button(
-                                    onClick = { noteText = value },
-                                    colors = ButtonDefaults.colors(
-                                        containerColor = if (active) focusColor.copy(alpha = 0.25f) else TvPalette.GlassIdle,
-                                        contentColor = TextPrimary,
-                                        focusedContainerColor = focusColor,
-                                        focusedContentColor = focusContent
+                                    onClick = selectChip,
+                                    colors = TvChipDefaults.buttonColors(
+                                        isSelected = active,
+                                        isMonochrome = isMonochrome,
+                                        focusColor = focusColor,
+                                        focusContent = focusContent
                                     ),
-                                    shape = ButtonDefaults.shape(RoundedCornerShape(999.dp)),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                    border = TvChipDefaults.buttonBorder(),
+                                    shape = ButtonDefaults.shape(TvChipDefaults.Shape),
+                                    contentPadding = TvChipDefaults.ContentPadding,
+                                    modifier = Modifier
+                                        .height(TvChipDefaults.Height)
+                                        .handleTouchClick(onClick = selectChip)
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 12.sp,
+                                        style = TvChipDefaults.textStyle,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
                                     )
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(AbyssSurfaceElevated)
-                                .border(0.5.dp, BorderSubtle, RoundedCornerShape(10.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .background(Color(0x0DFFFFFF))
+                                .then(
+                                    if (isNoteFocused) {
+                                        Modifier.border(1.5.dp, focusColor, RoundedCornerShape(10.dp))
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { runCatching { noteFocusRequester.requestFocus() } }
+                                )
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             if (noteText.isEmpty()) {
                                 Text(
@@ -321,22 +366,46 @@ fun RecommendMediaDialog(
                                     color = TextPrimary,
                                     fontSize = 13.sp
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(noteFocusRequester)
+                                    .onFocusChanged { isNoteFocused = it.isFocused }
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    val canSend = selectedUserIds.isNotEmpty() && !isSending
+                    val cancelAction: () -> Unit = { if (!isSending) onDismiss() }
                     Button(
-                        onClick = {
-                            if (!canSend) return@Button
+                        onClick = cancelAction,
+                        colors = ButtonDefaults.colors(
+                            containerColor = Color.Transparent,
+                            contentColor = TextSecondary,
+                            focusedContainerColor = Color.White,
+                            focusedContentColor = TvPalette.FocusInk
+                        ),
+                        shape = ButtonDefaults.shape(RoundedCornerShape(10.dp)),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp),
+                        modifier = Modifier
+                            .handleTouchClick(enabled = !isSending, onClick = cancelAction)
+                            .focusRequester(cancelFocusRequester)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.recommend_dialog_cancel),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    val canSend = selectedUserIds.isNotEmpty() && !isSending
+                    val sendAction: () -> Unit = {
+                        if (canSend) {
                             isSending = true
                             scope.launch {
                                 val res = onSendRecommendation(
@@ -367,26 +436,29 @@ fun RecommendMediaDialog(
                                     ).show()
                                 }
                             }
-                        },
+                        }
+                    }
+                    Button(
+                        onClick = sendAction,
                         enabled = canSend,
                         colors = ButtonDefaults.colors(
-                            containerColor = focusColor.copy(alpha = 0.25f),
+                            containerColor = focusColor.copy(alpha = 0.22f),
                             contentColor = TextPrimary,
                             focusedContainerColor = focusColor,
                             focusedContentColor = focusContent,
                             disabledContainerColor = TvPalette.GlassSubtle,
                             disabledContentColor = TextSecondary
                         ),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(12.dp)),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f)
+                        shape = ButtonDefaults.shape(RoundedCornerShape(10.dp)),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
+                        modifier = Modifier.handleTouchClick(enabled = canSend, onClick = sendAction)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Send,
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -400,27 +472,6 @@ fun RecommendMediaDialog(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                    }
-
-                    Button(
-                        onClick = { if (!isSending) onDismiss() },
-                        colors = ButtonDefaults.colors(
-                            containerColor = TvPalette.GlassIdle,
-                            contentColor = TextPrimary,
-                            focusedContainerColor = Color.White,
-                            focusedContentColor = TvPalette.FocusInk
-                        ),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(12.dp)),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(cancelFocusRequester)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.recommend_dialog_cancel),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
                     }
                 }
             }

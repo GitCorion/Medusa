@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
@@ -76,7 +77,8 @@ fun MasterFilmTrigger(
     showIcon: Boolean = true,
     showText: Boolean = true,
     buttonStyle: String? = null,
-    isActive: Boolean = false
+    isActive: Boolean = false,
+    compact: Boolean = false
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -119,7 +121,7 @@ fun MasterFilmTrigger(
                 focusedBorder = androidx.tv.material3.Border.None
             ),
             modifier = Modifier
-                .height(46.dp)
+                .height(if (compact) 42.dp else 46.dp)
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged { isFocused = it.isFocused }
                 .handleTouchClick { onClick() }
@@ -134,7 +136,13 @@ fun MasterFilmTrigger(
                 Row(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .padding(horizontal = if (!finalShowText) 14.dp else 18.dp),
+                        .padding(
+                            horizontal = when {
+                                !finalShowText -> 14.dp
+                                compact -> 14.dp
+                                else -> 18.dp
+                            }
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -143,19 +151,22 @@ fun MasterFilmTrigger(
                             imageVector = icon,
                             contentDescription = if (!finalShowText) label else null,
                             modifier = Modifier
-                                .size(19.dp)
+                                .size(if (compact) 17.dp else 19.dp)
                                 .offset(x = if (icon == Icons.Rounded.PlayArrow && finalShowText) 1.dp else 0.dp)
                         )
                     }
                     if (finalShowText) {
                         if (finalShowIcon) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(if (compact) 6.dp else 8.dp))
                         }
                         Text(
                             text = label,
                             style = CinematicTypography.TriggerButton,
-                            fontSize = 13.sp,
+                            fontSize = if (compact) 12.sp else 13.sp,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             color = when {
                                 isFocused -> focusContentColor
                                 isActive -> focusColor

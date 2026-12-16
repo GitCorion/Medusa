@@ -124,10 +124,11 @@ fun ClassifiedVersionList(
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         var globalIndex = 0
         grouped.forEach { (scope, items) ->
+            val groupStartOffset = globalIndex
             if (scope != null) {
                 item(key = "header_${scope.name}") {
                     val headerText = when (scope) {
@@ -142,7 +143,7 @@ fun ClassifiedVersionList(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp,
                         color = TvPalette.TextSecondaryCool,
-                        modifier = Modifier.padding(top = if (globalIndex == 0) 0.dp else 6.dp, bottom = 2.dp)
+                        modifier = Modifier.padding(top = if (groupStartOffset == 0) 0.dp else 6.dp, bottom = 2.dp)
                     )
                 }
             }
@@ -151,7 +152,7 @@ fun ClassifiedVersionList(
                 items = items,
                 key = { idx, item -> "ver_${item.mediaSource.id}_${scope?.name ?: "flat"}_$idx" }
             ) { localIndex, item ->
-                val isFirstOverall = globalIndex == 0 && localIndex == 0
+                val isFirstOverall = groupStartOffset == 0 && localIndex == 0
                 val isSelected = item.mediaSource.id == currentMediaSourceId ||
                     (currentMediaSourceId.isNullOrBlank() && isFirstOverall)
                 val scopeBadge = when (item.scope) {
@@ -184,18 +185,13 @@ fun ClassifiedVersionList(
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                     scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isSelected) focusColor.copy(alpha = 0.18f) else Color(0x12FFFFFF),
+                        containerColor = if (isSelected) focusColor.copy(alpha = 0.14f) else Color.Transparent,
                         contentColor = TextPrimary,
                         focusedContainerColor = focusColor,
                         focusedContentColor = focusContent
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = if (isSelected) {
-                            Border(
-                                border = BorderStroke(1.dp, focusColor.copy(alpha = 0.40f)),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                        } else Border.None,
+                        border = Border.None,
                         focusedBorder = Border.None
                     ),
                     modifier = Modifier
@@ -207,7 +203,7 @@ fun ClassifiedVersionList(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -681,6 +677,61 @@ fun EpisodeVersionsModal(
     onSelectAndPlay: (String) -> Unit,
     onClose: () -> Unit
 ) {
+    VersionsModalDialog(
+        title = stringResource(R.string.detail_episode_versions_title, episode.displayCode),
+        versions = versions,
+        selectedVersionId = selectedVersionId,
+        focusColor = focusColor,
+        focusContent = focusContent,
+        onSelectVersion = onSelectAndPlay,
+        onClose = onClose,
+        isLoading = isLoading,
+        errorMessage = errorMessage,
+        loadingText = stringResource(R.string.detail_episode_versions_loading),
+        emptyText = stringResource(R.string.detail_episode_versions_empty)
+    )
+}
+
+/**
+ * Modal centrado para elegir versión de una película o ficha individual desde DetailScreen.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun MediaVersionsModal(
+    versions: List<ClassifiedMediaVersion>,
+    selectedVersionId: String?,
+    focusColor: Color,
+    focusContent: Color,
+    onSelectVersion: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    VersionsModalDialog(
+        title = stringResource(R.string.detail_versions_label),
+        versions = versions,
+        selectedVersionId = selectedVersionId,
+        focusColor = focusColor,
+        focusContent = focusContent,
+        onSelectVersion = onSelectVersion,
+        onClose = onClose,
+        emptyText = stringResource(R.string.player_no_versions)
+    )
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun VersionsModalDialog(
+    title: String,
+    versions: List<ClassifiedMediaVersion>,
+    selectedVersionId: String?,
+    focusColor: Color,
+    focusContent: Color,
+    onSelectVersion: (String) -> Unit,
+    onClose: () -> Unit,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    loadingText: String = "",
+    emptyText: String = ""
+) {
     BackHandler { onClose() }
 
     Dialog(
@@ -709,15 +760,15 @@ fun EpisodeVersionsModal(
         ) {
             Box(
                 modifier = Modifier
-                    .adaptiveDialogWidth(580.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .adaptiveDialogWidth(640.dp)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(Color(0xF6090D18))
-                    .border(1.dp, focusColor.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+                    .border(0.5.dp, Color(0x16FFFFFF), RoundedCornerShape(24.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {}
-                    .padding(24.dp)
+                    .padding(28.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -740,7 +791,7 @@ fun EpisodeVersionsModal(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = stringResource(R.string.detail_episode_versions_title, episode.displayCode),
+                                text = title,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
@@ -775,7 +826,7 @@ fun EpisodeVersionsModal(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = stringResource(R.string.detail_episode_versions_loading),
+                                    text = loadingText,
                                     color = TextSecondary,
                                     fontSize = 14.sp
                                 )
@@ -783,7 +834,7 @@ fun EpisodeVersionsModal(
                         }
                         !errorMessage.isNullOrBlank() || versions.isEmpty() -> {
                             Text(
-                                text = errorMessage ?: stringResource(R.string.detail_episode_versions_empty),
+                                text = errorMessage ?: emptyText,
                                 color = TextSecondary,
                                 fontSize = 14.sp,
                                 modifier = Modifier.padding(vertical = 12.dp)
@@ -795,7 +846,7 @@ fun EpisodeVersionsModal(
                                 currentMediaSourceId = selectedVersionId,
                                 focusColor = focusColor,
                                 focusContent = focusContent,
-                                onSelectVersion = onSelectAndPlay,
+                                onSelectVersion = onSelectVersion,
                                 modifier = Modifier.heightIn(max = 360.dp)
                             )
                         }

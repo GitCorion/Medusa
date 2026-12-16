@@ -55,7 +55,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
@@ -66,6 +66,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import tv.medusa.app.ui.util.adaptiveMarquee
 import tv.medusa.app.ui.util.handleTouchClick
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -105,7 +106,6 @@ import coil.compose.AsyncImage
 import tv.medusa.app.R
 import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_ONLY
 import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
-import tv.medusa.app.data.remote.jellyfin.VersionScope
 import tv.medusa.app.domain.model.EpisodeItem
 import tv.medusa.app.domain.model.PersonSummary
 import tv.medusa.app.domain.model.SeasonItem
@@ -113,6 +113,7 @@ import tv.medusa.app.domain.model.SeriesStatusType
 import tv.medusa.app.ui.components.EpisodeActionDialog
 import tv.medusa.app.ui.components.EpisodeCard
 import tv.medusa.app.ui.components.EpisodeVersionsModal
+import tv.medusa.app.ui.components.MediaVersionsModal
 import tv.medusa.app.ui.components.PersonCastCard
 import tv.medusa.app.ui.components.PersonContextMenuDialog
 import tv.medusa.app.ui.components.RecommendMediaDialog
@@ -145,6 +146,7 @@ fun DetailScreen(
 ) {
     var isShowingTrailer by remember { mutableStateOf(false) }
     var showRecommendDialog by remember { mutableStateOf(false) }
+    var showVersionsDialog by remember { mutableStateOf(false) }
     var isLaunchingPlayer by remember { mutableStateOf(false) }
     var returnedFromPlayer by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -662,7 +664,7 @@ fun DetailScreen(
                                 val playIcon = Icons.Rounded.PlayArrow
 
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -764,7 +766,7 @@ fun DetailScreen(
                                     if (state.canRecommend) {
                                         DetailHeroSecondaryAction(
                                             label = stringResource(R.string.detail_recommend),
-                                            icon = Icons.Rounded.Send,
+                                            icon = Icons.AutoMirrored.Rounded.Send,
                                             buttonStyle = state.buttonStyle,
                                             isActive = false,
                                             focusColor = focusColor,
@@ -772,75 +774,20 @@ fun DetailScreen(
                                             onClick = { showRecommendDialog = true }
                                         )
                                     }
-                                }
-                            }
 
-                            // Las versiones directas en el Hero son solo para Películas o la ficha propia de un Episodio.
-                            // En una Serie, cada capítulo gestiona sus versiones (Pack vs Capítulo) en la fila inferior.
-                            if (!isTvSeries && state.availableVersions.size > 1) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Text(
-                                    text = stringResource(R.string.detail_versions_label),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                val heroVersions = state.classifiedVersions
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(vertical = 2.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    items(
-                                        items = heroVersions,
-                                        key = { it.mediaSource.id },
-                                        contentType = { "version_chip" }
-                                    ) { classified ->
-                                        val version = classified.mediaSource
-                                        val isSelected = version.id == (state.selectedVersionId ?: state.recommendedVersionId)
-                                        val isRecommended = version.id == state.recommendedVersionId
-                                        val rawName = classified.displayTitle
-                                        val scopeTag = when (classified.scope) {
-                                            VersionScope.AUTO -> stringResource(R.string.version_scope_auto)
-                                            VersionScope.PACK -> stringResource(R.string.version_scope_pack)
-                                            VersionScope.EPISODE -> stringResource(R.string.version_scope_episode)
-                                            VersionScope.OTHER -> null
-                                        }
-                                        val prefixedName = if (scopeTag != null && isEpisode) "[$scopeTag] $rawName" else rawName
-                                        val chipLabel = when {
-                                            isRecommended -> stringResource(R.string.detail_version_recommended, prefixedName)
-                                            !classified.isCompatible -> stringResource(R.string.detail_version_incompatible, prefixedName)
-                                            else -> prefixedName
-                                        }
-                                        var isChipFocused by remember { mutableStateOf(false) }
-                                        Button(
-                                            onClick = { viewModel.selectVersion(version.id) },
-                                            modifier = Modifier
-                                                .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                                                .onFocusChanged { isChipFocused = it.isFocused }
-                                                .handleTouchClick { viewModel.selectVersion(version.id) },
-                                            scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-                                            contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
-                                            colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
-                                                isSelected = isSelected,
-                                                isMonochrome = isMonochrome,
-                                                focusColor = focusColor,
-                                                focusContent = focusContent
-                                            ),
-                                            border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-                                            shape = ButtonDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape)
-                                        ) {
-                                            Text(
-                                                text = chipLabel,
-                                                style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.graphicsLayer {
-                                                    alpha = if (!isChipFocused && !isSelected && !classified.isCompatible) 0.60f else 1f
-                                                }
-                                            )
-                                        }
+                                    // 7. Selector de versiones (en modal dedicado para TV y táctil)
+                                    if (!isTvSeries && state.availableVersions.size > 1) {
+                                        val hasCustomVersion = !state.selectedVersionId.isNullOrBlank() &&
+                                            state.selectedVersionId != state.recommendedVersionId
+                                        DetailHeroSecondaryAction(
+                                            label = stringResource(R.string.detail_episode_versions_short),
+                                            icon = Icons.Rounded.Layers,
+                                            buttonStyle = state.buttonStyle,
+                                            isActive = hasCustomVersion,
+                                            focusColor = focusColor,
+                                            focusContentColor = focusContent,
+                                            onClick = { showVersionsDialog = true }
+                                        )
                                     }
                                 }
                             }
@@ -1260,6 +1207,20 @@ fun DetailScreen(
                     )
                 }
 
+                if (showVersionsDialog && !isTvSeries && state.availableVersions.size > 1) {
+                    MediaVersionsModal(
+                        versions = state.classifiedVersions,
+                        selectedVersionId = state.selectedVersionId ?: state.recommendedVersionId,
+                        focusColor = focusColor,
+                        focusContent = focusContent,
+                        onSelectVersion = { mediaSourceId ->
+                            viewModel.selectVersion(mediaSourceId)
+                            showVersionsDialog = false
+                        },
+                        onClose = { showVersionsDialog = false }
+                    )
+                }
+
                 contextMenuPerson?.let { person ->
                     val latestPerson = state.credits.firstOrNull { it.id == person.id } ?: person
                     PersonContextMenuDialog(
@@ -1400,6 +1361,8 @@ private fun DetailHeroSecondaryAction(
             focusContentColor = focusContentColor,
             buttonStyle = buttonStyle,
             isActive = isActive,
+            compact = true,
+            modifier = Modifier.widthIn(max = 220.dp),
             onClick = onClick
         )
     }

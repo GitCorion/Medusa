@@ -3708,24 +3708,15 @@ private fun TrackOptionItem(
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isSelected) (if (isMonochrome) Color(0x35FFFFFF) else focusColor.copy(alpha = 0.22f)) else Color(0x12FFFFFF),
+            containerColor = if (isSelected) (if (isMonochrome) Color(0x28FFFFFF) else focusColor.copy(alpha = 0.16f)) else Color.Transparent,
             focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
             focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    1.dp,
-                    if (isSelected) (if (isMonochrome) Color(0x66FFFFFF) else focusColor.copy(alpha = 0.5f)) else tv.medusa.app.ui.theme.TvPalette.GlassSubtle
-                ),
-                shape = RoundedCornerShape(10.dp)
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(2.dp, if (isMonochrome) TextPrimary else focusColor),
-                shape = RoundedCornerShape(10.dp)
-            )
+            border = Border.None,
+            focusedBorder = Border.None
         ),
         modifier = Modifier
             .handleTouchClick { onClick() }
