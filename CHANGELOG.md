@@ -8,6 +8,22 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.7.2] - 2026-12-16
+
+### Cambiado
+
+- **Etiquetas y ordenación más claras en el selector de versiones (`MediaVersionClassifier`, `SeriesManagementComponents`, `TorrentPreparationOverlay`, `strings.xml`)**:
+  - Introducido `VersionAvailability` (`READY_LOCAL`, `ON_DEMAND`, `UNKNOWN`) para sustituir la etiqueta engañosa «No disponible» en torrents fríos por **En servidor** (verde, ya descargada y lista) y **Bajo demanda** (neutra, se descarga al pulsar).
+  - Localizado `TRANSCODE` como **Transcodifica** (ámbar), añadiendo en el subtítulo si ya está en servidor o bajo demanda, y añadido título/subtítulo explicativo para **Automática** (`AUTO`).
+  - Priorizadas las versiones ya listas en el servidor antes que las descargas bajo demanda y pasadas las capacidades hardware 4K/DV en el modal del overlay de preparación.
+
+### Corregido
+
+- **Navegación natural con Back, retorno a Inicio y botón «Versiones» (`DetailScreen`, `HomeScreen`, `MediaRow`, `GenreRow`, `BrandTileRow`, `FavoritesScreen`, `GenreScreen`, `BrandScreen`)**:
+  - Navegar entre sugerencias, colecciones o géneros desde una ficha usa `onNavigateToDetail(item.id)` en lugar de recargar en sitio, evitando volver a la película original al salir del reproductor.
+  - Desactivado el resaltado permanente (`isActive = false`) del botón **Versiones** en la ficha.
+  - Añadido retorno con `Back` al primer elemento en carriles horizontales desplazados (`MediaRow`, `GenreRow`, `BrandTileRow`) y al inicio en grids (`FavoritesScreen`, `GenreScreen`, `BrandScreen`), además de scroll arriba y foco en el Hero al usar `Back` o pulsar **Inicio** en `HomeScreen`.
+
 ## [2.7.1] - 2026-12-16
 
 ### Cambiado
