@@ -15,6 +15,7 @@ import tv.medusa.app.data.remote.medusa.RecommendationNotifiedResponseDto
 import tv.medusa.app.data.remote.medusa.RecommendationTargetsResponseDto
 import tv.medusa.app.data.remote.medusa.TraktCredentialsDto
 import tv.medusa.app.data.remote.medusa.TraktCredentialsUploadDto
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -28,6 +29,9 @@ object MedusaSyncRepository {
     private val recommendationsSupportCache = TtlCache<String, Boolean>(defaultTtlMillis = 5 * 60 * 1000L)
     private val activeRecommendationIdsByItem = ConcurrentHashMap<String, List<String>>()
     private val activeUnreadByRecommendationId = ConcurrentHashMap<String, Boolean>()
+    private val snapshotLock = Any()
+    @Volatile
+    private var activeSnapshotScopeKey: String? = null
 
     private val _onRecommendationsChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 32)
     val onRecommendationsChanged = _onRecommendationsChanged.asSharedFlow()
@@ -118,7 +122,7 @@ object MedusaSyncRepository {
         token: String
     ): Result<RecommendationInboxResponseDto> = runCatching {
         api(serverUrl).getRecommendationsInbox(buildJellyfinAuthHeader(token = token)).also { inbox ->
-            updateActiveInboxSnapshot(inbox.items)
+            updateActiveInboxSnapshot(serverUrl, token, inbox.items)
         }
     }
 
@@ -155,7 +159,11 @@ object MedusaSyncRepository {
         token: String,
         itemId: String
     ) {
-        val recIds = activeRecommendationIdsByItem[itemId].orEmpty()
+        val scopeKey = snapshotScopeKey(serverUrl, token)
+        val recIds = synchronized(snapshotLock) {
+            if (activeSnapshotScopeKey != scopeKey) return
+            activeRecommendationIdsByItem[itemId].orEmpty()
+        }
         for (recId in recIds) {
             if (activeUnreadByRecommendationId[recId] == true) {
                 markRecommendationRead(serverUrl, token, recId)
@@ -188,10 +196,14 @@ object MedusaSyncRepository {
         seriesId: String? = null
     ) {
         if (serverUrl.isBlank() || token.isBlank()) return
-        val candidateIds = buildSet {
-            addAll(activeRecommendationIdsByItem[itemId].orEmpty())
-            if (!seriesId.isNullOrBlank()) {
-                addAll(activeRecommendationIdsByItem[seriesId].orEmpty())
+        val scopeKey = snapshotScopeKey(serverUrl, token)
+        val candidateIds = synchronized(snapshotLock) {
+            if (activeSnapshotScopeKey != scopeKey) return
+            buildSet {
+                addAll(activeRecommendationIdsByItem[itemId].orEmpty())
+                if (!seriesId.isNullOrBlank()) {
+                    addAll(activeRecommendationIdsByItem[seriesId].orEmpty())
+                }
             }
         }
         if (candidateIds.isEmpty()) return
@@ -215,34 +227,50 @@ object MedusaSyncRepository {
     }
 
     fun clearRecommendationsSnapshot() {
-        activeRecommendationIdsByItem.clear()
-        activeUnreadByRecommendationId.clear()
+        synchronized(snapshotLock) {
+            activeSnapshotScopeKey = null
+            activeRecommendationIdsByItem.clear()
+            activeUnreadByRecommendationId.clear()
+        }
     }
 
-    private fun updateActiveInboxSnapshot(items: List<RecommendationItemDto>) {
-        activeRecommendationIdsByItem.clear()
-        activeUnreadByRecommendationId.clear()
-        items.groupBy { it.itemId }.forEach { (itemId, recs) ->
-            if (itemId.isNotBlank()) {
-                activeRecommendationIdsByItem[itemId] = recs.map { it.id }
+    private fun updateActiveInboxSnapshot(serverUrl: String, token: String, items: List<RecommendationItemDto>) {
+        val scopeKey = snapshotScopeKey(serverUrl, token)
+        synchronized(snapshotLock) {
+            activeSnapshotScopeKey = scopeKey
+            activeRecommendationIdsByItem.clear()
+            activeUnreadByRecommendationId.clear()
+            items.groupBy { it.itemId }.forEach { (itemId, recs) ->
+                if (itemId.isNotBlank()) {
+                    activeRecommendationIdsByItem[itemId] = recs.map { it.id }
+                }
             }
-        }
-        items.forEach { rec ->
-            activeUnreadByRecommendationId[rec.id] = rec.status.equals("unread", ignoreCase = true)
+            items.forEach { rec ->
+                activeUnreadByRecommendationId[rec.id] = rec.status.equals("unread", ignoreCase = true)
+            }
         }
     }
 
     private fun removeFromLocalSnapshot(recommendationId: String) {
-        activeUnreadByRecommendationId.remove(recommendationId)
-        for ((itemId, ids) in activeRecommendationIdsByItem.entries) {
-            if (ids.contains(recommendationId)) {
-                val remaining = ids.filterNot { it == recommendationId }
-                if (remaining.isEmpty()) {
-                    activeRecommendationIdsByItem.remove(itemId)
-                } else {
-                    activeRecommendationIdsByItem[itemId] = remaining
+        synchronized(snapshotLock) {
+            activeUnreadByRecommendationId.remove(recommendationId)
+            for ((itemId, ids) in activeRecommendationIdsByItem.entries) {
+                if (ids.contains(recommendationId)) {
+                    val remaining = ids.filterNot { it == recommendationId }
+                    if (remaining.isEmpty()) {
+                        activeRecommendationIdsByItem.remove(itemId)
+                    } else {
+                        activeRecommendationIdsByItem[itemId] = remaining
+                    }
                 }
             }
         }
+    }
+
+    private fun snapshotScopeKey(serverUrl: String, token: String): String {
+        val normalized = NetworkClientFactory.normalizeUrl(serverUrl)
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest("$normalized|$token".toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 }

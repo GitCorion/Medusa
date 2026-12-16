@@ -761,7 +761,7 @@ fun DetailScreen(
                                     )
 
                                     // 6. Recomendar a otro usuario
-                                    if (state.canRecommend && !state.baseUrl.isNullOrBlank() && !state.accessToken.isNullOrBlank()) {
+                                    if (state.canRecommend) {
                                         DetailHeroSecondaryAction(
                                             label = stringResource(R.string.detail_recommend),
                                             icon = Icons.Rounded.Send,
@@ -1246,14 +1246,16 @@ fun DetailScreen(
                     )
                 }
 
-                if (showRecommendDialog && !state.baseUrl.isNullOrBlank() && !state.accessToken.isNullOrBlank()) {
+                if (showRecommendDialog && state.canRecommend) {
                     RecommendMediaDialog(
                         itemId = entity.id,
                         itemTitle = entity.title,
-                        serverUrl = state.baseUrl,
-                        accessToken = state.accessToken,
                         accentColorKey = state.accentColor,
                         isMonochrome = isMonochrome,
+                        onLoadTargets = { viewModel.loadRecommendationTargets() },
+                        onSendRecommendation = { toUserIds, note ->
+                            viewModel.sendRecommendation(entity.id, toUserIds, note)
+                        },
                         onDismiss = { showRecommendDialog = false }
                     )
                 }

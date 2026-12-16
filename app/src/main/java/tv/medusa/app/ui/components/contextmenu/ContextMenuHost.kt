@@ -7,10 +7,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import kotlinx.coroutines.launch
 import tv.medusa.app.domain.model.MediaItem
 import tv.medusa.app.ui.components.MediaContextMenuDialog
 import tv.medusa.app.ui.components.RecommendMediaDialog
@@ -58,8 +56,7 @@ fun ContextMenuHost(
     CompositionLocalProvider(LocalContextMenuController provides controller) {
         content()
 
-        val scope = rememberCoroutineScope()
-        var recommendTarget by remember { mutableStateOf<Triple<MediaItem, String, String>?>(null) }
+        var recommendTarget by remember { mutableStateOf<MediaItem?>(null) }
         var canRecommendActiveItem by remember { mutableStateOf(false) }
 
         val activeItem = controller.activeItem
@@ -104,12 +101,7 @@ fun ContextMenuHost(
                 },
                 onRecommend = { mediaItem ->
                     controller.dismiss()
-                    scope.launch {
-                        val auth = actionHandler.readServerAuth()
-                        if (auth != null) {
-                            recommendTarget = Triple(mediaItem, auth.first, auth.second)
-                        }
-                    }
+                    recommendTarget = mediaItem
                 },
                 onDismissRecommendation = { mediaItem ->
                     actionHandler.dismissRecommendation(mediaItem)
@@ -119,14 +111,16 @@ fun ContextMenuHost(
             )
         }
 
-        recommendTarget?.let { (item, serverUrl, accessToken) ->
+        recommendTarget?.let { item ->
             RecommendMediaDialog(
                 itemId = item.id,
                 itemTitle = item.title,
-                serverUrl = serverUrl,
-                accessToken = accessToken,
                 accentColorKey = accentColorKey,
                 isMonochrome = isMonochrome,
+                onLoadTargets = { actionHandler.loadRecommendationTargets() },
+                onSendRecommendation = { toUserIds, note ->
+                    actionHandler.sendRecommendation(item.id, toUserIds, note)
+                },
                 onDismiss = { recommendTarget = null }
             )
         }

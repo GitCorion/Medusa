@@ -798,6 +798,7 @@ class SettingsViewModel @Inject constructor(
         GenreViewModel.clearAllCaches()
         BrandViewModel.clearCache()
         GetHomeFeedUseCase.clearMemorySnapshot()
+        MedusaSyncRepository.clearRecommendationsSnapshot()
         runCatching { HomeSnapshotFileStore(context).clear() }
         runCatching { database.collectionDao().clearAll() }
         val resetPrefs = userPreferencesRepository.readPreferences()
@@ -829,6 +830,7 @@ class SettingsViewModel @Inject constructor(
         GenreViewModel.clearAllCaches()
         BrandViewModel.clearCache()
         GetHomeFeedUseCase.clearMemorySnapshot()
+        MedusaSyncRepository.clearRecommendationsSnapshot()
         runCatching { HomeSnapshotFileStore(context).clear() }
         runCatching { database.collectionDao().clearAll() }
     }

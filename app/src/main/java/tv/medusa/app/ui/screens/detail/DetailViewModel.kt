@@ -12,6 +12,8 @@ import tv.medusa.app.data.remote.jellyfin.MediaVersionClassifier
 import tv.medusa.app.data.remote.jellyfin.MedusaVersionDto
 import tv.medusa.app.data.remote.jellyfin.MedusaVersionNegotiation
 import tv.medusa.app.domain.usecase.GetHomeFeedUseCase
+import tv.medusa.app.data.remote.medusa.RecommendationCreateResponseDto
+import tv.medusa.app.data.remote.medusa.RecommendationTargetsResponseDto
 import tv.medusa.app.data.remote.tmdb.TmdbApiService
 import tv.medusa.app.data.remote.ApiConfig
 import tv.medusa.app.data.repository.buildJellyfinAuthHeader
@@ -70,7 +72,6 @@ sealed interface DetailUiState {
         val trailerUrl: String? = null,
         val themeSongUrl: String? = null,
         val baseUrl: String? = null,
-        val accessToken: String? = null,
         val canRecommend: Boolean = false,
         val isFavorite: Boolean = false,
         val isPlayed: Boolean = false,
@@ -185,7 +186,6 @@ class DetailViewModel @Inject constructor(
                         backdropUrl = backdropUrl,
                         logoUrl = logoUrl,
                         baseUrl = baseUrl,
-                        accessToken = token,
                         isFavorite = initialEntity.isFavorite,
                         isPlayed = initialEntity.isEffectiveSeriesPlayed(),
                         buttonStyle = prefs.buttonStyle,
@@ -274,7 +274,6 @@ class DetailViewModel @Inject constructor(
                         backdropUrl = backdropUrl,
                         logoUrl = logoUrl,
                         baseUrl = baseUrl,
-                        accessToken = token,
                         isFavorite = finalEntity.isFavorite,
                         isPlayed = finalEntity.isEffectiveSeriesPlayed(),
                         buttonStyle = prefs.buttonStyle,
@@ -1125,6 +1124,35 @@ class DetailViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    suspend fun loadRecommendationTargets(): Result<RecommendationTargetsResponseDto> {
+        val prefs = userPreferencesRepository.userPreferencesFlow.first()
+        if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank()) {
+            return Result.failure(IllegalStateException("Missing server auth"))
+        }
+        return MedusaSyncRepository.getRecommendationTargets(
+            serverUrl = prefs.jellyfinServerUrl,
+            token = prefs.jellyfinAccessToken
+        )
+    }
+
+    suspend fun sendRecommendation(
+        itemId: String,
+        toUserIds: List<String>,
+        note: String?
+    ): Result<RecommendationCreateResponseDto> {
+        val prefs = userPreferencesRepository.userPreferencesFlow.first()
+        if (prefs.jellyfinServerUrl.isBlank() || prefs.jellyfinAccessToken.isBlank()) {
+            return Result.failure(IllegalStateException("Missing server auth"))
+        }
+        return MedusaSyncRepository.createRecommendation(
+            serverUrl = prefs.jellyfinServerUrl,
+            token = prefs.jellyfinAccessToken,
+            toUserIds = toUserIds,
+            itemId = itemId,
+            note = note
+        )
     }
 
     private fun invalidateHomeCaches() {

@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tv.medusa.app.data.local.UserPreferencesRepository
+import tv.medusa.app.data.remote.medusa.RecommendationCreateResponseDto
+import tv.medusa.app.data.remote.medusa.RecommendationTargetsResponseDto
 import tv.medusa.app.data.repository.MediaRepository
 import tv.medusa.app.data.repository.MedusaSyncRepository
 import tv.medusa.app.domain.model.MediaItem
@@ -103,7 +105,7 @@ class MediaActionHandler @Inject constructor(
         }
     }
 
-    suspend fun readServerAuth(): Pair<String, String>? {
+    private suspend fun readServerAuth(): Pair<String, String>? {
         val prefs = userPreferencesRepository.userPreferencesFlow.first()
         val url = prefs.jellyfinServerUrl
         val token = prefs.jellyfinAccessToken
@@ -115,6 +117,28 @@ class MediaActionHandler @Inject constructor(
         if (item.type.equals("BoxSet", ignoreCase = true)) return false
         val (url, _) = readServerAuth() ?: return false
         return MedusaSyncRepository.supportsRecommendations(url)
+    }
+
+    suspend fun loadRecommendationTargets(): Result<RecommendationTargetsResponseDto> {
+        val (url, token) = readServerAuth()
+            ?: return Result.failure(IllegalStateException("Missing server auth"))
+        return MedusaSyncRepository.getRecommendationTargets(url, token)
+    }
+
+    suspend fun sendRecommendation(
+        itemId: String,
+        toUserIds: List<String>,
+        note: String?
+    ): Result<RecommendationCreateResponseDto> {
+        val (url, token) = readServerAuth()
+            ?: return Result.failure(IllegalStateException("Missing server auth"))
+        return MedusaSyncRepository.createRecommendation(
+            serverUrl = url,
+            token = token,
+            toUserIds = toUserIds,
+            itemId = itemId,
+            note = note
+        )
     }
 
     fun dismissRecommendation(item: MediaItem) {

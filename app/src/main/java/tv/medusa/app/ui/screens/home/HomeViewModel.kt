@@ -286,6 +286,10 @@ class HomeViewModel @Inject constructor(
                     hasObservedPrefs = true
                     lastObservedLastSync = prefs.jellyfinLastSync
                     lastFeedConfigKey = null
+                    latestRecommendedSection = null
+                    _unreadRecommendationsCount.value = 0
+                    _unnotifiedRecommendations.value = emptyList()
+                    MedusaSyncRepository.clearRecommendationsSnapshot()
                     _uiState.value = HomeUiState.EmptySettings
                 } else {
                     val configKey = feedConfigKey(prefs)

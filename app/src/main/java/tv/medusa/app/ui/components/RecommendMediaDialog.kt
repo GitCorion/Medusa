@@ -60,8 +60,9 @@ import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tv.medusa.app.R
+import tv.medusa.app.data.remote.medusa.RecommendationCreateResponseDto
 import tv.medusa.app.data.remote.medusa.RecommendationTargetDto
-import tv.medusa.app.data.repository.MedusaSyncRepository
+import tv.medusa.app.data.remote.medusa.RecommendationTargetsResponseDto
 import tv.medusa.app.ui.theme.AbyssSurfaceElevated
 import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.BorderSubtle
@@ -80,10 +81,10 @@ import tv.medusa.app.ui.theme.adaptiveDialogWidth
 fun RecommendMediaDialog(
     itemId: String,
     itemTitle: String,
-    serverUrl: String,
-    accessToken: String,
     accentColorKey: String,
     isMonochrome: Boolean,
+    onLoadTargets: suspend () -> Result<RecommendationTargetsResponseDto>,
+    onSendRecommendation: suspend (toUserIds: List<String>, note: String?) -> Result<RecommendationCreateResponseDto>,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -101,10 +102,10 @@ fun RecommendMediaDialog(
     val firstFocusRequester = remember { FocusRequester() }
     val cancelFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(itemId, serverUrl, accessToken) {
+    LaunchedEffect(itemId) {
         isLoadingTargets = true
         loadError = null
-        val result = MedusaSyncRepository.getRecommendationTargets(serverUrl, accessToken)
+        val result = onLoadTargets()
         result.onSuccess { response ->
             targets = response.users
         }.onFailure { err ->
@@ -338,12 +339,9 @@ fun RecommendMediaDialog(
                             if (!canSend) return@Button
                             isSending = true
                             scope.launch {
-                                val res = MedusaSyncRepository.createRecommendation(
-                                    serverUrl = serverUrl,
-                                    token = accessToken,
-                                    toUserIds = selectedUserIds.toList(),
-                                    itemId = itemId,
-                                    note = noteText
+                                val res = onSendRecommendation(
+                                    selectedUserIds.toList(),
+                                    noteText
                                 )
                                 isSending = false
                                 res.onSuccess { created ->
