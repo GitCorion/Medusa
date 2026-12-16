@@ -11,6 +11,7 @@ import tv.medusa.app.ui.theme.LocalIsMonochromeTheme
 import tv.medusa.app.ui.theme.LocalPlatformLogoStyle
 import tv.medusa.app.ui.theme.TvAccent
 import tv.medusa.app.ui.theme.TvSpacing
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,17 +25,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -65,10 +73,31 @@ fun BrandTileRow(
         base.filter { it.isAvailableIn(region) }
     }
 
+    var isRowFocused by remember { mutableStateOf(false) }
+    var focusedIndex by remember { mutableIntStateOf(0) }
+    val rowListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val firstFocusRequester = remember { FocusRequester() }
+
+    BackHandler(
+        enabled = isRowFocused && (
+            rowListState.firstVisibleItemIndex > 0 ||
+                rowListState.firstVisibleItemScrollOffset > 0 ||
+                focusedIndex > 0
+            )
+    ) {
+        coroutineScope.launch {
+            rowListState.animateScrollToItem(0)
+            delay(40)
+            runCatching { firstFocusRequester.requestFocus() }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 12.dp)
+            .onFocusChanged { isRowFocused = it.hasFocus }
     ) {
         if (!title.isNullOrBlank()) {
             Text(
@@ -83,18 +112,22 @@ fun BrandTileRow(
         }
 
         LazyRow(
+            state = rowListState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
         ) {
-            items(
+            itemsIndexed(
                 items = platforms,
-                key = { it.id },
-                contentType = { "brand_card" }
-            ) { platform ->
+                key = { _, it -> it.id },
+                contentType = { _, _ -> "brand_card" }
+            ) { index, platform ->
                 BrandCard(
                     brand = platform,
-                    onClick = { onSelectBrand(platform.id) }
+                    onClick = { onSelectBrand(platform.id) },
+                    modifier = Modifier
+                        .onFocusChanged { if (it.isFocused) focusedIndex = index }
+                        .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
                 )
             }
         }

@@ -803,7 +803,11 @@
     <string name="version_scope_group_pack">Season packs</string>
     <string name="version_scope_group_episode">Single episodes</string>
     <string name="version_scope_group_other">Other versions</string>
-    <string name="version_unavailable">Unavailable</string>
+    <string name="version_auto_title">Automatic</string>
+    <string name="version_auto_subtitle">Picks the best version for this device</string>
+    <string name="version_status_ready">On server</string>
+    <string name="version_status_on_demand">On demand</string>
+    <string name="version_status_transcode">Transcode</string>
 
     <!-- People (details, search & favorites) -->
     <string name="detail_cast_and_crew">Cast &amp; crew</string>

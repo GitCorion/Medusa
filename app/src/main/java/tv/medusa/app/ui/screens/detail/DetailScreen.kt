@@ -777,13 +777,11 @@ fun DetailScreen(
 
                                     // 7. Selector de versiones (en modal dedicado para TV y táctil)
                                     if (!isTvSeries && state.availableVersions.size > 1) {
-                                        val hasCustomVersion = !state.selectedVersionId.isNullOrBlank() &&
-                                            state.selectedVersionId != state.recommendedVersionId
                                         DetailHeroSecondaryAction(
                                             label = stringResource(R.string.detail_episode_versions_short),
                                             icon = Icons.Rounded.Layers,
                                             buttonStyle = state.buttonStyle,
-                                            isActive = hasCustomVersion,
+                                            isActive = false,
                                             focusColor = focusColor,
                                             focusContentColor = focusContent,
                                             onClick = { showVersionsDialog = true }
@@ -990,7 +988,7 @@ fun DetailScreen(
                                         MediaCard(
                                             item = item,
                                             onClick = {
-                                                viewModel.loadDetail(item.id)
+                                                onNavigateToDetail(item.id)
                                             }
                                         )
                                     }
@@ -1092,7 +1090,7 @@ fun DetailScreen(
                                             MediaCard(
                                                 item = item,
                                                 onClick = {
-                                                    viewModel.loadDetail(item.id)
+                                                    onNavigateToDetail(item.id)
                                                 }
                                             )
                                         }
@@ -1134,7 +1132,7 @@ fun DetailScreen(
                                             MediaCard(
                                                 item = item,
                                                 onClick = {
-                                                    viewModel.loadDetail(item.id)
+                                                    onNavigateToDetail(item.id)
                                                 }
                                             )
                                         }

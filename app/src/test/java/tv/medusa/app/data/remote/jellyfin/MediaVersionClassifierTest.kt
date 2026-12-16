@@ -100,4 +100,40 @@ class MediaVersionClassifierTest {
         assertEquals(listOf("auto", "pack", "pack4k", "ep"), ordered.map { it.mediaSource.id })
         assertEquals(listOf(VersionScope.AUTO, VersionScope.PACK, VersionScope.PACK, VersionScope.EPISODE), ordered.map { it.scope })
     }
+
+    @Test
+    fun `distingue versiones listas en servidor de torrents bajo demanda y prioriza las listas`() {
+        val auto = JellyfinMediaSourceDto(id = "ms-auto", name = "Dune", path = "/Medusa/play?itemId=1")
+        val onDemand = JellyfinMediaSourceDto(id = "ms-cold", name = "1080p Cast", path = "/Medusa/play?release=10")
+        val ready = JellyfinMediaSourceDto(id = "ms-ready", name = "1080p VO", path = "/Medusa/play?release=11")
+        val transcodeCold = JellyfinMediaSourceDto(id = "ms-4k", name = "4K DV", path = "/Medusa/play?release=12")
+        val noMeta = JellyfinMediaSourceDto(id = "ms-local", name = "Directo MKV", path = "/media/dune.mkv")
+
+        val meta = listOf(
+            MedusaVersionDto(mediaSourceId = "ms-cold", releaseId = 10, available = false, compatible = true),
+            MedusaVersionDto(mediaSourceId = "ms-ready", releaseId = 11, available = true, compatible = true),
+            MedusaVersionDto(mediaSourceId = "ms-4k", releaseId = 12, available = false, compatible = false)
+        )
+
+        val ordered = MediaVersionClassifier.classifyAndOrderVersions(
+            sources = listOf(transcodeCold, onDemand, noMeta, ready, auto),
+            medusaVersions = meta,
+            isSeriesContext = false
+        )
+
+        assertEquals(
+            listOf("ms-auto", "ms-ready", "ms-local", "ms-cold", "ms-4k"),
+            ordered.map { it.mediaSource.id }
+        )
+        assertEquals(
+            listOf(
+                VersionAvailability.UNKNOWN,
+                VersionAvailability.READY_LOCAL,
+                VersionAvailability.UNKNOWN,
+                VersionAvailability.ON_DEMAND,
+                VersionAvailability.ON_DEMAND
+            ),
+            ordered.map { it.availability }
+        )
+    }
 }

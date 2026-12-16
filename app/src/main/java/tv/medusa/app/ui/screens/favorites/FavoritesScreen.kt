@@ -1,5 +1,6 @@
 package tv.medusa.app.ui.screens.favorites
 
+import androidx.activity.compose.BackHandler
 import tv.medusa.app.ui.components.FormatFilterBar
 import tv.medusa.app.ui.components.TvNavTab
 import tv.medusa.app.ui.components.TvTopBar
@@ -121,6 +122,14 @@ fun FavoritesScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val currentSuccess = uiState as? FavoritesUiState.Success
+    BackHandler(enabled = currentSuccess != null && (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0)) {
+        coroutineScope.launch {
+            gridState.animateScrollToItem(0)
+            delay(40)
+            runCatching { firstResultFocusRequester.requestFocus() }
+                .onFailure { runCatching { sortButtonFocusRequester.requestFocus() } }
+        }
+    }
     LaunchedEffect(sortOption, currentSuccess?.activeFilter, currentSuccess?.hideWatched) {
         try { gridState.scrollToItem(0) } catch (_: Exception) {}
     }
@@ -219,7 +228,16 @@ fun FavoritesScreen(
                         selectedTab = TvNavTab.FAVORITES,
                         onNavigateHome = onNavigateHome,
                         onOpenMedusa = onOpenMedusa,
-                        onOpenFavorites = onOpenFavorites,
+                        onOpenFavorites = {
+                            coroutineScope.launch {
+                                if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
+                                    gridState.animateScrollToItem(0)
+                                }
+                                delay(40)
+                                runCatching { firstResultFocusRequester.requestFocus() }
+                            }
+                            onOpenFavorites()
+                        },
                         onOpenSearch = onOpenSearch,
                         onOpenSettings = onOpenSettings,
                         accentColorKey = accentColorKey,

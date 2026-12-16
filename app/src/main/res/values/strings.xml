@@ -802,7 +802,11 @@
     <string name="version_scope_group_pack">Packs de temporada</string>
     <string name="version_scope_group_episode">Capítulos individuales</string>
     <string name="version_scope_group_other">Otras versiones</string>
-    <string name="version_unavailable">No disponible</string>
+    <string name="version_auto_title">Automática</string>
+    <string name="version_auto_subtitle">Elige la mejor versión para este dispositivo</string>
+    <string name="version_status_ready">En servidor</string>
+    <string name="version_status_on_demand">Bajo demanda</string>
+    <string name="version_status_transcode">Transcodifica</string>
 
     <!-- Personas (fichas, buscador y favoritos) -->
     <string name="detail_cast_and_crew">Reparto y equipo</string>

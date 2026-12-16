@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder
 import tv.medusa.app.data.remote.jellyfin.MediaVersionClassifier
 import tv.medusa.app.ui.components.ClassifiedVersionList
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -459,6 +460,8 @@ private fun VersionSelectorModal(
     val classifiedVersions = remember(versions) {
         MediaVersionClassifier.classifyAndOrderVersions(
             sources = versions,
+            supports4K = JellyfinDeviceProfileBuilder.supportsDevice4kHevc(),
+            supportsDolbyVision = JellyfinDeviceProfileBuilder.supportsDeviceDolbyVision(),
             isSeriesContext = true
         )
     }

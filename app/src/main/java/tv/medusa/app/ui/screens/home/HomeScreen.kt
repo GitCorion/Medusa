@@ -141,13 +141,29 @@ fun HomeScreen(
     val context = LocalContext.current
     val heroActionFocusRequester = remember { FocusRequester() }
     val topBarHomeFocusRequester = remember { FocusRequester() }
+    val recRowFocusRequester = remember { FocusRequester() }
+    var isHeroFocused by remember { mutableStateOf(false) }
+    var isTopBarFocused by remember { mutableStateOf(false) }
     var backPressedOnce by remember { mutableStateOf(false) }
+
+    val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
+    val localMediaCount by viewModel.localMediaCount.collectAsStateWithLifecycle()
+    val unreadRecommendationsCount by viewModel.unreadRecommendationsCount.collectAsStateWithLifecycle()
+    val unnotifiedRecommendations by viewModel.unnotifiedRecommendations.collectAsStateWithLifecycle()
+    val currentSuccess = uiState as? HomeUiState.Success
 
     val exitHintStr = stringResource(R.string.home_exit_hint)
     BackHandler(enabled = true) {
-        if (listState.firstVisibleItemIndex > 0) {
+        val isScrolledOrBelowHero = listState.firstVisibleItemIndex > 0 ||
+            listState.firstVisibleItemScrollOffset > 0 ||
+            (currentSuccess != null && !isHeroFocused && !isTopBarFocused)
+        if (isScrolledOrBelowHero) {
+            backPressedOnce = false
             coroutineScope.launch {
-                listState.animateScrollToItem(0)
+                listState.animateScrollToItem(0, 0)
+                delay(40)
+                runCatching { heroActionFocusRequester.requestFocus() }
+                    .onFailure { runCatching { topBarHomeFocusRequester.requestFocus() } }
             }
         } else if (!backPressedOnce) {
             backPressedOnce = true
@@ -160,11 +176,6 @@ fun HomeScreen(
             (context as? Activity)?.finish()
         }
     }
-    val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
-    val localMediaCount by viewModel.localMediaCount.collectAsStateWithLifecycle()
-    val unreadRecommendationsCount by viewModel.unreadRecommendationsCount.collectAsStateWithLifecycle()
-    val unnotifiedRecommendations by viewModel.unnotifiedRecommendations.collectAsStateWithLifecycle()
-    val currentSuccess = uiState as? HomeUiState.Success
     val daySeed = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR).toLong() }
     val activeSeasonalEvent = remember { SeasonalEventsManager.getActiveEvent() }
     // Estado del backdrop del carrusel aislado en un holder: se lee dentro de
@@ -380,6 +391,7 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .bringIntoViewResponder(heroBringIntoViewResponder)
                                 .onFocusChanged { focusState ->
+                                    isHeroFocused = focusState.hasFocus
                                     if (focusState.hasFocus) {
                                         viewModel.setFocusedItem(null)
                                         coroutineScope.launch {
@@ -459,6 +471,11 @@ fun HomeScreen(
                     ) { section ->
                         MediaRow(
                             section = section,
+                            firstItemFocusRequester = if (section.kind == tv.medusa.app.domain.model.HomeSectionKind.USER_RECOMMENDATIONS) {
+                                recRowFocusRequester
+                            } else {
+                                null
+                            },
                             onItemClick = { item ->
                                 if (item.recommendationId != null && item.recommendationUnread) {
                                     viewModel.markRecommendationRead(item)
@@ -508,7 +525,18 @@ fun HomeScreen(
             ) {
                 TvTopBar(
                     selectedTab = TvNavTab.HOME,
-                    onNavigateHome = { viewModel.loadHomeFeed(forceRefresh = false) },
+                    onNavigateHome = {
+                        coroutineScope.launch {
+                            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                                listState.animateScrollToItem(0, 0)
+                            }
+                            delay(40)
+                            runCatching { heroActionFocusRequester.requestFocus() }
+                        }
+                        viewModel.loadHomeFeed(forceRefresh = false)
+                        viewModel.refreshContinueWatching()
+                        viewModel.refreshUserRecommendations()
+                    },
                     onOpenMedusa = onOpenMedusa,
                     onOpenFavorites = onOpenFavorites,
                     onOpenSearch = onOpenSearch,
@@ -522,8 +550,8 @@ fun HomeScreen(
                     homeFocusRequester = topBarHomeFocusRequester,
                     onDownNav = {
                         coroutineScope.launch {
-                            if (listState.firstVisibleItemIndex > 0) {
-                                listState.animateScrollToItem(0)
+                            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                                listState.animateScrollToItem(0, 0)
                             }
                             try {
                                 heroActionFocusRequester.requestFocus()
@@ -531,6 +559,7 @@ fun HomeScreen(
                         }
                     },
                     modifier = Modifier.onFocusChanged { focusState ->
+                        isTopBarFocused = focusState.hasFocus
                         if (focusState.hasFocus) {
                             viewModel.setFocusedItem(null)
                         }
@@ -558,6 +587,8 @@ fun HomeScreen(
                         val headerCount = 2 + if (hasDiscoverySource) 1 else 0
                         coroutineScope.launch {
                             listState.animateScrollToItem(headerCount + recSectionIndex)
+                            delay(60)
+                            runCatching { recRowFocusRequester.requestFocus() }
                         }
                     }
                 },

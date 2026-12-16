@@ -10,6 +10,7 @@ import tv.medusa.app.ui.theme.TvAccent
 import tv.medusa.app.ui.theme.TvChipDefaults
 import tv.medusa.app.ui.theme.TvCornerRadius
 import tv.medusa.app.ui.theme.TvSpacing
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,14 +26,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -58,10 +66,31 @@ fun GenreRow(
 ) {
     if (genres.isEmpty()) return
 
+    var isRowFocused by remember { mutableStateOf(false) }
+    var focusedIndex by remember { mutableIntStateOf(0) }
+    val rowListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val firstFocusRequester = remember { FocusRequester() }
+
+    BackHandler(
+        enabled = isRowFocused && (
+            rowListState.firstVisibleItemIndex > 0 ||
+                rowListState.firstVisibleItemScrollOffset > 0 ||
+                focusedIndex > 0
+            )
+    ) {
+        coroutineScope.launch {
+            rowListState.animateScrollToItem(0)
+            delay(40)
+            runCatching { firstFocusRequester.requestFocus() }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp)
+            .onFocusChanged { isRowFocused = it.hasFocus }
     ) {
         val isMonochrome = LocalIsMonochromeTheme.current
         val accentKey = LocalAccentColor.current
@@ -79,17 +108,21 @@ fun GenreRow(
         }
 
         LazyRow(
+            state = rowListState,
             contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(
+            itemsIndexed(
                 items = genres,
-                key = { it },
-                contentType = { "genre_chip" }
-            ) { genre ->
+                key = { _, it -> it },
+                contentType = { _, _ -> "genre_chip" }
+            ) { index, genre ->
                 GenreChip(
                     genreName = genre,
-                    onClick = { onSelectGenre(genre) }
+                    onClick = { onSelectGenre(genre) },
+                    modifier = Modifier
+                        .onFocusChanged { if (it.isFocused) focusedIndex = index }
+                        .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
                 )
             }
         }
@@ -100,7 +133,8 @@ fun GenreRow(
 @Composable
 private fun GenreChip(
     genreName: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isMonochrome = LocalIsMonochromeTheme.current
     val accentKey = LocalAccentColor.current
@@ -109,7 +143,7 @@ private fun GenreChip(
 
     Surface(
         onClick = onClick,
-        modifier = Modifier.handleTouchClick { onClick() },
+        modifier = modifier.handleTouchClick { onClick() },
         shape = ClickableSurfaceDefaults.shape(shape = TvChipDefaults.Shape),
         scale = TvChipDefaults.scale(),
         colors = TvChipDefaults.colors(

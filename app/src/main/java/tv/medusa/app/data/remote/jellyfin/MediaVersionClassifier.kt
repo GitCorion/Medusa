@@ -14,6 +14,16 @@ enum class VersionScope {
     OTHER
 }
 
+/** Disponibilidad real en el servidor de una versión concreta. */
+enum class VersionAvailability {
+    /** Ya descargada o en biblioteca en el servidor (arranque inmediato). */
+    READY_LOCAL,
+    /** Torrent vivo bajo demanda: se descargará al seleccionarlo. */
+    ON_DEMAND,
+    /** Sin estado local conocido (fuente AUTO o biblioteca directa sin TOD). */
+    UNKNOWN
+}
+
 data class ClassifiedMediaVersion(
     val mediaSource: JellyfinMediaSourceDto,
     val medusaVersion: MedusaVersionDto?,
@@ -23,7 +33,8 @@ data class ClassifiedMediaVersion(
     val sizeText: String?,
     val isCompatible: Boolean,
     val isAvailable: Boolean,
-    val isRecommended: Boolean
+    val isRecommended: Boolean,
+    val availability: VersionAvailability = VersionAvailability.UNKNOWN
 )
 
 /**
@@ -125,7 +136,13 @@ object MediaVersionClassifier {
                 supports4K = supports4K,
                 supportsDolbyVision = supportsDolbyVision
             )
-            val available = medusaMeta?.available ?: true
+            val availability = when {
+                scope == VersionScope.AUTO -> VersionAvailability.UNKNOWN
+                medusaMeta == null -> VersionAvailability.UNKNOWN
+                medusaMeta.available -> VersionAvailability.READY_LOCAL
+                else -> VersionAvailability.ON_DEMAND
+            }
+            val available = availability != VersionAvailability.ON_DEMAND
             val displayTitle = when (scope) {
                 VersionScope.AUTO -> medusaMeta?.label?.takeIf { it.isNotBlank() }
                     ?: source.name?.takeIf { it.isNotBlank() }
@@ -147,14 +164,22 @@ object MediaVersionClassifier {
                 sizeText = sizeText,
                 isCompatible = compatible,
                 isAvailable = available,
-                isRecommended = source.id == recommendedVersionId || medusaMeta?.recommended == true
+                isRecommended = source.id == recommendedVersionId || medusaMeta?.recommended == true,
+                availability = availability
             )
         }
 
         return classified.sortedWith(
             compareBy<ClassifiedMediaVersion>(
                 { scopeOrder(it.scope) },
-                { if (it.isCompatible) 0 else 1 }
+                { if (it.isCompatible) 0 else 1 },
+                {
+                    when (it.availability) {
+                        VersionAvailability.READY_LOCAL -> 0
+                        VersionAvailability.UNKNOWN -> 1
+                        VersionAvailability.ON_DEMAND -> 2
+                    }
+                }
             )
         )
     }

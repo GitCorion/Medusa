@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,7 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -319,6 +321,16 @@ private fun GenreAllGrid(
     }
 
     val gridState = rememberLazyGridState()
+    val coroutineScope = rememberCoroutineScope()
+    val firstGridFocusRequester = remember { FocusRequester() }
+
+    BackHandler(enabled = gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
+        coroutineScope.launch {
+            gridState.animateScrollToItem(0)
+            delay(40)
+            runCatching { firstGridFocusRequester.requestFocus() }
+        }
+    }
 
     LaunchedEffect(sortOption) {
         try { gridState.scrollToItem(0) } catch (_: Exception) {}
@@ -406,8 +418,12 @@ private fun GenreAllGrid(
                 }
             }
         } else {
-            gridItems(items = sortedItems, key = { it.id }, contentType = { "media_card" }) { item ->
-                MediaCard(item = item, onClick = { onDetailMedia(item.id) })
+            itemsIndexed(items = sortedItems, key = { _, item -> item.id }, contentType = { _, _ -> "media_card" }) { index, item ->
+                MediaCard(
+                    item = item,
+                    onClick = { onDetailMedia(item.id) },
+                    modifier = if (index == 0) Modifier.focusRequester(firstGridFocusRequester) else Modifier
+                )
             }
         }
     }

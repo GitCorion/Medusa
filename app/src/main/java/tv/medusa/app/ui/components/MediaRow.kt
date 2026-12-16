@@ -1,5 +1,6 @@
 package tv.medusa.app.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,16 +14,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -46,9 +54,29 @@ fun MediaRow(
     onItemClick: (MediaItem) -> Unit,
     onItemFocus: (MediaItem) -> Unit,
     onItemLongClick: ((MediaItem) -> Unit)? = null,
+    firstItemFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     var isRowFocused by remember { mutableStateOf(false) }
+    var focusedIndex by remember { mutableIntStateOf(0) }
+    val rowListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val internalFirstFocusRequester = remember { FocusRequester() }
+    val effectiveFirstFocusRequester = firstItemFocusRequester ?: internalFirstFocusRequester
+
+    BackHandler(
+        enabled = isRowFocused && (
+            rowListState.firstVisibleItemIndex > 0 ||
+                rowListState.firstVisibleItemScrollOffset > 0 ||
+                focusedIndex > 0
+            )
+    ) {
+        coroutineScope.launch {
+            rowListState.animateScrollToItem(0)
+            delay(40)
+            runCatching { effectiveFirstFocusRequester.requestFocus() }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -91,6 +119,7 @@ fun MediaRow(
                 section.title.contains("Coleccion", ignoreCase = true)
 
         LazyRow(
+            state = rowListState,
             contentPadding = PaddingValues(
                 start = TvSpacing.ScreenSafeHorizontal,
                 end = TvSpacing.ScreenSafeHorizontal,
@@ -124,7 +153,13 @@ fun MediaRow(
                 }
                 val view = androidx.compose.ui.platform.LocalView.current
                 val onClickLambda = remember(displayItem.id) { { currentOnItemClick(displayItem) } }
-                val onFocusLambda = remember(displayItem.id) { { currentOnItemFocus(displayItem) } }
+                val onFocusLambda = remember(displayItem.id, index) {
+                    {
+                        focusedIndex = index
+                        currentOnItemFocus(displayItem)
+                    }
+                }
+                val itemModifier = if (index == 0) Modifier.focusRequester(effectiveFirstFocusRequester) else Modifier
                 val onLongClickLambda: (() -> Unit)? = remember(displayItem.id, currentOnLongClick) {
                     if (currentOnLongClick != null) {
                         {
@@ -141,7 +176,8 @@ fun MediaRow(
                             onClick = onClickLambda,
                             onFocus = onFocusLambda,
                             onLongClick = onLongClickLambda,
-                            isRowFocused = isRowFocused
+                            isRowFocused = isRowFocused,
+                            modifier = itemModifier
                         )
                     }
                     isUserRecommendations -> {
@@ -150,7 +186,8 @@ fun MediaRow(
                             onClick = onClickLambda,
                             onFocus = onFocusLambda,
                             onLongClick = onLongClickLambda,
-                            isRowFocused = isRowFocused
+                            isRowFocused = isRowFocused,
+                            modifier = itemModifier
                         )
                     }
                     isRankedSection -> {
@@ -160,7 +197,8 @@ fun MediaRow(
                             onClick = onClickLambda,
                             onFocus = onFocusLambda,
                             onLongClick = onLongClickLambda,
-                            isRowFocused = isRowFocused
+                            isRowFocused = isRowFocused,
+                            modifier = itemModifier
                         )
                     }
                     isSagasSection -> {
@@ -169,7 +207,8 @@ fun MediaRow(
                             onClick = onClickLambda,
                             onFocus = onFocusLambda,
                             onLongClick = onLongClickLambda,
-                            isRowFocused = isRowFocused
+                            isRowFocused = isRowFocused,
+                            modifier = itemModifier
                         )
                     }
                     else -> {
@@ -178,7 +217,8 @@ fun MediaRow(
                             onClick = onClickLambda,
                             onFocus = onFocusLambda,
                             onLongClick = onLongClickLambda,
-                            isRowFocused = isRowFocused
+                            isRowFocused = isRowFocused,
+                            modifier = itemModifier
                         )
                     }
                 }

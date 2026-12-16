@@ -22,7 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,12 +33,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -381,6 +386,16 @@ private fun BrandAllGrid(
     val context = LocalContext.current
     val isTouchDevice = remember(context) { DeviceUtils.isTouchDevice(context) }
     val gridState = rememberLazyGridState()
+    val coroutineScope = rememberCoroutineScope()
+    val firstGridFocusRequester = remember { FocusRequester() }
+
+    BackHandler(enabled = gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
+        coroutineScope.launch {
+            gridState.animateScrollToItem(0)
+            delay(40)
+            runCatching { firstGridFocusRequester.requestFocus() }
+        }
+    }
 
     LaunchedEffect(state.allItems.size, state.hasMoreAll, state.isLoadingAll) {
         if (state.hasMoreAll && !state.isLoadingAll) {
@@ -486,8 +501,12 @@ private fun BrandAllGrid(
                 }
             }
         } else {
-            gridItems(items = sortedItems, key = { it.id }, contentType = { "media_card" }) { item ->
-                MediaCard(item = item, onClick = { onDetailMedia(item.id) })
+            itemsIndexed(items = sortedItems, key = { _, item -> item.id }, contentType = { _, _ -> "media_card" }) { index, item ->
+                MediaCard(
+                    item = item,
+                    onClick = { onDetailMedia(item.id) },
+                    modifier = if (index == 0) Modifier.focusRequester(firstGridFocusRequester) else Modifier
+                )
             }
             if (state.isLoadingAll) {
                 item(key = "brand_loading_more", span = { GridItemSpan(maxLineSpan) }) {

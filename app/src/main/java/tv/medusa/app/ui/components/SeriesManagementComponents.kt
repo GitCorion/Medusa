@@ -69,6 +69,7 @@ import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import tv.medusa.app.R
 import tv.medusa.app.data.remote.jellyfin.ClassifiedMediaVersion
+import tv.medusa.app.data.remote.jellyfin.VersionAvailability
 import tv.medusa.app.data.remote.jellyfin.VersionScope
 import tv.medusa.app.domain.model.EpisodeItem
 import tv.medusa.app.domain.model.SeasonItem
@@ -173,10 +174,27 @@ fun ClassifiedVersionList(
                     VersionScope.EPISODE -> Color(0xFF7DD3FC)
                     VersionScope.OTHER -> TvPalette.TextMuted
                 }
-                val secondaryInfo = listOfNotNull(
-                    item.technicalMeta?.takeIf { it.isNotBlank() },
-                    item.sizeText?.takeIf { it.isNotBlank() }
-                ).joinToString(" · ")
+                val rowTitle = if (item.scope == VersionScope.AUTO && item.medusaVersion?.label.isNullOrBlank()) {
+                    stringResource(R.string.version_auto_title)
+                } else {
+                    item.displayTitle
+                }
+                val readyText = stringResource(R.string.version_status_ready)
+                val onDemandText = stringResource(R.string.version_status_on_demand)
+                val availabilityNote = when {
+                    !item.isCompatible && item.availability == VersionAvailability.READY_LOCAL -> readyText
+                    !item.isCompatible && item.availability == VersionAvailability.ON_DEMAND -> onDemandText
+                    else -> null
+                }
+                val secondaryInfo = if (item.scope == VersionScope.AUTO && item.technicalMeta.isNullOrBlank() && item.sizeText.isNullOrBlank()) {
+                    stringResource(R.string.version_auto_subtitle)
+                } else {
+                    listOfNotNull(
+                        item.technicalMeta?.takeIf { it.isNotBlank() },
+                        item.sizeText?.takeIf { it.isNotBlank() },
+                        availabilityNote
+                    ).joinToString(" · ")
+                }
 
                 var isFocused by remember { mutableStateOf(false) }
 
@@ -227,7 +245,7 @@ fun ClassifiedVersionList(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = item.displayTitle,
+                                    text = rowTitle,
                                     color = if (isFocused) focusContent else TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -259,18 +277,28 @@ fun ClassifiedVersionList(
                                     textColor = if (isFocused) TextPrimary else scopeBadgeTextColor
                                 )
                             }
-                            if (!item.isCompatible) {
-                                TvPill(
-                                    text = "TRANSCODE",
-                                    containerColor = if (isFocused) Color(0xD9060912) else TvPalette.GlassRaised,
-                                    textColor = if (isFocused) TextPrimary else TvPalette.TextMuted
-                                )
-                            } else if (!item.isAvailable) {
-                                TvPill(
-                                    text = stringResource(R.string.version_unavailable),
-                                    containerColor = if (isFocused) Color(0xD9060912) else Color(0x33EF4444),
-                                    textColor = Color(0xFFFCA5A5)
-                                )
+                            when {
+                                !item.isCompatible -> {
+                                    TvPill(
+                                        text = stringResource(R.string.version_status_transcode),
+                                        containerColor = if (isFocused) Color(0xD9060912) else Color(0x2EF97316),
+                                        textColor = if (isFocused) TextPrimary else Color(0xFFFDBA74)
+                                    )
+                                }
+                                item.availability == VersionAvailability.READY_LOCAL -> {
+                                    TvPill(
+                                        text = readyText,
+                                        containerColor = if (isFocused) Color(0xD9060912) else Color(0x2910B981),
+                                        textColor = if (isFocused) TextPrimary else Color(0xFF6EE7B7)
+                                    )
+                                }
+                                item.availability == VersionAvailability.ON_DEMAND -> {
+                                    TvPill(
+                                        text = onDemandText,
+                                        containerColor = if (isFocused) Color(0xD9060912) else TvPalette.GlassRaised,
+                                        textColor = if (isFocused) TextPrimary else TvPalette.TextSecondaryCool
+                                    )
+                                }
                             }
                         }
                     }
