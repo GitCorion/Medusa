@@ -8,6 +8,13 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.3] - 2026-12-18
+
+### Corregido
+
+- **Activación del modo pausa editorial X-Ray (`PlayerScreen`)**:
+  - Eliminado el bloqueo que impedía mostrar `PlayerPauseOverlay` mientras los controles inferiores (`showOverlayControls`) estaban visibles al pausar desde el HUD; ahora oculta la barra inferior y muestra el modo pausa editorial tras `2,2 s` de inactividad en pausa.
+
 ## [2.9.2] - 2026-12-18
 
 ### Corregido
