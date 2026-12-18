@@ -8,6 +8,19 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.7.3] - 2026-12-18
+
+### Cambiado
+
+- **Más notas rápidas predefinidas al recomendar (`RecommendMediaDialog`, `strings.xml`)**:
+  - Ampliada la lista de chips de nota rápida de 4 a 10 opciones (`Sin nota`, `¡Imprescindible!`, `Te va a encantar`, `Para este finde`, `De tu estilo`, `¡Obra maestra!`, `Engancha muchísimo`, `Para ver juntos`, `Muy entretenida` y `Planazo de noche`).
+
+### Corregido
+
+- **Botón «Enviar» siempre visible en el diálogo de recomendar (`RecommendMediaDialog`)**:
+  - Limitada la altura del diálogo con `BoxWithConstraints` + `.imePadding()`, agrupando la lista de usuarios, los chips de nota rápida y el cuadro de texto en un único cuerpo scrollable (`LazyColumn` con `weight(1f, fill = false)`).
+  - Fijados la cabecera superior y el pie inferior con **Cancelar** y **Enviar** (con borde y contraste reforzado) para que no queden fuera de pantalla en TV ni en tablet al abrir el teclado.
+
 ## [2.7.2] - 2026-12-16
 
 ### Cambiado
