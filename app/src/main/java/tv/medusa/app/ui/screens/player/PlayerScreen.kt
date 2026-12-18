@@ -1398,14 +1398,14 @@ private fun PlayerContent(
         hasEverBeenReady,
         isBuffering,
         playbackEnded,
-        showOverlayControls,
         isScrubbing,
         activeModalTab,
         showResumeDialog,
         showNextEpisodeOverlay,
         isTodPreparing,
         playerErrorMessage,
-        pauseOverlayDismissed
+        pauseOverlayDismissed,
+        lastInteractionTrigger
     ) {
         if (isPlaying) {
             pauseOverlayDismissed = false
@@ -1413,10 +1413,10 @@ private fun PlayerContent(
             viewModel.clearPausePerson()
             return@LaunchedEffect
         }
+        if (showPauseOverlay) return@LaunchedEffect
         val eligible = hasEverBeenReady &&
             !isBuffering &&
             !playbackEnded &&
-            !showOverlayControls &&
             !isScrubbing &&
             activeModalTab == PlayerModalTab.NONE &&
             !showResumeDialog &&
@@ -1428,8 +1428,13 @@ private fun PlayerContent(
             showPauseOverlay = false
             return@LaunchedEffect
         }
-        delay(2_000L)
-        showPauseOverlay = true
+        // Esperar ~2 s desde la última interacción del mando estando en pausa;
+        // si los controles HUD seguían visibles, ocultarlos al mostrar el modo pausa editorial.
+        delay(2_200L)
+        if (!isPlaying && activeModalTab == PlayerModalTab.NONE && !isScrubbing && !playbackEnded) {
+            showOverlayControls = false
+            showPauseOverlay = true
+        }
     }
 
     LaunchedEffect(
