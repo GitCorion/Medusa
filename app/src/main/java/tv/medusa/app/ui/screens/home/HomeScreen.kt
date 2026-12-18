@@ -45,7 +45,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import tv.medusa.app.ui.components.CompactFocusedHeader
+import tv.medusa.app.ui.util.dpadVerticalFastScroll
+import tv.medusa.app.ui.util.rememberSampledAmbientColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
@@ -217,6 +221,7 @@ fun HomeScreen(
         // Global ambient backdrop crossfade (aislado en su propio composable)
         HomeGlobalBackdrop(
             focusedItemBackdrop = focusedItem?.backdropUrl,
+            focusedItemPoster = focusedItem?.posterUrl,
             defaultBackdrop = defaultHeroBackdrop,
             backdropState = backdropState,
             isBackdropEnabled = isBackdropEnabled
@@ -368,7 +373,9 @@ fun HomeScreen(
             is HomeUiState.Success -> {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .dpadVerticalFastScroll(listState)
                 ) {
                     item(key = "home_hero_banner", contentType = "hero_banner") {
                         @OptIn(ExperimentalFoundationApi::class)
@@ -568,6 +575,30 @@ fun HomeScreen(
             }
         }
 
+        val showCompactFocusedHeader by remember(listState) {
+            derivedStateOf {
+                !isTopBarVisible && (listState.firstVisibleItemIndex >= 1 || listState.firstVisibleItemScrollOffset >= 240)
+            }
+        }
+
+        AnimatedVisibility(
+            visible = currentSuccess != null && showCompactFocusedHeader && focusedItem != null && !isTopBarFocused,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { -it / 2 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 2 },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(9f)
+        ) {
+            CompactFocusedHeader(
+                item = focusedItem,
+                onPlayClick = { item -> onPlayMedia(item.id) },
+                onDetailClick = { item -> onDetailMedia(item.id) },
+                accentColor = accentColorKey,
+                buttonStyle = buttonStyleKey,
+                isMonochrome = isMonochrome
+            )
+        }
+
         if (currentSuccess != null && unnotifiedRecommendations.isNotEmpty()) {
             RecommendationNotificationDialog(
                 items = unnotifiedRecommendations,
@@ -612,6 +643,7 @@ private class HomeBackdropState {
 @Composable
 private fun HomeGlobalBackdrop(
     focusedItemBackdrop: String?,
+    focusedItemPoster: String? = null,
     defaultBackdrop: String?,
     backdropState: HomeBackdropState,
     isBackdropEnabled: Boolean = true
@@ -622,6 +654,12 @@ private fun HomeGlobalBackdrop(
     val focusedBackdrop = focusedItemBackdrop
         ?: backdropState.carouselBackdrop
         ?: defaultBackdrop
+
+    val ambientPosterUrl = if (focusedBackdrop.isNullOrBlank()) focusedItemPoster else null
+    val ambientColor = rememberSampledAmbientColor(
+        imageUrl = ambientPosterUrl,
+        fallbackColor = Color(0xFF07070B)
+    )
 
     val backdropBrush = remember {
         Brush.verticalGradient(
@@ -648,6 +686,21 @@ private fun HomeGlobalBackdrop(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(backdropBrush)
+            )
+        } else if (!ambientPosterUrl.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                ambientColor.copy(alpha = 0.72f),
+                                Color(0xFF07070B)
+                            ),
+                            center = Offset(x = 950f, y = 220f),
+                            radius = 1250f
+                        )
+                    )
             )
         }
     }

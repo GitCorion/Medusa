@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import tv.medusa.app.ui.util.dpadVerticalFastScroll
 import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -408,7 +409,9 @@ private fun SeasonalAllGrid(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(start = 48.dp, end = 48.dp, bottom = 48.dp),
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .dpadVerticalFastScroll(gridState)
     ) {
         item(key = "seasonal_heading_all", span = { GridItemSpan(maxLineSpan) }) {
             SeasonalHeading(state = state, eventAccent = eventAccent, isMonochrome = isMonochrome)
