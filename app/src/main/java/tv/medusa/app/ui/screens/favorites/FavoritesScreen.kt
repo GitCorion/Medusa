@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import tv.medusa.app.ui.util.PrefetchGridImages
 import tv.medusa.app.ui.util.dpadVerticalFastScroll
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -309,6 +310,20 @@ fun FavoritesScreen(
                             }
                         }
                     } else {
+                        val prefetchUrls = remember(sortedItems) {
+                            sortedItems.map { entry ->
+                                when (entry) {
+                                    is FavoriteGridItem.Media -> entry.item.posterUrl
+                                    is FavoriteGridItem.Person -> entry.person.profileUrl
+                                }
+                            }
+                        }
+                        PrefetchGridImages(
+                            gridState = gridState,
+                            imageUrls = prefetchUrls,
+                            headerItemCount = 1
+                        )
+
                         // Grid of favorites (Directly accessible without nested scrolling)
                         LazyVerticalGrid(
                             state = gridState,

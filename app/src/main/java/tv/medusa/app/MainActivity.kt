@@ -131,11 +131,16 @@ class MainActivity : ComponentActivity() {
             pendingPlayItemId = it
         }
 
+        val isLowResourceTv = tv.medusa.app.util.DeviceUtils.isLowResourceDevice(applicationContext)
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        val imageDispatcher = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(if (isLowResourceTv) 2 else 4)
         val imageLoader = coil.ImageLoader.Builder(applicationContext)
             .okHttpClient { NetworkClientFactory.okHttpClient }
+            .dispatcher(imageDispatcher)
+            .allowRgb565(isLowResourceTv)
             .memoryCache {
                 coil.memory.MemoryCache.Builder(applicationContext)
-                    .maxSizePercent(0.10)
+                    .maxSizePercent(if (isLowResourceTv) 0.08 else 0.14)
                     .build()
             }
             .diskCache {

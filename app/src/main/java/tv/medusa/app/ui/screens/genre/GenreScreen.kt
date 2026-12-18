@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import tv.medusa.app.ui.util.PrefetchGridImages
 import tv.medusa.app.ui.util.dpadVerticalFastScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -336,6 +337,9 @@ private fun GenreAllGrid(
     LaunchedEffect(sortOption) {
         try { gridState.scrollToItem(0) } catch (_: Exception) {}
     }
+
+    val prefetchUrls = remember(sortedItems) { sortedItems.map { it.posterUrl } }
+    PrefetchGridImages(gridState = gridState, imageUrls = prefetchUrls)
 
     LazyVerticalGrid(
         state = gridState,
