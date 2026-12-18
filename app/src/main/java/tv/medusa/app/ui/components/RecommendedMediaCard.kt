@@ -60,6 +60,7 @@ import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.theme.TvRatingBadge
 import tv.medusa.app.ui.util.adaptiveMarquee
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.util.tvMenuShortcut
 
 /**
  * Tarjeta horizontal 16:9 (300.dp) dedicada al carril 'Recomendado para ti'.
@@ -135,6 +136,7 @@ fun RecommendedMediaCard(
                 }
             }
             .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+            .tvMenuShortcut(onMenu = effectiveLongClick)
     ) {
         Box(
             modifier = Modifier

@@ -60,6 +60,7 @@ import tv.medusa.app.ui.theme.TvMotion
 import tv.medusa.app.ui.theme.TvRatingBadge
 import tv.medusa.app.ui.util.adaptiveMarquee
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.util.tvMenuShortcut
 
 /**
  * Tarjeta panorámica imponente (320x180 dp) para 'Sagas y Colecciones'.
@@ -133,6 +134,7 @@ fun LandscapeMediaCard(
                 if (it.isFocused) onFocus()
             }
             .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+            .tvMenuShortcut(onMenu = effectiveLongClick)
     ) {
         Box(
             modifier = Modifier.fillMaxSize()

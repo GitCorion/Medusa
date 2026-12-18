@@ -71,6 +71,7 @@ import tv.medusa.app.ui.theme.TvMotion
 import tv.medusa.app.ui.theme.TvRatingBadge
 import tv.medusa.app.ui.util.adaptiveMarquee
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.util.tvMenuShortcut
 
 /**
  * Tarjeta de póster vertical (2:3) para Android TV.
@@ -155,6 +156,7 @@ fun MediaCard(
                 }
             }
             .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+            .tvMenuShortcut(onMenu = effectiveLongClick)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()

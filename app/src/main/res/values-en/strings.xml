@@ -791,6 +791,8 @@
     <string name="detail_episode_options">Options</string>
     <string name="detail_episode_reset_progress">Reset progress</string>
     <string name="detail_episode_open_detail">View episode details</string>
+    <string name="detail_episode_prev">Previous episode</string>
+    <string name="detail_episode_next">Next episode</string>
     <string name="detail_episode_versions_title">Versions · %1$s</string>
     <string name="detail_episode_versions_loading">Loading episode versions…</string>
     <string name="detail_episode_versions_empty">No alternative versions available for this episode.</string>

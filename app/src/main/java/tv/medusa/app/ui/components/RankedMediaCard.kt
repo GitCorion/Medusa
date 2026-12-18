@@ -72,6 +72,7 @@ import tv.medusa.app.ui.theme.TvAccent
 import tv.medusa.app.ui.theme.TvRatingBadge
 import tv.medusa.app.ui.util.adaptiveMarquee
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.util.tvMenuShortcut
 
 /**
  * Tarjeta estilizada con número gigante para la fila 'Top 10 Today'.
@@ -160,6 +161,7 @@ fun RankedMediaCard(
                 }
             }
             .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+            .tvMenuShortcut(onMenu = effectiveLongClick)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()

@@ -65,6 +65,7 @@ import tv.medusa.app.ui.theme.AmberCinema
 import androidx.compose.foundation.layout.statusBarsPadding
 import tv.medusa.app.ui.util.adaptiveMarquee
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.util.tvMenuShortcut
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.CircularProgressIndicator
@@ -678,7 +679,12 @@ fun DetailScreen(
                                         focusContentColor = focusContent,
                                         focusRequester = playButtonFocusRequester,
                                         buttonStyle = state.buttonStyle,
-                                        modifier = Modifier.onGloballyPositioned { isPlayButtonAttached = true },
+                                        modifier = Modifier
+                                            .onGloballyPositioned { isPlayButtonAttached = true }
+                                            .tvMenuShortcut(
+                                                enabled = !isTvSeries && state.availableVersions.size > 1,
+                                                onMenu = { showVersionsDialog = true }
+                                            ),
                                         onClick = {
                                             if (!canPlaySeries) {
                                                 Toast.makeText(
@@ -850,7 +856,8 @@ fun DetailScreen(
                                                     .handleTouchClick(
                                                         onLongClick = { contextMenuSeason = season },
                                                         onClick = { viewModel.selectSeason(season.id) }
-                                                    ),
+                                                    )
+                                                    .tvMenuShortcut(onMenu = { contextMenuSeason = season }),
                                                 scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
                                                 contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
                                                 colors = tv.medusa.app.ui.theme.TvChipDefaults.buttonColors(
@@ -1218,7 +1225,10 @@ fun DetailScreen(
                             viewModel.selectVersion(mediaSourceId)
                             showVersionsDialog = false
                         },
-                        onClose = { showVersionsDialog = false }
+                        onClose = { showVersionsDialog = false },
+                        title = entity.title,
+                        backdropUrl = state.backdropUrl,
+                        overview = entity.overview
                     )
                 }
 
@@ -1250,12 +1260,14 @@ fun DetailScreen(
                         focusContent = focusContent,
                         onTogglePlayed = { viewModel.toggleSeasonPlayed(latestSeason.id) },
                         onSelectSeason = { viewModel.selectSeason(latestSeason.id) },
-                        onDismiss = { contextMenuSeason = null }
+                        onDismiss = { contextMenuSeason = null },
+                        backdropUrl = state.backdropUrl
                     )
                 }
 
                 contextMenuEpisode?.let { ep ->
-                    val latestEp = state.episodes.firstOrNull { it.id == ep.id } ?: ep
+                    val currentIdx = state.episodes.indexOfFirst { it.id == ep.id }
+                    val latestEp = if (currentIdx >= 0) state.episodes[currentIdx] else ep
                     EpisodeActionDialog(
                         episode = latestEp,
                         focusColor = focusColor,
@@ -1277,7 +1289,18 @@ fun DetailScreen(
                         onTogglePlayed = { viewModel.toggleEpisodePlayed(latestEp) },
                         onResetProgress = { viewModel.clearEpisodeProgress(latestEp) },
                         onOpenDetail = { onNavigateToDetail(latestEp.id) },
-                        onDismiss = { contextMenuEpisode = null }
+                        onDismiss = { contextMenuEpisode = null },
+                        seriesBackdropUrl = state.backdropUrl,
+                        canNavigatePrev = currentIdx > 0,
+                        canNavigateNext = currentIdx >= 0 && currentIdx < state.episodes.lastIndex,
+                        onNavigateEpisode = if (currentIdx >= 0) {
+                            { delta ->
+                                val target = state.episodes.getOrNull(currentIdx + delta)
+                                if (target != null) {
+                                    contextMenuEpisode = target
+                                }
+                            }
+                        } else null
                     )
                 }
 
@@ -1298,7 +1321,8 @@ fun DetailScreen(
                             lastPlayedEpisodeId = modal.episode.id
                             onPlay(modal.episode.id, mediaSourceId)
                         },
-                        onClose = { viewModel.dismissEpisodeVersions() }
+                        onClose = { viewModel.dismissEpisodeVersions() },
+                        seriesBackdropUrl = state.backdropUrl
                     )
                 }
             }

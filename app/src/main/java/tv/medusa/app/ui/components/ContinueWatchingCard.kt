@@ -70,6 +70,7 @@ import tv.medusa.app.ui.theme.TvMotion
 import tv.medusa.app.ui.theme.TvRatingBadge
 import tv.medusa.app.ui.util.adaptiveMarquee
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.util.tvMenuShortcut
 
 /**
  * Tarjeta panorámica 16:9 (280.dp) específica para la fila 'Continuar Viendo'.
@@ -159,6 +160,7 @@ fun ContinueWatchingCard(
                 }
             }
             .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+            .tvMenuShortcut(onMenu = effectiveLongClick)
     ) {
         Box(
             modifier = Modifier

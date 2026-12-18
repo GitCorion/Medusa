@@ -47,6 +47,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.util.tvMenuShortcut
 import coil.compose.AsyncImage
 import tv.medusa.app.R
 import tv.medusa.app.domain.model.EpisodeItem
@@ -94,6 +95,7 @@ fun EpisodeCard(
         ),
         modifier = modifier
             .handleTouchClick(onLongClick = onLongClick, onClick = onClick)
+            .tvMenuShortcut(onMenu = onLongClick)
             .width(230.dp)
             .zIndex(if (isFocused) 10f else 0f)
             .onFocusChanged {

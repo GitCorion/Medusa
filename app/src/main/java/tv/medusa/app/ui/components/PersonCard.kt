@@ -67,6 +67,7 @@ import tv.medusa.app.ui.theme.TvMotion
 import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.util.adaptiveMarquee
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.util.tvMenuShortcut
 
 /**
  * Tarjeta vertical (2:3) para personas (reparto, dirección, favoritos).
@@ -140,6 +141,7 @@ fun PersonCard(
                 if (it.isFocused) onFocus()
             }
             .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+            .tvMenuShortcut(onMenu = effectiveLongClick)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
@@ -298,6 +300,7 @@ fun PersonCastCard(
                 if (it.isFocused) onFocus()
             }
             .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+            .tvMenuShortcut(onMenu = effectiveLongClick)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -497,6 +500,7 @@ fun PersonCompactCard(
                 if (it.isFocused) onFocus()
             }
             .handleTouchClick(onLongClick = effectiveLongClick, onClick = safeOnClick)
+            .tvMenuShortcut(onMenu = effectiveLongClick)
     ) {
         Row(
             modifier = Modifier

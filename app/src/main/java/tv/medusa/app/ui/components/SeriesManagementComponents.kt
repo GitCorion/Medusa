@@ -1,16 +1,15 @@
 package tv.medusa.app.ui.components
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,16 +19,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -45,27 +48,23 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import tv.medusa.app.R
 import tv.medusa.app.data.remote.jellyfin.ClassifiedMediaVersion
@@ -73,18 +72,16 @@ import tv.medusa.app.data.remote.jellyfin.VersionAvailability
 import tv.medusa.app.data.remote.jellyfin.VersionScope
 import tv.medusa.app.domain.model.EpisodeItem
 import tv.medusa.app.domain.model.SeasonItem
-import tv.medusa.app.ui.theme.AbyssVoid
-import tv.medusa.app.ui.theme.BorderSubtle
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
+import tv.medusa.app.ui.theme.TvChipDefaults
 import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.theme.TvPill
-import tv.medusa.app.ui.theme.adaptiveDialogWidth
 import tv.medusa.app.ui.util.handleTouchClick
 
 /**
  * Lista agrupada y uniforme de versiones clasificadas (`Auto`, `Pack`, `Capítulo`, `Otras`)
- * compartida entre el modal de detalle de episodio y el selector del reproductor.
+ * compartida entre el selector de detalle de episodio y el reproductor.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -203,7 +200,7 @@ fun ClassifiedVersionList(
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                     scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isSelected) focusColor.copy(alpha = 0.14f) else Color.Transparent,
+                        containerColor = if (isSelected) focusColor.copy(alpha = 0.14f) else TvPalette.GlassSubtle.copy(alpha = 0.55f),
                         contentColor = TextPrimary,
                         focusedContainerColor = focusColor,
                         focusedContentColor = focusContent
@@ -310,8 +307,9 @@ fun ClassifiedVersionList(
 }
 
 /**
- * Menú contextual de episodio para gestión rápida desde la ficha de la serie:
- * reproducir, reanudar, elegir versión (Pack vs Capítulo), marcar visto o reiniciar progreso.
+ * Escena contextual de episodio para gestión rápida desde la ficha de la serie:
+ * reproducir, reanudar, elegir versión manual (Pack vs Capítulo), marcar visto,
+ * reiniciar progreso y navegar entre episodios adyacentes sin cerrar el overlay.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -325,67 +323,105 @@ fun EpisodeActionDialog(
     onTogglePlayed: () -> Unit,
     onResetProgress: () -> Unit,
     onOpenDetail: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    seriesBackdropUrl: String? = null,
+    canNavigatePrev: Boolean = false,
+    canNavigateNext: Boolean = false,
+    onNavigateEpisode: ((Int) -> Unit)? = null
 ) {
     val firstFocusRequester = remember { FocusRequester() }
-    val dialogOpenedTime = remember(episode.id) { android.os.SystemClock.uptimeMillis() }
     LaunchedEffect(episode.id) {
-        delay(80)
+        delay(60)
         runCatching { firstFocusRequester.requestFocus() }
     }
 
-    BackHandler { onDismiss() }
-
     val hasProgress = episode.playbackPositionTicks > 0L
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xCC06080E))
-                .onPreviewKeyEvent { ev ->
-                    val native = ev.nativeKeyEvent
-                    if (ev.type == KeyEventType.KeyUp && (ev.key == Key.Back || ev.key == Key.Escape)) {
-                        onDismiss()
-                        return@onPreviewKeyEvent true
+    TvCinematicSceneOverlay(
+        onDismiss = onDismiss,
+        backdropUrl = episode.imageUrl ?: seriesBackdropUrl,
+        suppressInitialSelectRelease = true,
+        actionsWidth = 400.dp,
+        onPreviewKey = { keyEvent ->
+            val native = keyEvent.nativeKeyEvent
+            if (native.action == AndroidKeyEvent.ACTION_DOWN && onNavigateEpisode != null) {
+                when (native.keyCode) {
+                    AndroidKeyEvent.KEYCODE_CHANNEL_UP,
+                    AndroidKeyEvent.KEYCODE_MEDIA_NEXT -> {
+                        if (canNavigateNext) {
+                            onNavigateEpisode(1)
+                            true
+                        } else false
                     }
-                    val isSelect = native.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                        native.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
-                        native.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ||
-                        native.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A
-                    if (isSelect && native.downTime <= dialogOpenedTime) {
-                        return@onPreviewKeyEvent true
+                    AndroidKeyEvent.KEYCODE_CHANNEL_DOWN,
+                    AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                        if (canNavigatePrev) {
+                            onNavigateEpisode(-1)
+                            true
+                        } else false
                     }
-                    false
+                    else -> false
                 }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { onDismiss() },
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .adaptiveDialogWidth(500.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(AbyssVoid.copy(alpha = 0.96f))
-                    .border(BorderStroke(0.5.dp, BorderSubtle), RoundedCornerShape(18.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {}
-                    .padding(24.dp)
+            } else {
+                false
+            }
+        },
+        leftContent = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
             ) {
+                Box(
+                    modifier = Modifier
+                        .width(230.dp)
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(TvPalette.SurfaceCard),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!episode.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = episode.imageUrl,
+                            contentDescription = episode.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Tv,
+                            contentDescription = null,
+                            tint = Color(0x66FFFFFF),
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+
+                    if (!episode.isPlayed && hasProgress) {
+                        val durationTicks = episode.runTimeTicks?.takeIf { it > 0L }
+                            ?: episode.durationMinutes?.let { it.toLong() * 600_000_000L }
+                        val progressFraction = if (durationTicks != null && durationTicks > 0L) {
+                            (episode.playbackPositionTicks.toFloat() / durationTicks.toFloat()).coerceIn(0.05f, 0.98f)
+                        } else 0.40f
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .background(Color(0x88000000))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progressFraction)
+                                    .fillMaxHeight()
+                                    .background(focusColor)
+                            )
+                        }
+                    }
+                }
+
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -399,7 +435,7 @@ fun EpisodeActionDialog(
                         episode.formattedDuration?.let { duration ->
                             Text(
                                 text = duration,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = TextSecondary
                             )
                         }
@@ -411,105 +447,194 @@ fun EpisodeActionDialog(
                             )
                         }
                     }
+
                     Text(
                         text = episode.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 32.sp
+                        ),
                         color = TextPrimary,
-                        fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    episode.overview?.trim()?.takeIf { it.isNotBlank() }?.let { synopsis ->
-                        Text(
-                            text = synopsis,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            lineHeight = 18.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
+                }
+            }
 
-                    EpisodeActionRowButton(
-                        label = if (hasProgress) stringResource(R.string.context_menu_resume) else stringResource(R.string.context_menu_play),
-                        icon = Icons.Rounded.PlayArrow,
+            episode.overview?.trim()?.takeIf { it.isNotBlank() }?.let { synopsis ->
+                Spacer(modifier = Modifier.height(6.dp))
+                TvSceneScrollableSynopsis(
+                    text = synopsis,
+                    rightFocusRequester = firstFocusRequester,
+                    focusColor = focusColor,
+                    modifier = Modifier.heightIn(max = 190.dp)
+                )
+            }
+        },
+        rightContent = {
+            if (onNavigateEpisode != null && (canNavigatePrev || canNavigateNext)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    EpisodeNavChip(
+                        label = stringResource(R.string.detail_episode_prev),
+                        icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        iconFirst = true,
+                        enabled = canNavigatePrev,
                         focusColor = focusColor,
                         focusContent = focusContent,
-                        onClick = {
-                            onDismiss()
-                            onPlay()
-                        },
-                        modifier = Modifier.focusRequester(firstFocusRequester)
+                        onClick = { onNavigateEpisode(-1) },
+                        modifier = Modifier.weight(1f)
                     )
-
-                    if (hasProgress) {
-                        EpisodeActionRowButton(
-                            label = stringResource(R.string.context_menu_play_from_start),
-                            icon = Icons.Rounded.Replay,
-                            focusColor = focusColor,
-                            focusContent = focusContent,
-                            onClick = {
-                                onDismiss()
-                                onPlayFromBeginning()
-                            }
-                        )
-                    }
-
-                    EpisodeActionRowButton(
-                        label = stringResource(R.string.detail_episode_choose_version),
-                        icon = Icons.Rounded.Layers,
+                    EpisodeNavChip(
+                        label = stringResource(R.string.detail_episode_next),
+                        icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        iconFirst = false,
+                        enabled = canNavigateNext,
                         focusColor = focusColor,
                         focusContent = focusContent,
-                        onClick = {
-                            onDismiss()
-                            onChooseVersion()
-                        }
+                        onClick = { onNavigateEpisode(1) },
+                        modifier = Modifier.weight(1f)
                     )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
 
-                    EpisodeActionRowButton(
-                        label = if (episode.isPlayed) stringResource(R.string.context_menu_mark_unwatched) else stringResource(R.string.context_menu_mark_watched),
-                        icon = if (episode.isPlayed) Icons.Rounded.VisibilityOff else Icons.Rounded.Check,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TvSceneActionRow(
+                    label = if (hasProgress) stringResource(R.string.context_menu_resume) else stringResource(R.string.context_menu_play),
+                    icon = Icons.Rounded.PlayArrow,
+                    focusColor = focusColor,
+                    focusContent = focusContent,
+                    onClick = {
+                        onDismiss()
+                        onPlay()
+                    },
+                    modifier = Modifier.focusRequester(firstFocusRequester)
+                )
+
+                if (hasProgress) {
+                    TvSceneActionRow(
+                        label = stringResource(R.string.context_menu_play_from_start),
+                        icon = Icons.Rounded.Replay,
                         focusColor = focusColor,
                         focusContent = focusContent,
                         onClick = {
                             onDismiss()
-                            onTogglePlayed()
-                        }
-                    )
-
-                    if (hasProgress && !episode.isPlayed) {
-                        EpisodeActionRowButton(
-                            label = stringResource(R.string.detail_episode_reset_progress),
-                            icon = Icons.Rounded.RestartAlt,
-                            focusColor = focusColor,
-                            focusContent = focusContent,
-                            onClick = {
-                                onDismiss()
-                                onResetProgress()
-                            }
-                        )
-                    }
-
-                    EpisodeActionRowButton(
-                        label = stringResource(R.string.detail_episode_open_detail),
-                        icon = Icons.Rounded.Info,
-                        focusColor = focusColor,
-                        focusContent = focusContent,
-                        onClick = {
-                            onDismiss()
-                            onOpenDetail()
+                            onPlayFromBeginning()
                         }
                     )
                 }
+
+                TvSceneActionRow(
+                    label = stringResource(R.string.detail_episode_choose_version),
+                    icon = Icons.Rounded.Layers,
+                    focusColor = focusColor,
+                    focusContent = focusContent,
+                    onClick = {
+                        onDismiss()
+                        onChooseVersion()
+                    }
+                )
+
+                TvSceneActionRow(
+                    label = if (episode.isPlayed) stringResource(R.string.context_menu_mark_unwatched) else stringResource(R.string.context_menu_mark_watched),
+                    icon = if (episode.isPlayed) Icons.Rounded.VisibilityOff else Icons.Rounded.Check,
+                    focusColor = focusColor,
+                    focusContent = focusContent,
+                    onClick = {
+                        onDismiss()
+                        onTogglePlayed()
+                    }
+                )
+
+                if (hasProgress && !episode.isPlayed) {
+                    TvSceneActionRow(
+                        label = stringResource(R.string.detail_episode_reset_progress),
+                        icon = Icons.Rounded.RestartAlt,
+                        focusColor = focusColor,
+                        focusContent = focusContent,
+                        onClick = {
+                            onDismiss()
+                            onResetProgress()
+                        }
+                    )
+                }
+
+                TvSceneActionRow(
+                    label = stringResource(R.string.detail_episode_open_detail),
+                    icon = Icons.Rounded.Info,
+                    focusColor = focusColor,
+                    focusContent = focusContent,
+                    onClick = {
+                        onDismiss()
+                        onOpenDetail()
+                    }
+                )
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun EpisodeNavChip(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconFirst: Boolean,
+    enabled: Boolean,
+    focusColor: Color,
+    focusContent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = TvChipDefaults.buttonColors(
+            isSelected = false,
+            isMonochrome = focusColor == TextPrimary,
+            focusColor = focusColor,
+            focusContent = focusContent
+        ),
+        border = TvChipDefaults.buttonBorder(),
+        shape = ButtonDefaults.shape(TvChipDefaults.Shape),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        scale = TvChipDefaults.buttonScale(),
+        modifier = modifier
+            .height(TvChipDefaults.Height)
+            .handleTouchClick(enabled = enabled, onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (iconFirst) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+            Text(
+                text = label,
+                style = TvChipDefaults.textStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!iconFirst) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
             }
         }
     }
 }
 
 /**
- * Menú contextual de temporada abierto con pulsación larga sobre un chip de temporada:
- * permite marcarla completa como vista / no vista o mostrar sus capítulos.
+ * Escena contextual de temporada abierta con pulsación larga o tecla MENU sobre un chip
+ * de temporada: permite marcarla completa como vista / no vista o mostrar sus capítulos.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -520,179 +645,80 @@ fun SeasonActionDialog(
     focusContent: Color,
     onTogglePlayed: () -> Unit,
     onSelectSeason: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    backdropUrl: String? = null
 ) {
     val firstFocusRequester = remember { FocusRequester() }
-    val dialogOpenedTime = remember(season.id) { android.os.SystemClock.uptimeMillis() }
     LaunchedEffect(season.id) {
-        delay(80)
+        delay(60)
         runCatching { firstFocusRequester.requestFocus() }
     }
 
-    BackHandler { onDismiss() }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xCC06080E))
-                .onPreviewKeyEvent { ev ->
-                    val native = ev.nativeKeyEvent
-                    if (ev.type == KeyEventType.KeyUp && (ev.key == Key.Back || ev.key == Key.Escape)) {
-                        onDismiss()
-                        return@onPreviewKeyEvent true
-                    }
-                    val isSelect = native.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                        native.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
-                        native.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ||
-                        native.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A
-                    if (isSelect && native.downTime <= dialogOpenedTime) {
-                        return@onPreviewKeyEvent true
-                    }
-                    false
-                }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { onDismiss() },
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .adaptiveDialogWidth(440.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(AbyssVoid.copy(alpha = 0.96f))
-                    .border(BorderStroke(0.5.dp, BorderSubtle), RoundedCornerShape(18.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {}
-                    .padding(24.dp)
+    TvCinematicSceneOverlay(
+        onDismiss = onDismiss,
+        backdropUrl = backdropUrl,
+        suppressInitialSelectRelease = true,
+        actionsWidth = 380.dp,
+        leftContent = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = season.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (season.isPlayed) {
-                            TvPill(
-                                text = stringResource(R.string.detail_season_watched),
-                                containerColor = Color(0x2E34D399),
-                                textColor = Color(0xFF34D399)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    EpisodeActionRowButton(
-                        label = if (season.isPlayed) {
-                            stringResource(R.string.detail_season_mark_unwatched)
-                        } else {
-                            stringResource(R.string.detail_season_mark_watched)
-                        },
-                        icon = if (season.isPlayed) Icons.Rounded.VisibilityOff else Icons.Rounded.Check,
-                        focusColor = focusColor,
-                        focusContent = focusContent,
-                        onClick = {
-                            onDismiss()
-                            onTogglePlayed()
-                        },
-                        modifier = Modifier.focusRequester(firstFocusRequester)
+                if (season.isPlayed) {
+                    TvPill(
+                        text = stringResource(R.string.detail_season_watched),
+                        containerColor = Color(0x2E34D399),
+                        textColor = Color(0xFF34D399)
                     )
-
-                    if (!isCurrentSeason) {
-                        EpisodeActionRowButton(
-                            label = stringResource(R.string.detail_season_view_episodes),
-                            icon = Icons.Rounded.PlayArrow,
-                            focusColor = focusColor,
-                            focusContent = focusContent,
-                            onClick = {
-                                onDismiss()
-                                onSelectSeason()
-                            }
-                        )
-                    }
                 }
+                Text(
+                    text = season.name,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        rightContent = {
+            TvSceneActionRow(
+                label = if (season.isPlayed) {
+                    stringResource(R.string.detail_season_mark_unwatched)
+                } else {
+                    stringResource(R.string.detail_season_mark_watched)
+                },
+                icon = if (season.isPlayed) Icons.Rounded.VisibilityOff else Icons.Rounded.Check,
+                focusColor = focusColor,
+                focusContent = focusContent,
+                onClick = {
+                    onDismiss()
+                    onTogglePlayed()
+                },
+                modifier = Modifier.focusRequester(firstFocusRequester)
+            )
+
+            if (!isCurrentSeason) {
+                TvSceneActionRow(
+                    label = stringResource(R.string.detail_season_view_episodes),
+                    icon = Icons.Rounded.PlayArrow,
+                    focusColor = focusColor,
+                    focusContent = focusContent,
+                    onClick = {
+                        onDismiss()
+                        onSelectSeason()
+                    }
+                )
             }
         }
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun EpisodeActionRowButton(
-    label: String,
-    icon: ImageVector,
-    focusColor: Color,
-    focusContent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = TextPrimary,
-            focusedContainerColor = focusColor,
-            focusedContentColor = focusContent
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border.None,
-            focusedBorder = Border.None
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .handleTouchClick { onClick() }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = label,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    )
 }
 
 /**
- * Modal de selección de versiones para un episodio concreto de la serie,
+ * Selector escénico de versiones para un episodio concreto de la serie,
  * mostrando packs de temporada y capítulos individuales claramente diferenciados.
  */
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun EpisodeVersionsModal(
     episode: EpisodeItem,
@@ -703,10 +729,15 @@ fun EpisodeVersionsModal(
     focusColor: Color,
     focusContent: Color,
     onSelectAndPlay: (String) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    seriesBackdropUrl: String? = null
 ) {
     VersionsModalDialog(
         title = stringResource(R.string.detail_episode_versions_title, episode.displayCode),
+        subtitle = episode.name,
+        overview = episode.overview,
+        thumbnailUrl = episode.imageUrl,
+        backdropUrl = episode.imageUrl ?: seriesBackdropUrl,
         versions = versions,
         selectedVersionId = selectedVersionId,
         focusColor = focusColor,
@@ -721,9 +752,9 @@ fun EpisodeVersionsModal(
 }
 
 /**
- * Modal centrado para elegir versión de una película o ficha individual desde DetailScreen.
+ * Selector escénico integrado para elegir versión manual de una película o ficha individual
+ * desde DetailScreen cuando hay múltiples versiones disponibles.
  */
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun MediaVersionsModal(
     versions: List<ClassifiedMediaVersion>,
@@ -731,10 +762,17 @@ fun MediaVersionsModal(
     focusColor: Color,
     focusContent: Color,
     onSelectVersion: (String) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    title: String? = null,
+    backdropUrl: String? = null,
+    overview: String? = null
 ) {
     VersionsModalDialog(
         title = stringResource(R.string.detail_versions_label),
+        subtitle = title,
+        overview = overview,
+        thumbnailUrl = null,
+        backdropUrl = backdropUrl,
         versions = versions,
         selectedVersionId = selectedVersionId,
         focusColor = focusColor,
@@ -749,6 +787,10 @@ fun MediaVersionsModal(
 @Composable
 private fun VersionsModalDialog(
     title: String,
+    subtitle: String?,
+    overview: String?,
+    thumbnailUrl: String?,
+    backdropUrl: String?,
     versions: List<ClassifiedMediaVersion>,
     selectedVersionId: String?,
     focusColor: Color,
@@ -760,127 +802,119 @@ private fun VersionsModalDialog(
     loadingText: String = "",
     emptyText: String = ""
 ) {
-    BackHandler { onClose() }
-
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.74f))
-                .onPreviewKeyEvent { ev ->
-                    if (ev.type == KeyEventType.KeyDown && (ev.key == Key.Back || ev.key == Key.Escape)) {
-                        onClose()
-                        true
-                    } else false
-                }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { onClose() },
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .adaptiveDialogWidth(640.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xF6090D18))
-                    .border(0.5.dp, Color(0x16FFFFFF), RoundedCornerShape(24.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {}
-                    .padding(28.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+    TvCinematicSceneOverlay(
+        onDismiss = onClose,
+        backdropUrl = backdropUrl,
+        suppressInitialSelectRelease = false,
+        actionsWidth = 500.dp,
+        leftContent = {
+            if (!thumbnailUrl.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .width(240.dp)
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(TvPalette.SurfaceCard)
                 ) {
+                    AsyncImage(
+                        model = thumbnailUrl,
+                        contentDescription = subtitle ?: title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Layers,
+                    contentDescription = null,
+                    tint = focusColor,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = focusColor
+                )
+                if (!isLoading && versions.isNotEmpty()) {
+                    TvPill(
+                        text = pluralStringResource(R.plurals.torrent_options_count, versions.size, versions.size),
+                        containerColor = TvPalette.GlassIdle,
+                        textColor = TvPalette.TextSoft
+                    )
+                }
+            }
+
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 32.sp
+                    ),
+                    color = TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            overview?.trim()?.takeIf { it.isNotBlank() }?.let { cleanOverview ->
+                Text(
+                    text = cleanOverview,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                    color = TvPalette.TextMuted,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        rightContent = {
+            when {
+                isLoading -> {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Layers,
-                                contentDescription = null,
-                                tint = focusColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = title,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        if (!isLoading && versions.isNotEmpty()) {
-                            Text(
-                                text = pluralStringResource(R.plurals.torrent_options_count, versions.size, versions.size),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = TvPalette.TextSecondaryCool
-                            )
-                        }
+                        CircularProgressIndicator(
+                            color = focusColor,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = loadingText,
+                            color = TextSecondary,
+                            fontSize = 14.sp
+                        )
                     }
-
-                    when {
-                        isLoading -> {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 24.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(
-                                    color = focusColor,
-                                    strokeWidth = 3.dp,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = loadingText,
-                                    color = TextSecondary,
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                        !errorMessage.isNullOrBlank() || versions.isEmpty() -> {
-                            Text(
-                                text = errorMessage ?: emptyText,
-                                color = TextSecondary,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(vertical = 12.dp)
-                            )
-                        }
-                        else -> {
-                            ClassifiedVersionList(
-                                versions = versions,
-                                currentMediaSourceId = selectedVersionId,
-                                focusColor = focusColor,
-                                focusContent = focusContent,
-                                onSelectVersion = onSelectVersion,
-                                modifier = Modifier.heightIn(max = 360.dp)
-                            )
-                        }
-                    }
+                }
+                !errorMessage.isNullOrBlank() || versions.isEmpty() -> {
+                    Text(
+                        text = errorMessage ?: emptyText,
+                        color = TextSecondary,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                }
+                else -> {
+                    ClassifiedVersionList(
+                        versions = versions,
+                        currentMediaSourceId = selectedVersionId,
+                        focusColor = focusColor,
+                        focusContent = focusContent,
+                        onSelectVersion = onSelectVersion,
+                        modifier = Modifier.heightIn(max = 460.dp)
+                    )
                 }
             }
         }
-    }
+    )
 }
