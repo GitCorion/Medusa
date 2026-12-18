@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -3250,131 +3251,136 @@ private fun PlayerCustomModalSheet(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
-            .clickable { onClose() }
+            .background(
+                Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.00f to tv.medusa.app.ui.theme.AbyssVoid.copy(alpha = 0.94f),
+                        0.45f to tv.medusa.app.ui.theme.AbyssVoid.copy(alpha = 0.78f),
+                        0.80f to tv.medusa.app.ui.theme.AbyssVoid.copy(alpha = 0.34f),
+                        1.00f to Color.Transparent
+                    )
+                )
+            )
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.00f to Color.Transparent,
+                        0.40f to tv.medusa.app.ui.theme.AbyssVoid.copy(alpha = 0.25f),
+                        1.00f to tv.medusa.app.ui.theme.AbyssVoid.copy(alpha = 0.92f)
+                    )
+                )
+            )
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null
+            ) { onClose() }
             .onPreviewKeyEvent { keyEvent ->
                 if (keyEvent.type == KeyEventType.KeyDown && (keyEvent.key == Key.Back || keyEvent.key == Key.Escape)) {
                     onClose()
                     true
                 } else false
             },
-        contentAlignment = Alignment.CenterEnd
+        contentAlignment = Alignment.BottomStart
     ) {
-        Surface(
+        val currentAudioTrack = audioTracks.firstOrNull { it.isSelected }
+        val currentSubTrack = subtitleTracks.firstOrNull { it.isSelected }
+        val titleFlag = when (activeTab) {
+            PlayerModalTab.AUDIO -> currentAudioTrack?.flagEmoji
+            PlayerModalTab.SUBTITLES -> currentSubTrack?.flagEmoji
+            else -> null
+        }
+        val titleIcon = when (activeTab) {
+            PlayerModalTab.AUDIO -> Icons.Default.Audiotrack
+            PlayerModalTab.SUBTITLES -> if (currentSubTrack != null) Icons.Default.Subtitles else Icons.Default.SubtitlesOff
+            PlayerModalTab.VERSIONS -> Icons.Default.Layers
+            PlayerModalTab.SETTINGS -> Icons.Default.Tune
+            PlayerModalTab.NONE -> Icons.Default.Settings
+        }
+        val titleText = when (activeTab) {
+            PlayerModalTab.AUDIO -> stringResource(R.string.player_tab_audio)
+            PlayerModalTab.SUBTITLES -> stringResource(R.string.player_tab_subtitles)
+            PlayerModalTab.VERSIONS -> stringResource(R.string.player_tab_versions)
+            PlayerModalTab.SETTINGS -> stringResource(R.string.player_tab_settings)
+            PlayerModalTab.NONE -> ""
+        }
+        val isTwoColumnTab = activeTab == PlayerModalTab.AUDIO || activeTab == PlayerModalTab.SUBTITLES
+
+        Column(
             modifier = Modifier
-                .fillMaxHeight()
-                .width(440.dp)
-                .clickable(enabled = false) {}
-                .onPreviewKeyEvent { keyEvent ->
-                    if (keyEvent.type == KeyEventType.KeyDown && (keyEvent.key == Key.Back || keyEvent.key == Key.Escape)) {
-                        onClose()
-                        true
-                    } else false
-                }
-                .onKeyEvent { keyEvent ->
-                    if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.DirectionLeft) {
-                        onClose()
-                        true
-                    } else false
-                }
-                .border(
-                    1.dp,
-                    if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassRaised else focusColor.copy(alpha = 0.25f),
-                    RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
-                ),
-            shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-            colors = NonInteractiveSurfaceDefaults.colors(
-                containerColor = Color(0xF6090D18)
-            )
+                .width(if (isTwoColumnTab) 800.dp else 480.dp)
+                .heightIn(max = 520.dp)
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null
+                ) {}
+                .padding(start = 48.dp, end = 36.dp, top = 24.dp, bottom = 44.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+            // Header integrado sobre el gradiente (cero caja cerrada / cero borde)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Modal Title Header
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val currentAudioTrack = audioTracks.firstOrNull { it.isSelected }
-                        val currentSubTrack = subtitleTracks.firstOrNull { it.isSelected }
-                        val titleFlag = when (activeTab) {
-                            PlayerModalTab.AUDIO -> currentAudioTrack?.flagEmoji
-                            PlayerModalTab.SUBTITLES -> currentSubTrack?.flagEmoji
-                            else -> null
-                        }
-                        val titleIcon = when (activeTab) {
-                            PlayerModalTab.AUDIO -> Icons.Default.Audiotrack
-                            PlayerModalTab.SUBTITLES -> if (currentSubTrack != null) Icons.Default.Subtitles else Icons.Default.SubtitlesOff
-                            PlayerModalTab.VERSIONS -> Icons.Default.Layers
-                            PlayerModalTab.SETTINGS -> Icons.Default.Tune
-                            PlayerModalTab.NONE -> Icons.Default.Settings
-                        }
-                        val titleText = when (activeTab) {
-                            PlayerModalTab.AUDIO -> stringResource(R.string.player_tab_audio)
-                            PlayerModalTab.SUBTITLES -> stringResource(R.string.player_tab_subtitles)
-                            PlayerModalTab.VERSIONS -> stringResource(R.string.player_tab_versions)
-                            PlayerModalTab.SETTINGS -> stringResource(R.string.player_tab_settings)
-                            PlayerModalTab.NONE -> ""
-                        }
-
-                        if (!titleFlag.isNullOrBlank() && buttonStyle != BUTTON_STYLE_TEXT_ONLY) {
-                            Text(
-                                text = titleFlag,
-                                fontSize = 22.sp,
-                                modifier = Modifier.monochromeFilter(isMonochrome)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = titleIcon,
-                                contentDescription = null,
-                                tint = if (isMonochrome) TextPrimary else focusColor,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                    if (!titleFlag.isNullOrBlank() && buttonStyle != BUTTON_STYLE_TEXT_ONLY) {
                         Text(
-                            text = titleText,
-                            color = TextPrimary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
+                            text = titleFlag,
+                            fontSize = 22.sp,
+                            modifier = Modifier.monochromeFilter(isMonochrome)
                         )
-                    }
-
-                    Button(
-                        onClick = onClose,
-                        modifier = Modifier
-                            .handleTouchClick { onClose() }
-                            .size(34.dp),
-                        colors = ButtonDefaults.colors(
-                            containerColor = tv.medusa.app.ui.theme.TvPalette.GlassIdle,
-                            contentColor = TextPrimary,
-                            focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
-                            focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
-                        )
-                    ) {
+                    } else {
                         Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.common_close),
-                            modifier = Modifier.size(16.dp)
+                            imageVector = titleIcon,
+                            contentDescription = null,
+                            tint = if (isMonochrome) TextPrimary else focusColor,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
+                    Text(
+                        text = titleText,
+                        color = TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
 
-                // Modal Content Body
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Button(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .handleTouchClick { onClose() }
+                        .size(34.dp),
+                    colors = ButtonDefaults.colors(
+                        containerColor = tv.medusa.app.ui.theme.TvPalette.GlassIdle,
+                        contentColor = TextPrimary,
+                        focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
+                        focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+                    )
                 ) {
-                    when (activeTab) {
-                        PlayerModalTab.AUDIO -> {
-                            // 1. Pistas de audio
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.common_close),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            when (activeTab) {
+                PlayerModalTab.AUDIO -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(max = 380.dp)
+                        ) {
                             item {
                                 Text(
                                     text = stringResource(R.string.player_audio_tracks),
@@ -3384,7 +3390,6 @@ private fun PlayerCustomModalSheet(
                                     modifier = Modifier.padding(bottom = 2.dp)
                                 )
                             }
-
                             if (audioTracks.isEmpty()) {
                                 item {
                                     Text(
@@ -3416,10 +3421,15 @@ private fun PlayerCustomModalSheet(
                                     )
                                 }
                             }
+                        }
 
-                            // 2. Modo Nocturno / DRC (Clean Toggle Card)
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .width(340.dp)
+                                .heightIn(max = 380.dp)
+                        ) {
                             item {
-                                Spacer(modifier = Modifier.height(10.dp))
                                 val isNightModeActive = nightModeAudio > 0
                                 TvToggleOptionRow(
                                     title = stringResource(R.string.player_night_mode),
@@ -3437,9 +3447,7 @@ private fun PlayerCustomModalSheet(
                                 )
                             }
 
-                            // 3. Amplificador de Volumen / Diálogos con deslizante real interactivo (0 a 20 dB)
                             item {
-                                Spacer(modifier = Modifier.height(10.dp))
                                 TvAudioVolumeSliderRow(
                                     title = stringResource(R.string.player_volume_boost),
                                     currentDb = audioVolumeBoostDb,
@@ -3453,9 +3461,7 @@ private fun PlayerCustomModalSheet(
                                 )
                             }
 
-                            // 4. Salida de audio / Decodificación Local PCM vs Passthrough HDMI
                             item {
-                                Spacer(modifier = Modifier.height(10.dp))
                                 TvSegmentedControlRow(
                                     title = stringResource(R.string.player_audio_passthrough),
                                     subtitle = stringResource(R.string.player_audio_passthrough_desc),
@@ -3483,8 +3489,21 @@ private fun PlayerCustomModalSheet(
                                 )
                             }
                         }
+                    }
+                }
 
-                        PlayerModalTab.SUBTITLES -> {
+                PlayerModalTab.SUBTITLES -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(max = 380.dp)
+                        ) {
                             item {
                                 val isSubDisabled = subtitleTracks.none { it.isSelected }
                                 TrackOptionItem(
@@ -3523,10 +3542,15 @@ private fun PlayerCustomModalSheet(
                                     }
                                 )
                             }
+                        }
 
-                            // Tamaño de subtítulos (Segmented Option Card)
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .width(340.dp)
+                                .heightIn(max = 380.dp)
+                        ) {
                             item {
-                                Spacer(modifier = Modifier.height(6.dp))
                                 TvSegmentedControlRow(
                                     title = stringResource(R.string.player_subtitle_size),
                                     icon = Icons.Default.Subtitles,
@@ -3547,9 +3571,7 @@ private fun PlayerCustomModalSheet(
                                 )
                             }
 
-                            // Fondo de contraste (Segmented Option Card)
                             item {
-                                Spacer(modifier = Modifier.height(2.dp))
                                 TvSegmentedControlRow(
                                     title = stringResource(R.string.player_subtitle_contrast),
                                     buttonStyle = buttonStyle,
@@ -3565,124 +3587,133 @@ private fun PlayerCustomModalSheet(
                                 )
                             }
                         }
+                    }
+                }
 
-                        PlayerModalTab.VERSIONS -> {
-                            item {
-                                Text(
-                                    text = stringResource(R.string.player_version_choose),
-                                    color = tv.medusa.app.ui.theme.TvPalette.TextMuted,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 2.dp)
-                                )
-                            }
-
-                            if (versions.isEmpty()) {
-                                item {
-                                    Text(
-                                        text = stringResource(R.string.player_no_versions),
-                                        color = Color.Gray,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            } else {
-                                itemsIndexed(
-                                    items = versions,
-                                    key = { index, version -> "version_${version.id}_$index" },
-                                    contentType = { _, _ -> "version_item" }
-                                ) { index, version ->
-                                    val label = version.name?.takeIf { it.isNotBlank() }
-                                        ?: stringResource(R.string.player_version_default, index + 1)
-                                    val container = version.container?.uppercase()?.takeIf { it.isNotBlank() }
-                                    val displayLabel = if (container != null) "$label   $container" else label
-                                    TrackOptionItem(
-                                        label = displayLabel,
-                                        isSelected = version.id == currentMediaSourceId ||
-                                            (currentMediaSourceId.isBlank() && version.name == currentVersionName),
-                                        icon = Icons.Default.Layers,
-                                        buttonStyle = buttonStyle,
-                                        isMonochrome = isMonochrome,
-                                        focusColor = focusColor,
-                                        focusContent = focusContent,
-                                        focusRequester = if (index == 0) firstItemFocusRequester else null,
-                                        onClick = {
-                                            onSelectVersion(version.id)
-                                            onClose()
-                                        }
-                                    )
-                                }
-                            }
+                PlayerModalTab.VERSIONS -> {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp)
+                    ) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.player_version_choose),
+                                color = tv.medusa.app.ui.theme.TvPalette.TextMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
                         }
 
-                        PlayerModalTab.SETTINGS -> {
-                            // Velocidad de reproducción (Segmented Option Card)
+                        if (versions.isEmpty()) {
                             item {
-                                TvSegmentedControlRow(
-                                    title = stringResource(R.string.player_playback_speed),
-                                    icon = Icons.Default.Tune,
+                                Text(
+                                    text = stringResource(R.string.player_no_versions),
+                                    color = Color.Gray,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        } else {
+                            itemsIndexed(
+                                items = versions,
+                                key = { index, version -> "version_${version.id}_$index" },
+                                contentType = { _, _ -> "version_item" }
+                            ) { index, version ->
+                                val label = version.name?.takeIf { it.isNotBlank() }
+                                    ?: stringResource(R.string.player_version_default, index + 1)
+                                val container = version.container?.uppercase()?.takeIf { it.isNotBlank() }
+                                val displayLabel = if (container != null) "$label   $container" else label
+                                TrackOptionItem(
+                                    label = displayLabel,
+                                    isSelected = version.id == currentMediaSourceId ||
+                                        (currentMediaSourceId.isBlank() && version.name == currentVersionName),
+                                    icon = Icons.Default.Layers,
                                     buttonStyle = buttonStyle,
-                                    options = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f),
-                                    selectedOption = currentSpeed,
-                                    optionLabel = { spd ->
-                                        if (spd == 1.0f) "1.0×" else "${spd}×"
-                                    },
-                                    onOptionSelected = { onSelectSpeed(it) },
                                     isMonochrome = isMonochrome,
                                     focusColor = focusColor,
                                     focusContent = focusContent,
-                                    firstFocusRequester = firstItemFocusRequester
-                                )
-                            }
-
-                            // Modo de pantalla / Aspect Ratio (Segmented Option Card)
-                            item {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                TvSegmentedControlRow(
-                                    title = stringResource(R.string.player_aspect_ratio),
-                                    buttonStyle = buttonStyle,
-                                    options = listOf(
-                                        AspectRatioFrameLayout.RESIZE_MODE_FIT,
-                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-                                        AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                    ),
-                                    selectedOption = currentResizeMode,
-                                    optionLabel = { mode ->
-                                        when (mode) {
-                                            AspectRatioFrameLayout.RESIZE_MODE_FIT -> stringResource(R.string.player_aspect_fit)
-                                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> stringResource(R.string.player_aspect_zoom)
-                                            else -> stringResource(R.string.player_aspect_fill)
-                                        }
-                                    },
-                                    onOptionSelected = { onSelectResizeMode(it) },
-                                    isMonochrome = isMonochrome,
-                                    focusColor = focusColor,
-                                    focusContent = focusContent
-                                )
-                            }
-
-                            // Sincronización de fotogramas AFR (Segmented Option Card)
-                            item {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                TvSegmentedControlRow(
-                                    title = stringResource(R.string.player_afr_title),
-                                    subtitle = null,
-                                    buttonStyle = buttonStyle,
-                                    options = listOf(false, true),
-                                    selectedOption = autoFrameRateEnabled,
-                                    optionLabel = { afr ->
-                                        if (afr) stringResource(R.string.player_afr_enabled) else stringResource(R.string.player_afr_disabled)
-                                    },
-                                    onOptionSelected = { onToggleAutoFrameRate(it) },
-                                    isMonochrome = isMonochrome,
-                                    focusColor = focusColor,
-                                    focusContent = focusContent
+                                    focusRequester = if (index == 0) firstItemFocusRequester else null,
+                                    onClick = {
+                                        onSelectVersion(version.id)
+                                        onClose()
+                                    }
                                 )
                             }
                         }
-
-                        PlayerModalTab.NONE -> {}
                     }
                 }
+
+                PlayerModalTab.SETTINGS -> {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp)
+                    ) {
+                        item {
+                            TvSegmentedControlRow(
+                                title = stringResource(R.string.player_playback_speed),
+                                icon = Icons.Default.Tune,
+                                buttonStyle = buttonStyle,
+                                options = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f),
+                                selectedOption = currentSpeed,
+                                optionLabel = { spd ->
+                                    if (spd == 1.0f) "1.0×" else "${spd}×"
+                                },
+                                onOptionSelected = { onSelectSpeed(it) },
+                                isMonochrome = isMonochrome,
+                                focusColor = focusColor,
+                                focusContent = focusContent,
+                                firstFocusRequester = firstItemFocusRequester
+                            )
+                        }
+
+                        item {
+                            TvSegmentedControlRow(
+                                title = stringResource(R.string.player_aspect_ratio),
+                                buttonStyle = buttonStyle,
+                                options = listOf(
+                                    AspectRatioFrameLayout.RESIZE_MODE_FIT,
+                                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+                                    AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                ),
+                                selectedOption = currentResizeMode,
+                                optionLabel = { mode ->
+                                    when (mode) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FIT -> stringResource(R.string.player_aspect_fit)
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> stringResource(R.string.player_aspect_zoom)
+                                        else -> stringResource(R.string.player_aspect_fill)
+                                    }
+                                },
+                                onOptionSelected = { onSelectResizeMode(it) },
+                                isMonochrome = isMonochrome,
+                                focusColor = focusColor,
+                                focusContent = focusContent
+                            )
+                        }
+
+                        item {
+                            TvSegmentedControlRow(
+                                title = stringResource(R.string.player_afr_title),
+                                subtitle = null,
+                                buttonStyle = buttonStyle,
+                                options = listOf(false, true),
+                                selectedOption = autoFrameRateEnabled,
+                                optionLabel = { afr ->
+                                    if (afr) stringResource(R.string.player_afr_enabled) else stringResource(R.string.player_afr_disabled)
+                                },
+                                onOptionSelected = { onToggleAutoFrameRate(it) },
+                                isMonochrome = isMonochrome,
+                                focusColor = focusColor,
+                                focusContent = focusContent
+                            )
+                        }
+                    }
+                }
+
+                PlayerModalTab.NONE -> {}
             }
         }
     }
