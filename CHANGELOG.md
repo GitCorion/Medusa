@@ -8,6 +8,27 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.0] - 2026-12-18
+
+### Añadido
+
+- **Sinopsis con scroll automático (`AutoScrollingSynopsis`, `DetailScreen`)**:
+  - Desplazamiento vertical suave automático cuando la sinopsis supera 5 líneas (`120.dp`), con pausa inicial/final, máscara alfa en bordes y respeto por `MotionPrefs.reduceMotion`.
+- **Modo pausa editorial estilo X-Ray y aviso AFR (`PlayerPauseOverlay`, `DisplayModeOverlay`, `AutoFrameRateManager`)**:
+  - Tras 2 s de pausa con los controles ocultos, muestra ClearLogo o título, episodio, sinopsis, reloj en vivo, acceso rápido a **Reanudar** y fila de reparto con ficha in-situ sin interrumpir la sesión del reproductor.
+  - Aviso compacto en esquina (`DisplayModeOverlay`) durante 4,5 s cuando el modo Auto Frame Rate conmuta la tasa de refresco y resolución del televisor.
+- **Control anti-maratón (*¿Sigues viendo?*) y navegador post-reproducción (`PlayerViewModel`, `PlayerScreen`)**:
+  - Tras 2 episodios avanzados automáticamente sin interacción del mando, el reproductor detiene la cuenta atrás y pide confirmación antes de iniciar la descarga/reproducción del siguiente título (protección TOD).
+  - La tarjeta post-reproducción permite explorar recomendaciones alternativas con `◀ / ▶`, cancelando la cuenta atrás automática al navegar.
+- **Capítulos de Jellyfin en reproductor (`PlayerChapters`, `ChaptersSidePanel`)**:
+  - Soporte completo para `Chapters` de Jellyfin con marcas en la barra de progreso, nombre del capítulo activo al hacer scrub y panel lateral abierto para saltar de escena.
+- **Cabecera contextual de scroll, tinte ambiental de póster y scroll rápido D-Pad (`CompactFocusedHeader`, `PosterAmbientColorSampler`, `DpadFastScrollModifier`)**:
+  - Al bajar del HeroBanner en Inicio, se muestra una cabecera contextual sin caja ni bordes con logo/título y metadatos del ítem enfocado.
+  - Tinte radial de color dominante muestreado a `72×72` con caché LRU cuando un elemento no dispone de backdrop panorámico (0 % blur).
+  - Aceleración estable de repetición vertical `UP/DOWN` en grids y listados largos para televisores Android TV.
+- **Salvapantallas ambiental OLED (`AmbientModeHost`, `SettingsScreen`)**:
+  - Galería rotativa tras 5 minutos sin actividad (nunca durante reproducción), con desplazamiento sutil anti-quemado y conmutador configurable en **Ajustes → Interfaz**.
+
 ## [2.8.0] - 2026-12-18
 
 ### Cambiado
