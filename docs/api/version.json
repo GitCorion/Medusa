@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000215,
-  "versionName": "2.9.2",
+  "versionCode": 1000216,
+  "versionName": "2.9.3",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Navegación limpia al hacer scroll en Inicio y estabilidad de foco D-Pad (`HomeScreen`, `MediaRow`, `GenreRow`, `BrandTileRow`)**:\n  - Eliminada la cabecera flotante `CompactFocusedHeader` que aparecía arriba con botones inaccesibles al desplazarse por las filas en TV.\n  - Corregido `focusRestorer` en filas horizontales usando restauración nativa sin *fallback* sobre ítems potencialmente reciclados fuera de pantalla.\n- **Salvapantallas OLED y controles del reproductor (`AmbientModeHost`, `UserPreferencesRepository`, `PlayerScreen`)**:\n  - El salvapantallas ambiental OLED pasa a ser opcional (desactivado por defecto en **Ajustes → Interfaz**) y consume la pulsación al despertar para no activar elementos debajo.\n  - Contenida la tecla `ARRIBA` dentro de la ficha de actor en modo pausa y ocultado el botón `[X]` de los overlays del reproductor en TV (conservado solo en táctil).\n\n### Mejorado\n\n- **Ergonomía de foco D-Pad y conservación de scroll en Inicio (`MediaRow`, `GenreRow`, `BrandTileRow`, `TvTopBar`, `SettingsScreen`, `HomeScreen`)**:\n  - Añadido `focusRestorer` en carriles horizontales, barra superior (`TvTopBar`) y rail lateral de Ajustes para recordar el último elemento enfocado al entrar y salir de cada sección.\n  - Conservado el estado de scroll horizontal (`LazyListState`) por sección en `HomeScreen` para no perder la posición al reciclar filas tras desplazarse en vertical.\n- **Optimización de memoria y precarga de imágenes (`MainActivity`, `ImagePrefetcher`)**:\n  - Ajustado `ImageLoader` de Coil con `allowRgb565` automático en dispositivos TV de bajos recursos (`DeviceUtils.isLowResourceDevice`), caché en memoria adaptativa (`8 %` / `14 %`) y paralelismo acotado (`2` / `4`).\n  - Añadido prefetch *look-ahead* de carátulas fuera de pantalla (`PrefetchRowImages` y `PrefetchGridImages`) en Inicio y catálogos (`GenreScreen`, `BrandScreen`, `SeasonalScreen`, `FavoritesScreen`).",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.2/Medusa.apk",
-  "apkSha256": "7fa76d6515df0574c7e1378c72e86a25b4b1b4c0da10f9dfedcebf33690f3719",
+  "releaseNotes": "### Corregido\n\n- **Activación del modo pausa editorial X-Ray (`PlayerScreen`)**:\n  - Eliminado el bloqueo que impedía mostrar `PlayerPauseOverlay` mientras los controles inferiores (`showOverlayControls`) estaban visibles al pausar desde el HUD; ahora oculta la barra inferior y muestra el modo pausa editorial tras `2,2 s` de inactividad en pausa.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.3/Medusa.apk",
+  "apkSha256": "d93429e7e8e85ad157ecca27e9e7a31e0cd1c36e268bddf8f004e00a9b131f29",
   "signatures": []
 }
