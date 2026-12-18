@@ -264,6 +264,8 @@ class PlayerViewModel @Inject constructor(
     private var currentPlayableBackdropUrl: String? = null
 
     companion object {
+        const val BINGE_GUARD_THRESHOLD = 2
+
         @Volatile
         private var pendingStopJob: kotlinx.coroutines.Job? = null
 
@@ -277,6 +279,19 @@ class PlayerViewModel @Inject constructor(
                 kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { job.join() }
             }
         }
+    }
+
+    private val _consecutiveUnattendedAutoPlays = MutableStateFlow(0)
+    val requiresBingeConfirmation: StateFlow<Boolean> = _consecutiveUnattendedAutoPlays
+        .map { it >= BINGE_GUARD_THRESHOLD }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun recordUnattendedAutoPlay() {
+        _consecutiveUnattendedAutoPlays.value += 1
+    }
+
+    fun resetBingeGuard() {
+        _consecutiveUnattendedAutoPlays.value = 0
     }
 
     fun cancelTorrentPreparation() {

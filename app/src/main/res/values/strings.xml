@@ -867,5 +867,9 @@
     <string name="player_pause_back_to_cast">Volver al reparto</string>
     <string name="player_pause_loading_person">Cargando ficha…</string>
     <string name="player_pause_in_library">En tu biblioteca (%1$d)</string>
+    <string name="player_still_watching_title">¿Sigues viendo?</string>
+    <string name="player_still_watching_subtitle">Confirma para continuar con la reproducción automática.</string>
+    <string name="player_still_watching_continue">Sí, continuar</string>
+    <string name="player_still_watching_stop">Detener</string>
 
 </resources>

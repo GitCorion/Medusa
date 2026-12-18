@@ -90,6 +90,8 @@ import androidx.compose.material.icons.filled.SubtitlesOff
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.SettingsInputHdmi
 import androidx.compose.foundation.lazy.items
 import tv.medusa.app.util.AudioEnhancementManager
@@ -499,6 +501,7 @@ private fun PlayerContent(
     val autoPlayNextEpisodeEnabled by viewModel.autoPlayNextEpisodeEnabled.collectAsStateWithLifecycle()
     val autoPlayNextMovieEnabled by viewModel.autoPlayNextMovieEnabled.collectAsStateWithLifecycle()
     val fatalPlaybackError by viewModel.fatalPlaybackError.collectAsStateWithLifecycle()
+    val requiresBingeConfirmation by viewModel.requiresBingeConfirmation.collectAsStateWithLifecycle()
     val torrentOverlayState by viewModel.torrentOverlayState.collectAsStateWithLifecycle()
     val isTodPreparing = torrentOverlayState != null &&
             torrentOverlayState?.state != "ERROR" &&
@@ -528,9 +531,11 @@ private fun PlayerContent(
     var showDisplayModeOverlay by remember { mutableStateOf(false) }
     var pauseOverlayDismissed by remember { mutableStateOf(false) }
     var showPauseOverlay by remember { mutableStateOf(false) }
+    var isBingeGuardPromptActive by remember { mutableStateOf(false) }
 
     fun notifyInteraction() {
         lastInteractionTrigger = System.currentTimeMillis()
+        viewModel.resetBingeGuard()
     }
 
     // Skip banners: intro, resumen, avance y créditos (TheIntroDB / MediaSegments)
@@ -1617,10 +1622,16 @@ private fun PlayerContent(
     val latestOnBack by rememberUpdatedState(onBack)
     val latestOnPlayNextEpisode by rememberUpdatedState(onPlayNextEpisode)
 
-    fun playNext(ep: NextEpisodeInfo) {
+    fun playNext(ep: NextEpisodeInfo, isAutomatic: Boolean = false) {
         if (nextEpisodeTriggered) return
         nextEpisodeTriggered = true
         showNextEpisodeOverlay = false
+        isBingeGuardPromptActive = false
+        if (isAutomatic) {
+            viewModel.recordUnattendedAutoPlay()
+        } else {
+            viewModel.resetBingeGuard()
+        }
         latestOnPlayNextEpisode(ep)
     }
 
@@ -1722,7 +1733,11 @@ private fun PlayerContent(
             showOverlayControls = false
             showNextEpisodeOverlay = true
             val allowAutoPlay = if (next.isMovie) autoPlayNextMovieEnabled else autoPlayNextEpisodeEnabled
-            if (allowAutoPlay) {
+            if (allowAutoPlay && requiresBingeConfirmation) {
+                isBingeGuardPromptActive = true
+                nextEpisodeCountdown = -1
+            } else if (allowAutoPlay) {
+                isBingeGuardPromptActive = false
                 for (sec in 10 downTo 1) {
                     if (!isActive || !showNextEpisodeOverlay || nextEpisodeTriggered) break
                     nextEpisodeCountdown = sec
@@ -1730,12 +1745,13 @@ private fun PlayerContent(
                 }
                 if (isActive && showNextEpisodeOverlay && !nextEpisodeTriggered) {
                     nextEpisodeCountdown = 0
-                    playNext(next)
+                    playNext(next, isAutomatic = true)
                 } else if (isActive && !nextEpisodeTriggered) {
                     // Si la sugerencia se canceló/descartó al finalizar -> auto-salir
                     latestOnBack()
                 }
             } else {
+                isBingeGuardPromptActive = false
                 nextEpisodeCountdown = -1
             }
         } else {
@@ -1838,8 +1854,11 @@ private fun PlayerContent(
                     } else if (pos >= marker.hideAtMs) {
                         if (showNextEpisodeOverlay) {
                             val allowAutoPlay = if (next.isMovie) autoPlayNextMovieEnabled else autoPlayNextEpisodeEnabled
-                            if (allowAutoPlay) {
-                                playNext(next)
+                            if (allowAutoPlay && requiresBingeConfirmation) {
+                                isBingeGuardPromptActive = true
+                                nextEpisodeCountdown = -1
+                            } else if (allowAutoPlay) {
+                                playNext(next, isAutomatic = true)
                             }
                         }
                     } else {
@@ -2796,14 +2815,17 @@ private fun PlayerContent(
                     nextEpisode = ep,
                     recommendedList = recommendedList,
                     countdown = nextEpisodeCountdown,
+                    isBingeGuardPrompt = isBingeGuardPromptActive,
                     isMonochrome = isMonochrome,
                     focusColor = focusColor,
                     focusContent = focusContent,
                     onPlayNow = { targetItem ->
-                        playNext(targetItem)
+                        viewModel.resetBingeGuard()
+                        playNext(targetItem, isAutomatic = false)
                     },
                     onDismiss = {
                         creditsSkippedOrDismissed = true
+                        isBingeGuardPromptActive = false
                         showNextEpisodeOverlay = false
                         if (playbackEnded) {
                             latestOnBack()
@@ -2912,6 +2934,7 @@ private fun PostCreditsBoard(
     nextEpisode: NextEpisodeInfo,
     recommendedList: List<NextEpisodeInfo>,
     countdown: Int,
+    isBingeGuardPrompt: Boolean = false,
     isMonochrome: Boolean = false,
     focusColor: Color = TextPrimary,
     focusContent: Color = tv.medusa.app.ui.theme.TvPalette.FocusInk,
@@ -2919,6 +2942,19 @@ private fun PostCreditsBoard(
     onDismiss: () -> Unit
 ) {
     val playFocusRequester = remember { FocusRequester() }
+    val allRecommendations = remember(nextEpisode, recommendedList) {
+        buildList {
+            add(nextEpisode)
+            recommendedList.forEach { rec ->
+                if (rec.itemId != nextEpisode.itemId) add(rec)
+            }
+        }
+    }
+    var selectedRecIndex by remember(nextEpisode.itemId) { mutableIntStateOf(0) }
+    var userBrowsedRecs by remember(nextEpisode.itemId) { mutableStateOf(false) }
+    val displayedItem = allRecommendations.getOrElse(selectedRecIndex) { nextEpisode }
+    val effectiveCountdown = if (userBrowsedRecs || isBingeGuardPrompt) -1 else countdown
+
     LaunchedEffect(Unit) {
         delay(120L)
         runCatching { playFocusRequester.requestFocus() }
@@ -2934,7 +2970,7 @@ private fun PostCreditsBoard(
         // Hero Main Recommendation Card (Top-Right)
         Box(
             modifier = Modifier
-                .width(420.dp)
+                .width(440.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xF00D0F1D))
                 .border(1.5.dp, if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassDivider else focusColor.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
@@ -2948,8 +2984,9 @@ private fun PostCreditsBoard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     val headerTitle = when {
-                        countdown > 0 -> stringResource(R.string.player_next_in, countdown)
-                        nextEpisode.isMovie -> stringResource(R.string.player_next_movie)
+                        isBingeGuardPrompt -> stringResource(R.string.player_still_watching_title).uppercase()
+                        effectiveCountdown > 0 -> stringResource(R.string.player_next_in, effectiveCountdown)
+                        displayedItem.isMovie -> stringResource(R.string.player_next_movie)
                         else -> stringResource(R.string.player_next_episode)
                     }
 
@@ -2958,9 +2995,70 @@ private fun PostCreditsBoard(
                         color = if (isMonochrome) TextPrimary else focusColor,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp
+                        letterSpacing = 1.2.sp,
+                        modifier = Modifier.weight(1f)
                     )
-                    if (countdown > 0) {
+
+                    if (allRecommendations.size > 1) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                onClick = {
+                                    userBrowsedRecs = true
+                                    selectedRecIndex = if (selectedRecIndex <= 0) allRecommendations.lastIndex else selectedRecIndex - 1
+                                },
+                                shape = ClickableSurfaceDefaults.shape(CircleShape),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised,
+                                    focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
+                                    contentColor = TextPrimary,
+                                    focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .size(18.dp)
+                                )
+                            }
+                            Text(
+                                text = "${selectedRecIndex + 1}/${allRecommendations.size}",
+                                color = tv.medusa.app.ui.theme.TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Surface(
+                                onClick = {
+                                    userBrowsedRecs = true
+                                    selectedRecIndex = (selectedRecIndex + 1) % allRecommendations.size
+                                },
+                                shape = ClickableSurfaceDefaults.shape(CircleShape),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised,
+                                    focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
+                                    contentColor = TextPrimary,
+                                    focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (effectiveCountdown > 0) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -2970,7 +3068,7 @@ private fun PostCreditsBoard(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "$countdown",
+                                text = "$effectiveCountdown",
                                 color = TextPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
@@ -2984,7 +3082,7 @@ private fun PostCreditsBoard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    val imageUrl = nextEpisode.backdropUrl ?: nextEpisode.thumbUrl
+                    val imageUrl = displayedItem.backdropUrl ?: displayedItem.thumbUrl
                     if (!imageUrl.isNullOrBlank()) {
                         Box(
                             modifier = Modifier
@@ -2994,7 +3092,7 @@ private fun PostCreditsBoard(
                         ) {
                             AsyncImage(
                                 model = imageUrl,
-                                contentDescription = nextEpisode.title,
+                                contentDescription = displayedItem.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -3003,13 +3101,13 @@ private fun PostCreditsBoard(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = nextEpisode.episodeCode,
+                            text = displayedItem.episodeCode,
                             color = if (isMonochrome) TextPrimary.copy(alpha = 0.7f) else focusColor.copy(alpha = 0.85f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = nextEpisode.title,
+                            text = displayedItem.title,
                             color = TextPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
@@ -3019,9 +3117,14 @@ private fun PostCreditsBoard(
                     }
                 }
 
-                if (!nextEpisode.overview.isNullOrBlank()) {
+                val summaryText = if (isBingeGuardPrompt) {
+                    stringResource(R.string.player_still_watching_subtitle)
+                } else {
+                    displayedItem.overview
+                }
+                if (!summaryText.isNullOrBlank()) {
                     Text(
-                        text = nextEpisode.overview,
+                        text = summaryText,
                         color = TextPrimary.copy(alpha = 0.75f),
                         fontSize = 11.sp,
                         maxLines = 2,
@@ -3035,9 +3138,9 @@ private fun PostCreditsBoard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Play now
+                    // Play now / Confirm continuing
                     Surface(
-                        onClick = { onPlayNow(nextEpisode) },
+                        onClick = { onPlayNow(displayedItem) },
                         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(12.dp)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised,
@@ -3060,14 +3163,18 @@ private fun PostCreditsBoard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = stringResource(R.string.player_play_now),
+                                text = if (isBingeGuardPrompt) {
+                                    stringResource(R.string.player_still_watching_continue)
+                                } else {
+                                    stringResource(R.string.player_play_now)
+                                },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
-                    // Dismiss / Watch credits
+                    // Dismiss / Watch credits / Stop
                     Surface(
                         onClick = onDismiss,
                         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(12.dp)),
@@ -3080,7 +3187,11 @@ private fun PostCreditsBoard(
                     ) {
                         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                             Text(
-                                text = stringResource(R.string.player_watch_credits),
+                                text = if (isBingeGuardPrompt) {
+                                    stringResource(R.string.player_still_watching_stop)
+                                } else {
+                                    stringResource(R.string.player_watch_credits)
+                                },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = TextPrimary
@@ -3092,7 +3203,7 @@ private fun PostCreditsBoard(
         }
 
         // Alternative Recommendations Carousel ("También te podría gustar")
-        val alternatives = recommendedList.filter { it.itemId != nextEpisode.itemId }.take(4)
+        val alternatives = allRecommendations.filter { it.itemId != displayedItem.itemId }.take(4)
         if (alternatives.isNotEmpty()) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),

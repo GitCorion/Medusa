@@ -868,5 +868,9 @@
     <string name="player_pause_back_to_cast">Back to cast</string>
     <string name="player_pause_loading_person">Loading profile…</string>
     <string name="player_pause_in_library">In your library (%1$d)</string>
+    <string name="player_still_watching_title">Still watching?</string>
+    <string name="player_still_watching_subtitle">Confirm to continue auto-playing the next title.</string>
+    <string name="player_still_watching_continue">Yes, continue</string>
+    <string name="player_still_watching_stop">Stop</string>
 
 </resources>
