@@ -842,8 +842,14 @@
     <string name="recommend_dialog_note_placeholder">Escribe un mensaje breve…</string>
     <string name="recommend_dialog_chip_none">Sin nota</string>
     <string name="recommend_dialog_chip_must_watch">¡Imprescindible!</string>
+    <string name="recommend_dialog_chip_love_it">Te va a encantar</string>
     <string name="recommend_dialog_chip_weekend">Para este finde</string>
     <string name="recommend_dialog_chip_your_style">De tu estilo</string>
+    <string name="recommend_dialog_chip_masterpiece">¡Obra maestra!</string>
+    <string name="recommend_dialog_chip_binge">Engancha muchísimo</string>
+    <string name="recommend_dialog_chip_together">Para ver juntos</string>
+    <string name="recommend_dialog_chip_entertaining">Muy entretenida</string>
+    <string name="recommend_dialog_chip_night_plan">Planazo de noche</string>
     <string name="recommend_dialog_send">Enviar (%1$d)</string>
     <string name="recommend_dialog_send_empty">Enviar</string>
     <string name="recommend_dialog_sending">Enviando…</string>
