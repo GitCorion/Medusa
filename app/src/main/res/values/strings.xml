@@ -873,5 +873,8 @@
     <string name="player_still_watching_stop">Detener</string>
     <string name="player_chapters">Capítulos</string>
     <string name="player_chapter_fallback">Capítulo %1$d</string>
+    <string name="settings_ambient_screensaver_title">Salvapantallas ambiental OLED</string>
+    <string name="settings_ambient_screensaver_desc">Muestra una galería rotativa de tu catálogo tras 5 minutos sin interacción para proteger paneles OLED.</string>
+    <string name="ambient_screensaver_hint">Pulsa cualquier botón para volver</string>
 
 </resources>

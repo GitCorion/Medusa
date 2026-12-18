@@ -1389,6 +1389,15 @@ private fun AppearanceCategory(
             focusColor = focusColor,
             focusContent = focusContent
         )
+
+        TvSettingSwitchRow(
+            title = stringResource(R.string.settings_ambient_screensaver_title),
+            description = stringResource(R.string.settings_ambient_screensaver_desc),
+            checked = uiState.ambientScreensaverEnabled,
+            onCheckedChange = { viewModel.updateAmbientScreensaverEnabled(it) },
+            focusColor = focusColor,
+            focusContent = focusContent
+        )
     }
 }
 

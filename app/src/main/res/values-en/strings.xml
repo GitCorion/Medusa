@@ -874,5 +874,8 @@
     <string name="player_still_watching_stop">Stop</string>
     <string name="player_chapters">Chapters</string>
     <string name="player_chapter_fallback">Chapter %1$d</string>
+    <string name="settings_ambient_screensaver_title">OLED Ambient Screensaver</string>
+    <string name="settings_ambient_screensaver_desc">Rotates showcase backdrops from your catalog after 5 minutes of inactivity to prevent OLED burn-in.</string>
+    <string name="ambient_screensaver_hint">Press any button to resume</string>
 
 </resources>

@@ -180,7 +180,8 @@ data class SettingsUiState(
     val subtitleBackground: Boolean = false,
     val hideWatched: Boolean = false,
     val nightModeAudio: Int = 0,
-    val audioVolumeBoostDb: Int = 0
+    val audioVolumeBoostDb: Int = 0,
+    val ambientScreensaverEnabled: Boolean = true
 ) {
     val isMonochrome: Boolean
         get() = indicatorTheme == INDICATOR_THEME_MONOCHROME || accentColor == ACCENT_WHITE
@@ -295,6 +296,7 @@ class SettingsViewModel @Inject constructor(
                 hideWatched = prefs.hideWatched,
                 nightModeAudio = prefs.nightModeAudio,
                 audioVolumeBoostDb = prefs.audioVolumeBoostDb,
+                ambientScreensaverEnabled = prefs.ambientScreensaverEnabled,
                 jellyfinAllowSelfSigned = prefs.jellyfinAllowSelfSigned,
                 jellyfinCertificateFingerprint = prefs.jellyfinCertificateFingerprint
             )
@@ -362,6 +364,13 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.updateNavigationSoundEnabled(enabled)
             _uiState.value = _uiState.value.copy(navigationSoundEnabled = enabled)
+        }
+    }
+
+    fun updateAmbientScreensaverEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateAmbientScreensaverEnabled(enabled)
+            _uiState.value = _uiState.value.copy(ambientScreensaverEnabled = enabled)
         }
     }
 

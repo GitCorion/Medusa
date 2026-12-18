@@ -188,11 +188,17 @@ class MainActivity : ComponentActivity() {
                         LocalAccentColor provides accentColor,
                         LocalAppWindowSize provides rememberAppWindowSize()
                     ) {
-                        MedusaApp(
-                            pendingPlayItemId = pendingPlayItemId,
-                            onPlayItemConsumed = { pendingPlayItemId = null },
-                            mediaActionHandler = mediaActionHandler
-                        )
+                        tv.medusa.app.ui.components.AmbientModeHost(
+                            enabled = prefs.ambientScreensaverEnabled,
+                            jellyfinServerUrl = prefs.jellyfinServerUrl,
+                            jellyfinToken = prefs.jellyfinAccessToken
+                        ) {
+                            MedusaApp(
+                                pendingPlayItemId = pendingPlayItemId,
+                                onPlayItemConsumed = { pendingPlayItemId = null },
+                                mediaActionHandler = mediaActionHandler
+                            )
+                        }
                     }
                 }
             }
@@ -220,10 +226,16 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        tv.medusa.app.ui.components.AmbientActivityTracker.touch()
+    }
+
     // ComponentActivity.dispatchKeyEvent está marcado como RestrictedApi para consumidores
     // externos; sobrescribirlo aquí es intencional para gestionar el mando de TV.
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        tv.medusa.app.ui.components.AmbientActivityTracker.touch()
         val isSelectKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
                 event.keyCode == KeyEvent.KEYCODE_ENTER ||
                 event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ||

@@ -116,7 +116,8 @@ data class UserPreferences(
     val autoPlayNextMovieEnabled: Boolean = true,
     val autoPlayNextEpisodeEnabled: Boolean = true,
     /** Teclado predictivo de Búsqueda. Por defecto Libre: nunca se ocultan letras. */
-    val searchKeyboardAuto: Boolean = false
+    val searchKeyboardAuto: Boolean = false,
+    val ambientScreensaverEnabled: Boolean = true
 ) {
     val isMonochrome: Boolean
         get() = indicatorTheme == INDICATOR_THEME_MONOCHROME || accentColor == ACCENT_WHITE
@@ -215,6 +216,7 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
         val AUTO_PLAY_NEXT_MOVIE = stringPreferencesKey("auto_play_next_movie")
         val AUTO_PLAY_NEXT_EPISODE = stringPreferencesKey("auto_play_next_episode")
         val SEARCH_KEYBOARD_AUTO = booleanPreferencesKey("search_keyboard_auto")
+        val AMBIENT_SCREENSAVER_ENABLED = booleanPreferencesKey("ambient_screensaver_enabled")
         // Versión del algoritmo de sincronización aplicada. Si la almacenada es menor que la
         // actual, se fuerza un sync completo para reconstruir catálogos truncados por versiones
         // anteriores (p. ej. paginación que cortaba al recibir páginas más cortas que el límite).
@@ -302,6 +304,9 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
 
     val navigationSoundEnabled: StateFlow<Boolean> =
         userPreferences.map { it.navigationSoundEnabled }.stateIn(appScope, SharingStarted.Eagerly, true)
+
+    val ambientScreensaverEnabled: StateFlow<Boolean> =
+        userPreferences.map { it.ambientScreensaverEnabled }.stateIn(appScope, SharingStarted.Eagerly, true)
 
     val audioPassthroughMode: StateFlow<Int> =
         userPreferences.map { it.audioPassthroughMode }.stateIn(appScope, SharingStarted.Eagerly, AUDIO_PASSTHROUGH_OFF)
@@ -577,6 +582,12 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
         }
     }
 
+    suspend fun updateAmbientScreensaverEnabled(enabled: Boolean) {
+        appContext.dataStore.edit { prefs ->
+            prefs[Keys.AMBIENT_SCREENSAVER_ENABLED] = enabled
+        }
+    }
+
     suspend fun setHideWatched(enabled: Boolean) {
         appContext.dataStore.edit { prefs ->
             prefs[Keys.HIDE_WATCHED] = enabled.toString()
@@ -837,7 +848,8 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
                 hideWatched = this[Keys.HIDE_WATCHED] == "true",
                 autoPlayNextMovieEnabled = (this[Keys.AUTO_PLAY_NEXT_MOVIE] ?: "true") != "false",
                 autoPlayNextEpisodeEnabled = (this[Keys.AUTO_PLAY_NEXT_EPISODE] ?: "true") != "false",
-                searchKeyboardAuto = this[Keys.SEARCH_KEYBOARD_AUTO] ?: false
+                searchKeyboardAuto = this[Keys.SEARCH_KEYBOARD_AUTO] ?: false,
+                ambientScreensaverEnabled = this[Keys.AMBIENT_SCREENSAVER_ENABLED] ?: true
             )
         }
     }
