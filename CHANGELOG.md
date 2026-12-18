@@ -8,7 +8,16 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
-## [2.9.1] - 2026-12-18
+## [2.9.2] - 2026-12-18
+
+### Corregido
+
+- **Navegación limpia al hacer scroll en Inicio y estabilidad de foco D-Pad (`HomeScreen`, `MediaRow`, `GenreRow`, `BrandTileRow`)**:
+  - Eliminada la cabecera flotante `CompactFocusedHeader` que aparecía arriba con botones inaccesibles al desplazarse por las filas en TV.
+  - Corregido `focusRestorer` en filas horizontales usando restauración nativa sin *fallback* sobre ítems potencialmente reciclados fuera de pantalla.
+- **Salvapantallas OLED y controles del reproductor (`AmbientModeHost`, `UserPreferencesRepository`, `PlayerScreen`)**:
+  - El salvapantallas ambiental OLED pasa a ser opcional (desactivado por defecto en **Ajustes → Interfaz**) y consume la pulsación al despertar para no activar elementos debajo.
+  - Contenida la tecla `ARRIBA` dentro de la ficha de actor en modo pausa y ocultado el botón `[X]` de los overlays del reproductor en TV (conservado solo en táctil).
 
 ### Mejorado
 
