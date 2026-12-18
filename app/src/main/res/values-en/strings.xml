@@ -851,6 +851,8 @@
     <string name="recommend_dialog_chip_together">Watch together?</string>
     <string name="recommend_dialog_chip_entertaining">Super fun watch</string>
     <string name="recommend_dialog_chip_night_plan">Great night watch</string>
+    <string name="recommend_dialog_chip_custom">Custom note</string>
+    <string name="recommend_dialog_eyebrow">Share recommendation</string>
     <string name="recommend_dialog_send">Send (%1$d)</string>
     <string name="recommend_dialog_send_empty">Send</string>
     <string name="recommend_dialog_sending">Sending…</string>

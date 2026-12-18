@@ -41,7 +41,7 @@ val LocalContextMenuController = staticCompositionLocalOf<ContextMenuController?
  * Envuelve el árbol de navegación proveyendo [LocalContextMenuController],
  * permitiendo que cualquier [MediaCard] en cualquier pantalla (Inicio, Favoritos,
  * Ficha de detalle, Búsqueda, Géneros, Marcas) invoque el menú contextual automáticamente
- * al mantener pulsado el botón de selección del mando.
+ * al mantener pulsado el botón de selección o pulsar la tecla MENU del mando.
  */
 @Composable
 fun ContextMenuHost(
@@ -107,7 +107,11 @@ fun ContextMenuHost(
                     actionHandler.dismissRecommendation(mediaItem)
                     controller.dismiss()
                 },
-                onDismiss = { controller.dismiss() }
+                onDismiss = { controller.dismiss() },
+                onLoadRecommendationTargets = { actionHandler.loadRecommendationTargets() },
+                onSendRecommendation = { toUserIds, note ->
+                    actionHandler.sendRecommendation(item.id, toUserIds, note)
+                }
             )
         }
 
@@ -121,7 +125,10 @@ fun ContextMenuHost(
                 onSendRecommendation = { toUserIds, note ->
                     actionHandler.sendRecommendation(item.id, toUserIds, note)
                 },
-                onDismiss = { recommendTarget = null }
+                onDismiss = { recommendTarget = null },
+                backdropUrl = item.backdropUrl,
+                posterUrl = item.posterUrl,
+                overview = item.overview
             )
         }
     }

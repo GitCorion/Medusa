@@ -1201,7 +1201,10 @@ fun DetailScreen(
                         onSendRecommendation = { toUserIds, note ->
                             viewModel.sendRecommendation(entity.id, toUserIds, note)
                         },
-                        onDismiss = { showRecommendDialog = false }
+                        onDismiss = { showRecommendDialog = false },
+                        backdropUrl = state.backdropUrl,
+                        posterUrl = state.posterUrl,
+                        overview = entity.overview
                     )
                 }
 
