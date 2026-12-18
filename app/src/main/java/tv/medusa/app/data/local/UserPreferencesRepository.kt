@@ -117,7 +117,7 @@ data class UserPreferences(
     val autoPlayNextEpisodeEnabled: Boolean = true,
     /** Teclado predictivo de Búsqueda. Por defecto Libre: nunca se ocultan letras. */
     val searchKeyboardAuto: Boolean = false,
-    val ambientScreensaverEnabled: Boolean = true
+    val ambientScreensaverEnabled: Boolean = false
 ) {
     val isMonochrome: Boolean
         get() = indicatorTheme == INDICATOR_THEME_MONOCHROME || accentColor == ACCENT_WHITE
@@ -306,7 +306,7 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
         userPreferences.map { it.navigationSoundEnabled }.stateIn(appScope, SharingStarted.Eagerly, true)
 
     val ambientScreensaverEnabled: StateFlow<Boolean> =
-        userPreferences.map { it.ambientScreensaverEnabled }.stateIn(appScope, SharingStarted.Eagerly, true)
+        userPreferences.map { it.ambientScreensaverEnabled }.stateIn(appScope, SharingStarted.Eagerly, false)
 
     val audioPassthroughMode: StateFlow<Int> =
         userPreferences.map { it.audioPassthroughMode }.stateIn(appScope, SharingStarted.Eagerly, AUDIO_PASSTHROUGH_OFF)
@@ -849,7 +849,7 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
                 autoPlayNextMovieEnabled = (this[Keys.AUTO_PLAY_NEXT_MOVIE] ?: "true") != "false",
                 autoPlayNextEpisodeEnabled = (this[Keys.AUTO_PLAY_NEXT_EPISODE] ?: "true") != "false",
                 searchKeyboardAuto = this[Keys.SEARCH_KEYBOARD_AUTO] ?: false,
-                ambientScreensaverEnabled = this[Keys.AMBIENT_SCREENSAVER_ENABLED] ?: true
+                ambientScreensaverEnabled = this[Keys.AMBIENT_SCREENSAVER_ENABLED] ?: false
             )
         }
     }

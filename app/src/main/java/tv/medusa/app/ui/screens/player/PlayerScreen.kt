@@ -1961,7 +1961,9 @@ private fun PlayerContent(
                         }
                     }
                     Key.DirectionUp -> {
-                        if (showPauseOverlay) {
+                        if (selectedPausePerson != null || isLoadingPausePerson) {
+                            true
+                        } else if (showPauseOverlay) {
                             pendingFocusProgressBar = true
                             showPauseOverlay = false
                             showOverlayControls = true
@@ -3533,6 +3535,8 @@ private fun PlayerCustomModalSheet(
     focusColor: Color = TextPrimary,
     focusContent: Color = tv.medusa.app.ui.theme.TvPalette.FocusInk
 ) {
+    val context = LocalContext.current
+    val isTouchDevice = remember(context) { tv.medusa.app.util.DeviceUtils.isTouchDevice(context) }
     val firstItemFocusRequester = remember { FocusRequester() }
 
     BackHandler(enabled = true) {
@@ -3644,23 +3648,25 @@ private fun PlayerCustomModalSheet(
                     )
                 }
 
-                Button(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .handleTouchClick { onClose() }
-                        .size(34.dp),
-                    colors = ButtonDefaults.colors(
-                        containerColor = tv.medusa.app.ui.theme.TvPalette.GlassIdle,
-                        contentColor = TextPrimary,
-                        focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
-                        focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.common_close),
-                        modifier = Modifier.size(16.dp)
-                    )
+                if (isTouchDevice) {
+                    Button(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .handleTouchClick { onClose() }
+                            .size(34.dp),
+                        colors = ButtonDefaults.colors(
+                            containerColor = tv.medusa.app.ui.theme.TvPalette.GlassIdle,
+                            contentColor = TextPrimary,
+                            focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
+                            focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.common_close),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 

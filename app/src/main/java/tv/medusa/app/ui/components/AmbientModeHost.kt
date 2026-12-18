@@ -68,8 +68,37 @@ object AmbientActivityTracker {
     private val _lastInteractionElapsedMs = MutableStateFlow(SystemClock.elapsedRealtime())
     val lastInteractionElapsedMs: StateFlow<Long> = _lastInteractionElapsedMs.asStateFlow()
 
+    @Volatile
+    var isActiveScreen: Boolean = false
+
+    @Volatile
+    private var suppressWakeKeyCode: Int? = null
+
     fun touch() {
         _lastInteractionElapsedMs.value = SystemClock.elapsedRealtime()
+    }
+
+    /**
+     * When the OLED ambient overlay is active, consumes the wake-up key event (DOWN + UP)
+     * so waking the screensaver never triggers an accidental click or navigation underneath.
+     */
+    fun consumeKeyEventIfActive(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && isActiveScreen) {
+            isActiveScreen = false
+            suppressWakeKeyCode = event.keyCode
+            touch()
+            return true
+        }
+        val suppressed = suppressWakeKeyCode
+        if (suppressed != null && event.keyCode == suppressed) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) {
+                suppressWakeKeyCode = null
+            }
+            touch()
+            return true
+        }
+        touch()
+        return false
     }
 }
 
@@ -148,11 +177,16 @@ fun AmbientModeHost(
         }
     }
 
+    val showAmbientOverlay = isAmbientActive && slides.isNotEmpty() && !AppForeground.isPlaybackActive
+    LaunchedEffect(showAmbientOverlay) {
+        AmbientActivityTracker.isActiveScreen = showAmbientOverlay
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         content()
 
         AnimatedVisibility(
-            visible = isAmbientActive && slides.isNotEmpty() && !AppForeground.isPlaybackActive,
+            visible = showAmbientOverlay,
             enter = fadeIn(tween(if (reduceMotion) 0 else 700)),
             exit = fadeOut(tween(if (reduceMotion) 0 else 320))
         ) {

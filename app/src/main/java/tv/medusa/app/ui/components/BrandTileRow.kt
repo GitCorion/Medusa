@@ -118,7 +118,7 @@ fun BrandTileRow(
             state = rowListState,
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRestorer(firstFocusRequester),
+                .focusRestorer(),
             contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
         ) {

@@ -150,7 +150,7 @@ fun MediaRow(
             horizontalArrangement = Arrangement.spacedBy(TvSpacing.ShelfItemSpacing),
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRestorer(effectiveFirstFocusRequester)
+                .focusRestorer()
                 .onFocusChanged { isRowFocused = it.hasFocus }
         ) {
             itemsIndexed(

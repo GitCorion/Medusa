@@ -240,7 +240,9 @@ class MainActivity : ComponentActivity() {
     // externos; sobrescribirlo aquí es intencional para gestionar el mando de TV.
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        tv.medusa.app.ui.components.AmbientActivityTracker.touch()
+        if (tv.medusa.app.ui.components.AmbientActivityTracker.consumeKeyEventIfActive(event)) {
+            return true
+        }
         val isSelectKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
                 event.keyCode == KeyEvent.KEYCODE_ENTER ||
                 event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ||

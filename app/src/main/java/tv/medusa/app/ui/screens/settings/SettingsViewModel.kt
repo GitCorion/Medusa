@@ -181,7 +181,7 @@ data class SettingsUiState(
     val hideWatched: Boolean = false,
     val nightModeAudio: Int = 0,
     val audioVolumeBoostDb: Int = 0,
-    val ambientScreensaverEnabled: Boolean = true
+    val ambientScreensaverEnabled: Boolean = false
 ) {
     val isMonochrome: Boolean
         get() = indicatorTheme == INDICATOR_THEME_MONOCHROME || accentColor == ACCENT_WHITE

@@ -113,7 +113,7 @@ fun GenreRow(
             state = rowListState,
             contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.focusRestorer(firstFocusRequester)
+            modifier = Modifier.focusRestorer()
         ) {
             itemsIndexed(
                 items = genres,
