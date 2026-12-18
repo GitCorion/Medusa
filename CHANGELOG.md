@@ -8,6 +8,25 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.8.0] - 2026-12-18
+
+### Cambiado
+
+- **Interfaz contextual TV-first sin modales web ni blur (`TvCinematicSceneOverlay`, `MediaContextMenuDialog`, `RecommendMediaDialog`, `PersonContextMenuDialog`, `RecommendationNotificationDialog`)**:
+  - Sustituidos los diálogos flotantes centrados con borde gris por escenas a pantalla completa sobre `#04060A` con backdrop a sangre, scrim direccional (0 % blur) y acciones limpias sin marcos en reposo (`TvSceneActionRow`).
+  - Rediseñado **Recomendar a otro usuario** (`RecommendMediaDialog`) como escena contextual con avatares iniciales, las 10 notas rápidas en carril horizontal, nota personalizada bajo demanda y transición in-place desde `MediaContextMenuDialog` (`ContextMenuHost`) sin cerrar y abrir ventanas.
+- **Escenas de episodio, temporada y versiones en ficha (`SeriesManagementComponents`, `DetailScreen`)**:
+  - Transformado `EpisodeActionDialog` en escena contextual con fotograma 16:9, sinopsis completa desplazable con D-Pad (`TvSceneScrollableSynopsis`) y navegación directa al capítulo anterior o siguiente sin cerrar el overlay.
+  - Integrados `SeasonActionDialog`, `MediaVersionsModal` y `EpisodeVersionsModal` en `TvCinematicSceneOverlay`, manteniendo intactos `ClassifiedVersionList` y la negociación/protección de **TOD**.
+- **Overlays integrados en el reproductor (`PlayerScreen`)**:
+  - Rediseñado `PlayerCustomModalSheet` como overlay abierto sobre gradiente direccional en `BottomStart` (sin cajón cerrado ni borde de `1.dp`), con disposición en dos columnas para **Audio** y **Subtítulos** para ver el vídeo y los ajustes en directo.
+
+### Añadido
+
+- **Soporte unificado de tecla `MENU` y guarda de pulsación larga (`TvKeyActionUtils`, tarjetas y ficha)**:
+  - Añadido acceso directo mediante el botón físico `MENU` del mando Android TV en `MediaCard`, `LandscapeMediaCard`, `RankedMediaCard`, `RecommendedMediaCard`, `ContinueWatchingCard`, `PersonCard`, `PersonCastCard`, `EpisodeCard`, chips de temporada y el botón **Reproducir** (cuando hay varias versiones en película).
+  - Añadido `tvOverlayKeyGuard` para evitar cierres o activaciones accidentales con el `ACTION_UP` residual de la pulsación larga.
+
 ## [2.7.3] - 2026-12-18
 
 ### Cambiado
