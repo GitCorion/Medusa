@@ -90,6 +90,7 @@ import androidx.compose.material.icons.filled.SubtitlesOff
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.SettingsInputHdmi
@@ -216,6 +217,7 @@ private enum class PlayerModalTab {
     NONE,
     AUDIO,
     SUBTITLES,
+    CHAPTERS,
     VERSIONS,
     SETTINGS
 }
@@ -485,6 +487,7 @@ private fun PlayerContent(
     creditsMarker: SkipMarker? = null,
     recapMarker: SkipMarker? = null,
     previewMarker: SkipMarker? = null,
+    chapters: List<PlayerChapter> = emptyList(),
     nextEpisode: NextEpisodeInfo? = null,
     onBack: () -> Unit,
     onPlayNextEpisode: (NextEpisodeInfo) -> Unit = {}
@@ -640,6 +643,7 @@ private fun PlayerContent(
     val retryFocusRequester = remember { FocusRequester() }
     val audioButtonFocusRequester = remember { FocusRequester() }
     val subtitleButtonFocusRequester = remember { FocusRequester() }
+    val chaptersButtonFocusRequester = remember { FocusRequester() }
     val versionButtonFocusRequester = remember { FocusRequester() }
     val settingsButtonFocusRequester = remember { FocusRequester() }
     val playerRootFocusRequester = remember { FocusRequester() }
@@ -2385,6 +2389,9 @@ private fun PlayerContent(
                     ) {
                         // Progress Scrubber
                         val displayPos = if (isScrubbing) scrubTargetPosition else currentPosition
+                        val activeChapter = remember(info.chapters, displayPos) {
+                            PlayerChapters.currentChapter(info.chapters, displayPos)
+                        }
                         TvProgressBar(
                             currentPositionMs = displayPos,
                             bufferedPositionMs = bufferedPosition,
@@ -2396,6 +2403,7 @@ private fun PlayerContent(
                             creditsMarker = creditsMarker,
                             recapMarker = recapMarker,
                             previewMarker = previewMarker,
+                            chapters = info.chapters,
                             onSeekRelative = { deltaSign ->
                                 scrubStep(deltaSign)
                             },
@@ -2512,20 +2520,36 @@ private fun PlayerContent(
 
                                 Spacer(modifier = Modifier.width(6.dp))
 
-                                // Time Indicator
-                                Text(
-                                    text = "${formatTime(displayPos)} / ${formatTime(duration)}",
-                                    color = if ((isScrubbing || isProgressBarFocused) && !isMonochrome) focusColor else tv.medusa.app.ui.theme.TvPalette.TextMuted,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                // Time + Active Chapter Indicator
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "${formatTime(displayPos)} / ${formatTime(duration)}",
+                                        color = if ((isScrubbing || isProgressBarFocused) && !isMonochrome) focusColor else tv.medusa.app.ui.theme.TvPalette.TextMuted,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (activeChapter != null) {
+                                        val chapterTitle = activeChapter.name.ifBlank {
+                                            stringResource(R.string.player_chapter_fallback, activeChapter.index + 1)
+                                        }
+                                        Text(
+                                            text = chapterTitle,
+                                            color = tv.medusa.app.ui.theme.TextSecondary,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 220.dp)
+                                        )
+                                    }
+                                }
                             }
 
-                            // Right Group: Audio, Subtitles, Settings (Respects buttonStyle)
+                            // Right Group: Audio, Subtitles, Chapters, Versions, Settings (Respects buttonStyle)
                             val currentAudioTrack = audioTracks.firstOrNull { it.isSelected }
                             val currentSubTrack = subtitleTracks.firstOrNull { it.isSelected }
                             val audioFlag = currentAudioTrack?.flagEmoji
                             val subFlag = currentSubTrack?.flagEmoji
+                            val hasChapters = info.chapters.isNotEmpty()
                             val hasVersions = info.availableVersions.size > 1
 
                             Row(
@@ -2574,9 +2598,36 @@ private fun PlayerContent(
                                         .focusProperties {
                                             up = progressBarFocusRequester
                                             left = audioButtonFocusRequester
-                                            right = if (hasVersions) versionButtonFocusRequester else settingsButtonFocusRequester
+                                            right = when {
+                                                hasChapters -> chaptersButtonFocusRequester
+                                                hasVersions -> versionButtonFocusRequester
+                                                else -> settingsButtonFocusRequester
+                                            }
                                         }
                                 )
+
+                                if (hasChapters) {
+                                    TvPillButton(
+                                        onClick = {
+                                            notifyInteraction()
+                                            activeModalTab = PlayerModalTab.CHAPTERS
+                                        },
+                                        icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
+                                        label = stringResource(R.string.player_chapters),
+                                        isSelected = activeModalTab == PlayerModalTab.CHAPTERS,
+                                        buttonStyle = buttonStyle,
+                                        isMonochrome = isMonochrome,
+                                        focusColor = focusColor,
+                                        focusContent = focusContent,
+                                        modifier = Modifier
+                                            .focusRequester(chaptersButtonFocusRequester)
+                                            .focusProperties {
+                                                up = progressBarFocusRequester
+                                                left = subtitleButtonFocusRequester
+                                                right = if (hasVersions) versionButtonFocusRequester else settingsButtonFocusRequester
+                                            }
+                                    )
+                                }
 
                                 if (hasVersions) {
                                     // 6. Version Selector Button (solo si Jellyfin ofrece varias versiones)
@@ -2596,7 +2647,7 @@ private fun PlayerContent(
                                             .focusRequester(versionButtonFocusRequester)
                                             .focusProperties {
                                                 up = progressBarFocusRequester
-                                                left = subtitleButtonFocusRequester
+                                                left = if (hasChapters) chaptersButtonFocusRequester else subtitleButtonFocusRequester
                                                 right = settingsButtonFocusRequester
                                             }
                                     )
@@ -2619,7 +2670,11 @@ private fun PlayerContent(
                                         .focusRequester(settingsButtonFocusRequester)
                                         .focusProperties {
                                             up = progressBarFocusRequester
-                                            left = if (hasVersions) versionButtonFocusRequester else subtitleButtonFocusRequester
+                                            left = when {
+                                                hasVersions -> versionButtonFocusRequester
+                                                hasChapters -> chaptersButtonFocusRequester
+                                                else -> subtitleButtonFocusRequester
+                                            }
                                         }
                                 )
                             }
@@ -2629,8 +2684,27 @@ private fun PlayerContent(
             }
         }
 
+        // Chapters Side Panel Overlay
+        if (activeModalTab == PlayerModalTab.CHAPTERS) {
+            ChaptersSidePanel(
+                chapters = info.chapters,
+                currentPositionMs = currentPosition,
+                isMonochrome = isMonochrome,
+                focusColor = focusColor,
+                focusContent = focusContent,
+                onSelectChapter = { chapter ->
+                    notifyInteraction()
+                    performSeek(chapter.startMs)
+                    activeModalTab = PlayerModalTab.NONE
+                },
+                onDismiss = {
+                    activeModalTab = PlayerModalTab.NONE
+                }
+            )
+        }
+
         // Custom TV Modal Sheet Overlay for Track / Settings Selection
-        if (activeModalTab != PlayerModalTab.NONE) {
+        if (activeModalTab != PlayerModalTab.NONE && activeModalTab != PlayerModalTab.CHAPTERS) {
             PlayerCustomModalSheet(
                 activeTab = activeModalTab,
                 audioTracks = audioTracks,
@@ -3516,14 +3590,14 @@ private fun PlayerCustomModalSheet(
             PlayerModalTab.SUBTITLES -> if (currentSubTrack != null) Icons.Default.Subtitles else Icons.Default.SubtitlesOff
             PlayerModalTab.VERSIONS -> Icons.Default.Layers
             PlayerModalTab.SETTINGS -> Icons.Default.Tune
-            PlayerModalTab.NONE -> Icons.Default.Settings
+            PlayerModalTab.CHAPTERS, PlayerModalTab.NONE -> Icons.Default.Settings
         }
         val titleText = when (activeTab) {
             PlayerModalTab.AUDIO -> stringResource(R.string.player_tab_audio)
             PlayerModalTab.SUBTITLES -> stringResource(R.string.player_tab_subtitles)
             PlayerModalTab.VERSIONS -> stringResource(R.string.player_tab_versions)
             PlayerModalTab.SETTINGS -> stringResource(R.string.player_tab_settings)
-            PlayerModalTab.NONE -> ""
+            PlayerModalTab.CHAPTERS, PlayerModalTab.NONE -> ""
         }
         val isTwoColumnTab = activeTab == PlayerModalTab.AUDIO || activeTab == PlayerModalTab.SUBTITLES
 
@@ -3935,7 +4009,7 @@ private fun PlayerCustomModalSheet(
                     }
                 }
 
-                PlayerModalTab.NONE -> {}
+                PlayerModalTab.CHAPTERS, PlayerModalTab.NONE -> {}
             }
         }
     }
@@ -4566,6 +4640,7 @@ private fun TvProgressBar(
     creditsMarker: SkipMarker? = null,
     recapMarker: SkipMarker? = null,
     previewMarker: SkipMarker? = null,
+    chapters: List<PlayerChapter> = emptyList(),
     onSeekRelative: (deltaSign: Int) -> Unit,
     onSeekTo: (targetMs: Long) -> Unit,
     onScrubStart: (targetMs: Long) -> Unit,
@@ -4733,6 +4808,18 @@ private fun TvProgressBar(
                             topLeft = Offset(startX, 0f),
                             size = Size((endX - startX).coerceAtLeast(3f), size.height)
                         )
+                    }
+                }
+                if (chapters.size > 1) {
+                    chapters.drop(1).forEach { chapter ->
+                        if (chapter.startMs in 1L until durationMs) {
+                            val markerX = (chapter.startMs.toFloat() / durationMs.toFloat()) * size.width
+                            drawRect(
+                                color = Color(0xCCFFFFFF),
+                                topLeft = Offset((markerX - 1f).coerceAtLeast(0f), 0f),
+                                size = Size(2f, size.height)
+                            )
+                        }
                     }
                 }
             }

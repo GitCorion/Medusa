@@ -871,5 +871,7 @@
     <string name="player_still_watching_subtitle">Confirma para continuar con la reproducción automática.</string>
     <string name="player_still_watching_continue">Sí, continuar</string>
     <string name="player_still_watching_stop">Detener</string>
+    <string name="player_chapters">Capítulos</string>
+    <string name="player_chapter_fallback">Capítulo %1$d</string>
 
 </resources>

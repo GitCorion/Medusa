@@ -872,5 +872,7 @@
     <string name="player_still_watching_subtitle">Confirm to continue auto-playing the next title.</string>
     <string name="player_still_watching_continue">Yes, continue</string>
     <string name="player_still_watching_stop">Stop</string>
+    <string name="player_chapters">Chapters</string>
+    <string name="player_chapter_fallback">Chapter %1$d</string>
 
 </resources>

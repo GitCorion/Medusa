@@ -108,7 +108,8 @@ data class PlayerStreamInfo(
     val year: Int? = null,
     val overview: String? = null,
     val logoUrl: String? = null,
-    val cast: List<PersonSummary> = emptyList()
+    val cast: List<PersonSummary> = emptyList(),
+    val chapters: List<PlayerChapter> = emptyList()
 )
 
 internal const val TORRENT_PREP_TIMEOUT_MS = 15L * 60 * 1000L
@@ -983,6 +984,14 @@ class PlayerViewModel @Inject constructor(
                 token = effectiveToken
             )
 
+            val resolvedChapters = PlayerChapters.fromJellyfin(
+                chapters = itemDto?.chapters,
+                durationMs = durationMs,
+                baseUrl = baseUrl,
+                itemId = playableId,
+                token = effectiveToken
+            )
+
             _streamInfo.value = PlayerStreamInfo(
                 playableId = playableId,
                 primaryStreamUrl = primaryStreamUrl,
@@ -1009,7 +1018,8 @@ class PlayerViewModel @Inject constructor(
                 year = itemDto?.productionYear ?: nowPlaying?.year,
                 overview = itemDto?.overview?.takeIf { it.isNotBlank() } ?: nowPlaying?.overview,
                 logoUrl = resolvedLogoUrl,
-                cast = resolvedCast
+                cast = resolvedCast,
+                chapters = resolvedChapters
             )
 
             if (resolvedCast.isEmpty()) {

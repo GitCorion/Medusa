@@ -323,11 +323,19 @@ data class JellyfinItemDto(
     @SerialName("recursiveItemCount") val recursiveItemCountLower: Int? = null,
     @SerialName("ChildCount") val childCount: Int? = null,
     @SerialName("childCount") val childCountLower: Int? = null,
-    @SerialName("People") val people: List<JellyfinPersonDto>? = null
+    @SerialName("People") val people: List<JellyfinPersonDto>? = null,
+    @SerialName("Chapters") val chapters: List<JellyfinChapterDto>? = null
 ) {
     val effectiveItemCount: Int?
         get() = recursiveItemCount ?: recursiveItemCountLower ?: childCount ?: childCountLower
 }
+
+@Serializable
+data class JellyfinChapterDto(
+    @SerialName("StartPositionTicks") val startPositionTicks: Long = 0L,
+    @SerialName("Name") val name: String? = null,
+    @SerialName("ImageTag") val imageTag: String? = null
+)
 
 @Serializable
 data class JellyfinPersonDto(
