@@ -227,6 +227,8 @@ fun HomeScreen(
             isBackdropEnabled = isBackdropEnabled
         )
 
+        val rowScrollStates = remember { mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>() }
+
         when (val state = uiState) {
             is HomeUiState.Loading -> {
                 Box(
@@ -476,8 +478,14 @@ fun HomeScreen(
                         key = { section -> section.title },
                         contentType = { "media_row" }
                     ) { section ->
+                        val sectionListState = remember(section.title) {
+                            rowScrollStates.getOrPut(section.title) {
+                                androidx.compose.foundation.lazy.LazyListState()
+                            }
+                        }
                         MediaRow(
                             section = section,
+                            listState = sectionListState,
                             firstItemFocusRequester = if (section.kind == tv.medusa.app.domain.model.HomeSectionKind.USER_RECOMMENDATIONS) {
                                 recRowFocusRequester
                             } else {

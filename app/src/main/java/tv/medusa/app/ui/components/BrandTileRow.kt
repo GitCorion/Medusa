@@ -38,8 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -55,6 +57,7 @@ import tv.medusa.app.ui.util.handleTouchClick
 import tv.medusa.app.data.model.SUPPORTED_PLATFORMS
 import tv.medusa.app.ui.theme.TextPrimary
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun BrandTileRow(
     onSelectBrand: (String) -> Unit,
@@ -113,7 +116,9 @@ fun BrandTileRow(
 
         LazyRow(
             state = rowListState,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRestorer(firstFocusRequester),
             contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
         ) {

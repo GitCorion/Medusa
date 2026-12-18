@@ -2,6 +2,8 @@ package tv.medusa.app.ui.screens.settings
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 
 import java.util.Locale
@@ -200,6 +202,7 @@ fun SettingsScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(0x06FFFFFF))
                         .verticalScroll(rememberScrollState())
+                        .focusRestorer()
                         .padding(6.dp)
                 ) {
                     Text(

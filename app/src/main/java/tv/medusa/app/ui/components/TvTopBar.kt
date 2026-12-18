@@ -1,6 +1,9 @@
 package tv.medusa.app.ui.components
 
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -91,7 +94,7 @@ enum class TvNavTab {
  * Mantiene la persistencia del logotipo de Medusa y los accesos rápidos
  * (Inicio, Medusa, Favoritos, Buscar, Ajustes) en todas las pantallas principales.
  */
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun TvTopBar(
     selectedTab: TvNavTab,
@@ -257,7 +260,9 @@ fun TvTopBar(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.wrapContentWidth()
+                modifier = Modifier
+                    .wrapContentWidth()
+                    .focusRestorer()
             ) {
             // 1. Botón Inicio
             val isHomeActive = selectedTab == TvNavTab.HOME

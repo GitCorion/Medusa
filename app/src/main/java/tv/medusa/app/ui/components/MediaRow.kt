@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,8 +27,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -46,8 +49,9 @@ import tv.medusa.app.domain.model.MediaItem
 import tv.medusa.app.ui.theme.CinematicTypography
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TvSpacing
+import tv.medusa.app.ui.util.PrefetchRowImages
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun MediaRow(
     section: HomeSection,
@@ -55,11 +59,12 @@ fun MediaRow(
     onItemFocus: (MediaItem) -> Unit,
     onItemLongClick: ((MediaItem) -> Unit)? = null,
     firstItemFocusRequester: FocusRequester? = null,
+    listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
     var isRowFocused by remember { mutableStateOf(false) }
     var focusedIndex by remember { mutableIntStateOf(0) }
-    val rowListState = rememberLazyListState()
+    val rowListState = listState
     val coroutineScope = rememberCoroutineScope()
     val internalFirstFocusRequester = remember { FocusRequester() }
     val effectiveFirstFocusRequester = firstItemFocusRequester ?: internalFirstFocusRequester
@@ -118,6 +123,22 @@ fun MediaRow(
                 section.title.contains("Sagas", ignoreCase = true) ||
                 section.title.contains("Coleccion", ignoreCase = true)
 
+        val prefetchUrls = remember(uniqueItems, isContinueWatching, isSagasSection) {
+            uniqueItems.map { item ->
+                if (isContinueWatching || isSagasSection) {
+                    item.backdropUrl ?: item.posterUrl
+                } else {
+                    item.posterUrl
+                }
+            }
+        }
+        PrefetchRowImages(
+            listState = rowListState,
+            imageUrls = prefetchUrls,
+            widthPx = if (isContinueWatching || isSagasSection) 480 else 300,
+            heightPx = if (isContinueWatching || isSagasSection) 270 else 450
+        )
+
         LazyRow(
             state = rowListState,
             contentPadding = PaddingValues(
@@ -129,6 +150,7 @@ fun MediaRow(
             horizontalArrangement = Arrangement.spacedBy(TvSpacing.ShelfItemSpacing),
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRestorer(effectiveFirstFocusRequester)
                 .onFocusChanged { isRowFocused = it.hasFocus }
         ) {
             itemsIndexed(
