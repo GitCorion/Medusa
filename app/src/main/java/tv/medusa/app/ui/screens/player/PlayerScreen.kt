@@ -500,6 +500,9 @@ private fun PlayerContent(
     val autoPlayNextMovieEnabled by viewModel.autoPlayNextMovieEnabled.collectAsStateWithLifecycle()
     val fatalPlaybackError by viewModel.fatalPlaybackError.collectAsStateWithLifecycle()
     val torrentOverlayState by viewModel.torrentOverlayState.collectAsStateWithLifecycle()
+    val isTodPreparing = torrentOverlayState != null &&
+            torrentOverlayState?.state != "ERROR" &&
+            torrentOverlayState?.state != "UNAVAILABLE"
 
     DisposableEffect(Unit) {
         AppForeground.isPlaybackActive = true
@@ -518,6 +521,13 @@ private fun PlayerContent(
     var lastScrubKeystrokeTime by remember { mutableLongStateOf(0L) }
     var activeModalTab by remember { mutableStateOf(PlayerModalTab.NONE) }
     var lastInteractionTrigger by remember { mutableLongStateOf(0L) }
+
+    val selectedPausePerson by viewModel.selectedPausePerson.collectAsStateWithLifecycle()
+    val isLoadingPausePerson by viewModel.isLoadingPausePerson.collectAsStateWithLifecycle()
+    var displayModeInfo by remember { mutableStateOf<AutoFrameRateManager.DisplayModeInfo?>(null) }
+    var showDisplayModeOverlay by remember { mutableStateOf(false) }
+    var pauseOverlayDismissed by remember { mutableStateOf(false) }
+    var showPauseOverlay by remember { mutableStateOf(false) }
 
     fun notifyInteraction() {
         lastInteractionTrigger = System.currentTimeMillis()
@@ -1223,10 +1233,21 @@ private fun PlayerContent(
             // Conmutar el modo de pantalla durante la carga inicial destruye el Surface de la TV
             // y cancela la descarga del segmento de inicialización (-1.mp4).
             if (autoFrameRateEnabled && currentVideoFps > 0f && isPlaying) {
-                AutoFrameRateManager.matchFrameRate(activity, currentVideoFps)
+                val switched = AutoFrameRateManager.matchFrameRate(activity, currentVideoFps)
+                if (switched != null) {
+                    displayModeInfo = switched
+                    showDisplayModeOverlay = true
+                }
             } else if (!autoFrameRateEnabled) {
                 AutoFrameRateManager.restoreOriginal(activity)
             }
+        }
+    }
+
+    LaunchedEffect(showDisplayModeOverlay, displayModeInfo) {
+        if (showDisplayModeOverlay) {
+            delay(4500L)
+            showDisplayModeOverlay = false
         }
     }
 
@@ -1364,6 +1385,45 @@ private fun PlayerContent(
     // and restore focus to the root player container when controls auto-hide or close, ensuring D-Pad remote events
     // are always captured by onKeyEvent even when controls overlay is not in the composition tree.
     LaunchedEffect(
+        isPlaying,
+        hasEverBeenReady,
+        isBuffering,
+        playbackEnded,
+        showOverlayControls,
+        isScrubbing,
+        activeModalTab,
+        showResumeDialog,
+        showNextEpisodeOverlay,
+        isTodPreparing,
+        playerErrorMessage,
+        pauseOverlayDismissed
+    ) {
+        if (isPlaying) {
+            pauseOverlayDismissed = false
+            showPauseOverlay = false
+            viewModel.clearPausePerson()
+            return@LaunchedEffect
+        }
+        val eligible = hasEverBeenReady &&
+            !isBuffering &&
+            !playbackEnded &&
+            !showOverlayControls &&
+            !isScrubbing &&
+            activeModalTab == PlayerModalTab.NONE &&
+            !showResumeDialog &&
+            !showNextEpisodeOverlay &&
+            !isTodPreparing &&
+            playerErrorMessage == null &&
+            !pauseOverlayDismissed
+        if (!eligible) {
+            showPauseOverlay = false
+            return@LaunchedEffect
+        }
+        delay(2_000L)
+        showPauseOverlay = true
+    }
+
+    LaunchedEffect(
         showOverlayControls,
         showResumeDialog,
         activeModalTab,
@@ -1371,7 +1431,8 @@ private fun PlayerContent(
         showSkipCreditsBanner,
         showSkipRecapBanner,
         showSkipPreviewBanner,
-        showNextEpisodeOverlay
+        showNextEpisodeOverlay,
+        showPauseOverlay
     ) {
         if (showResumeDialog) return@LaunchedEffect
 
@@ -1391,7 +1452,8 @@ private fun PlayerContent(
             !showSkipCreditsBanner &&
             !showSkipRecapBanner &&
             !showSkipPreviewBanner &&
-            !showNextEpisodeOverlay
+            !showNextEpisodeOverlay &&
+            !showPauseOverlay
         ) {
             delay(50L)
             try {
@@ -1416,6 +1478,11 @@ private fun PlayerContent(
             exitPlayer()
         } else if (activeModalTab != PlayerModalTab.NONE) {
             activeModalTab = PlayerModalTab.NONE
+        } else if (selectedPausePerson != null || isLoadingPausePerson) {
+            viewModel.clearPausePerson()
+        } else if (showPauseOverlay) {
+            pauseOverlayDismissed = true
+            showPauseOverlay = false
         } else if (showNextEpisodeOverlay) {
             creditsSkippedOrDismissed = true
             showNextEpisodeOverlay = false
@@ -1447,9 +1514,6 @@ private fun PlayerContent(
     // 75-second timeout for initial slow proxy resolution (resolving RD / rescue can take 10-40s)
     // Si el ítem es On-Demand (TOD), se eleva a TORRENT_PREP_TIMEOUT_MS (15 min) para no cortar la descarga.
     // Tampoco debe correr mientras el overlay de preparación TOD esté activo.
-    val isTodPreparing = torrentOverlayState != null &&
-            torrentOverlayState?.state != "ERROR" &&
-            torrentOverlayState?.state != "UNAVAILABLE"
     val timeoutMs = playerResolveTimeoutMs(info.isOnDemand, isStrm = info.isStrm)
     LaunchedEffect(info, retryTrigger, isTodPreparing) {
         if (isTodPreparing) return@LaunchedEffect
@@ -1836,7 +1900,9 @@ private fun PlayerContent(
                         true
                     }
                     Key.DirectionLeft -> {
-                        if (!showOverlayControls && activeModalTab == PlayerModalTab.NONE) {
+                        if (showPauseOverlay) {
+                            false
+                        } else if (!showOverlayControls && activeModalTab == PlayerModalTab.NONE) {
                             seekRelative(-10_000L)
                             true
                         } else {
@@ -1845,7 +1911,9 @@ private fun PlayerContent(
                         }
                     }
                     Key.DirectionRight -> {
-                        if (!showOverlayControls && activeModalTab == PlayerModalTab.NONE) {
+                        if (showPauseOverlay) {
+                            false
+                        } else if (!showOverlayControls && activeModalTab == PlayerModalTab.NONE) {
                             seekRelative(+10_000L)
                             true
                         } else {
@@ -1854,7 +1922,9 @@ private fun PlayerContent(
                         }
                     }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                        if (isScrubbing) {
+                        if (showPauseOverlay) {
+                            false
+                        } else if (isScrubbing) {
                             performSeek(scrubTargetPosition)
                             notifyInteraction()
                             true
@@ -1868,7 +1938,13 @@ private fun PlayerContent(
                         }
                     }
                     Key.DirectionUp -> {
-                        if (!showOverlayControls) {
+                        if (showPauseOverlay) {
+                            pendingFocusProgressBar = true
+                            showPauseOverlay = false
+                            showOverlayControls = true
+                            notifyInteraction()
+                            true
+                        } else if (!showOverlayControls) {
                             pendingFocusProgressBar = true
                             showOverlayControls = true
                             notifyInteraction()
@@ -1879,7 +1955,9 @@ private fun PlayerContent(
                         }
                     }
                     Key.DirectionDown -> {
-                        if (!showOverlayControls) {
+                        if (showPauseOverlay) {
+                            false
+                        } else if (!showOverlayControls) {
                             showOverlayControls = true
                             notifyInteraction()
                             true
@@ -2736,6 +2814,39 @@ private fun PlayerContent(
                 )
             }
         }
+
+        // ─── Pause Editorial / X-Ray Cast Overlay ───────────────────────────
+        PlayerPauseOverlay(
+            visible = showPauseOverlay,
+            info = info,
+            selectedPerson = selectedPausePerson,
+            isLoadingPerson = isLoadingPausePerson,
+            isMonochrome = isMonochrome,
+            focusColor = focusColor,
+            focusContent = focusContent,
+            onResume = {
+                notifyInteraction()
+                exoPlayer.play()
+            },
+            onSelectPerson = { person ->
+                notifyInteraction()
+                viewModel.inspectPausePerson(person)
+            },
+            onClearPerson = {
+                notifyInteraction()
+                viewModel.clearPausePerson()
+            }
+        )
+
+        // ─── Auto Frame Rate Display Mode HUD Indicator ─────────────────────
+        DisplayModeOverlay(
+            modeInfo = displayModeInfo,
+            visible = showDisplayModeOverlay,
+            accentColor = if (isMonochrome) TextPrimary else focusColor,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 36.dp, end = 40.dp)
+        )
     }
 }
 

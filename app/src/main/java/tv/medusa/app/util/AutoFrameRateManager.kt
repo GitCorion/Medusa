@@ -16,9 +16,16 @@ object AutoFrameRateManager {
     private const val TAG = "AutoFrameRateManager"
     private var originalModeId: Int = 0
 
-    fun matchFrameRate(activity: Activity?, videoFps: Float) {
-        if (activity == null || videoFps <= 15f || videoFps > 120f) return
-        val window = activity.window ?: return
+    data class DisplayModeInfo(
+        val modeId: Int,
+        val width: Int,
+        val height: Int,
+        val refreshRate: Float
+    )
+
+    fun matchFrameRate(activity: Activity?, videoFps: Float): DisplayModeInfo? {
+        if (activity == null || videoFps <= 15f || videoFps > 120f) return null
+        val window = activity.window ?: return null
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -27,16 +34,16 @@ object AutoFrameRateManager {
                 } else {
                     @Suppress("DEPRECATION")
                     activity.windowManager.defaultDisplay
-                } ?: return
+                } ?: return null
 
-                val supportedModes = display.supportedModes ?: return
-                if (supportedModes.isEmpty()) return
+                val supportedModes = display.supportedModes ?: return null
+                if (supportedModes.isEmpty()) return null
 
                 if (originalModeId == 0) {
                     originalModeId = window.attributes.preferredDisplayModeId
                 }
 
-                val currentMode = display.mode ?: return
+                val currentMode = display.mode ?: return null
                 val targetRefreshRates = when {
                     // Cine (23.976 / 24 fps) -> 24Hz o múltiplos enteros (48Hz, 120Hz)
                     videoFps in 23.0f..24.5f -> listOf(24.0f, 23.976f, 48.0f, 120.0f)
@@ -58,11 +65,18 @@ object AutoFrameRateManager {
                     val params = window.attributes
                     params.preferredDisplayModeId = bestMode.modeId
                     window.attributes = params
+                    return DisplayModeInfo(
+                        modeId = bestMode.modeId,
+                        width = bestMode.physicalWidth,
+                        height = bestMode.physicalHeight,
+                        refreshRate = bestMode.refreshRate
+                    )
                 }
             }
         } catch (t: Throwable) {
             Log.w(TAG, "No se pudo cambiar la tasa de refresco: ${t.message}")
         }
+        return null
     }
 
     fun restoreOriginal(activity: Activity?) {

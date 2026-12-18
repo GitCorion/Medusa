@@ -34,10 +34,15 @@ import tv.medusa.app.data.remote.jellyfin.NextEpisodeInfo
 import tv.medusa.app.data.remote.jellyfin.SkipMarker
 import tv.medusa.app.data.local.db.AppDatabase
 import tv.medusa.app.data.repository.MediaRepository
+import tv.medusa.app.data.repository.PersonRepository
 import tv.medusa.app.data.repository.buildJellyfinAuthHeader
 import tv.medusa.app.domain.model.MediaItem
 import tv.medusa.app.domain.model.MediaSource
+import tv.medusa.app.domain.model.PersonDetail
+import tv.medusa.app.domain.model.PersonSummary
+import tv.medusa.app.domain.model.buildCanonicalPersonId
 import tv.medusa.app.domain.usecase.GetHomeFeedUseCase
+import tv.medusa.app.util.JellyfinImageUtils
 import tv.medusa.app.util.TvChannelManager
 import tv.medusa.app.util.toOptimizedMediaItem
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -98,7 +103,12 @@ data class PlayerStreamInfo(
     val reloadNonce: Long = 0L,
     val isAutoResume: Boolean = false,
     val seasonNumber: Int? = null,
-    val episodeNumber: Int? = null
+    val episodeNumber: Int? = null,
+    val seriesTitle: String? = null,
+    val year: Int? = null,
+    val overview: String? = null,
+    val logoUrl: String? = null,
+    val cast: List<PersonSummary> = emptyList()
 )
 
 internal const val TORRENT_PREP_TIMEOUT_MS = 15L * 60 * 1000L
@@ -107,7 +117,8 @@ internal const val TORRENT_PREP_TIMEOUT_MS = 15L * 60 * 1000L
 class PlayerViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val userPreferencesRepository: UserPreferencesRepository,
-    private val database: AppDatabase
+    private val database: AppDatabase,
+    private val personRepository: PersonRepository
 ) : ViewModel() {
 
     private val _streamInfo = MutableStateFlow<PlayerStreamInfo?>(null)
@@ -371,6 +382,35 @@ class PlayerViewModel @Inject constructor(
     private val _recommendedList = MutableStateFlow<List<NextEpisodeInfo>>(emptyList())
     val recommendedList: StateFlow<List<NextEpisodeInfo>> = _recommendedList.asStateFlow()
 
+    // ─── Pause overlay person X-Ray inspection ───────────────────────────
+    private val _selectedPausePerson = MutableStateFlow<PersonDetail?>(null)
+    val selectedPausePerson: StateFlow<PersonDetail?> = _selectedPausePerson.asStateFlow()
+
+    private val _isLoadingPausePerson = MutableStateFlow(false)
+    val isLoadingPausePerson: StateFlow<Boolean> = _isLoadingPausePerson.asStateFlow()
+
+    private var pausePersonJob: Job? = null
+
+    fun inspectPausePerson(person: PersonSummary) {
+        pausePersonJob?.cancel()
+        _isLoadingPausePerson.value = true
+        _selectedPausePerson.value = null
+        personRepository.rememberHint(person)
+        pausePersonJob = viewModelScope.launch {
+            val detail = runCatching { personRepository.getPersonDetail(person.id) }.getOrNull()
+            if (_isLoadingPausePerson.value) {
+                _selectedPausePerson.value = detail ?: PersonDetail(summary = person)
+                _isLoadingPausePerson.value = false
+            }
+        }
+    }
+
+    fun clearPausePerson() {
+        pausePersonJob?.cancel()
+        _isLoadingPausePerson.value = false
+        _selectedPausePerson.value = null
+    }
+
     /**
      * Si el decodificador de vídeo falla y existen otras versiones sin intentar (p. ej. 1080p
      * frente a 4K/Dolby Vision), cambia de versión manteniendo la sesión y posición actual.
@@ -492,6 +532,7 @@ class PlayerViewModel @Inject constructor(
             _recapMarker.value = null
             _previewMarker.value = null
             _nextEpisode.value = null
+            clearPausePerson()
             val prefs = userPreferencesRepository.userPreferencesFlow.first()
             val baseUrl = prefs.jellyfinServerUrl
             val token = prefs.jellyfinAccessToken
@@ -884,6 +925,49 @@ class PlayerViewModel @Inject constructor(
             val seriesId = itemDto?.seriesId ?: entity?.seriesId
             isCurrentItemOnDemand = isEffectiveOnDemand(hasCatalogLease, chosenMediaSource?.protocol)
 
+            val resolvedCast = itemDto?.people
+                ?.asSequence()
+                ?.filter { person ->
+                    val name = person.name?.trim().orEmpty()
+                    name.isNotBlank() && person.id.isNotBlank()
+                }
+                ?.sortedBy { person ->
+                    when (person.type?.lowercase()) {
+                        "actor" -> 0
+                        "director" -> 1
+                        "writer" -> 2
+                        "gueststar" -> 3
+                        else -> 4
+                    }
+                }
+                ?.take(12)
+                ?.map { person ->
+                    PersonSummary(
+                        id = buildCanonicalPersonId(tmdbId = null, jellyfinId = person.id),
+                        jellyfinId = person.id,
+                        name = person.name!!.trim(),
+                        role = person.role?.trim()?.takeIf { it.isNotBlank() },
+                        department = person.type,
+                        profileUrl = JellyfinImageUtils.getPosterUrl(
+                            baseUrl = baseUrl,
+                            itemId = person.id,
+                            imageTag = person.primaryImageTag,
+                            token = effectiveToken,
+                            width = 240,
+                            height = 360
+                        )
+                    )
+                }
+                ?.toList()
+                .orEmpty()
+
+            val logoTargetId = seriesId ?: playableId
+            val resolvedLogoUrl = nowPlaying?.logoUrl ?: JellyfinImageUtils.getLogoUrl(
+                baseUrl = baseUrl,
+                itemId = logoTargetId,
+                token = effectiveToken
+            )
+
             _streamInfo.value = PlayerStreamInfo(
                 playableId = playableId,
                 primaryStreamUrl = primaryStreamUrl,
@@ -905,8 +989,27 @@ class PlayerViewModel @Inject constructor(
                 reloadNonce = ++streamReloadNonce,
                 isAutoResume = isAutoResume,
                 seasonNumber = itemDto?.parentIndexNumber,
-                episodeNumber = itemDto?.indexNumber
+                episodeNumber = itemDto?.indexNumber,
+                seriesTitle = itemDto?.seriesName ?: nowPlaying?.seriesName,
+                year = itemDto?.productionYear ?: nowPlaying?.year,
+                overview = itemDto?.overview?.takeIf { it.isNotBlank() } ?: nowPlaying?.overview,
+                logoUrl = resolvedLogoUrl,
+                cast = resolvedCast
             )
+
+            if (resolvedCast.isEmpty()) {
+                val targetCreditsEntity = entity ?: seriesId?.let { database.jellyfinDao().getItemById(it) }
+                if (targetCreditsEntity != null) {
+                    viewModelScope.launch {
+                        val fallbackCast = runCatching { personRepository.getCreditsForItem(targetCreditsEntity) }
+                            .getOrDefault(emptyList())
+                            .take(12)
+                        if (fallbackCast.isNotEmpty() && currentPlayableId == playableId && !sessionFinished) {
+                            _streamInfo.value = _streamInfo.value?.copy(cast = fallbackCast)
+                        }
+                    }
+                }
+            }
             if (hasCatalogLease) {
                 startOnDemandGenerationWatch(
                     playableId = playableId,
@@ -1672,6 +1775,7 @@ class PlayerViewModel @Inject constructor(
             _recapMarker.value = null
             _previewMarker.value = null
             _nextEpisode.value = null
+            clearPausePerson()
             _recommendedList.value = emptyList()
 
             // 1️⃣ Try native MediaSegments (Jellyfin 10.10+) across playable + merged sibling IDs

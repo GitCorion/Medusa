@@ -861,5 +861,12 @@
     <string name="recommend_dialog_cancel">Cancel</string>
     <string name="recommend_sent_toast">Recommendation sent</string>
     <string name="recommend_error_send">Could not send recommendation</string>
+    <string name="player_display_mode_label">Display Mode</string>
+    <string name="player_pause_watching">You\'re watching</string>
+    <string name="player_pause_resume">Resume</string>
+    <string name="player_pause_cast">Cast</string>
+    <string name="player_pause_back_to_cast">Back to cast</string>
+    <string name="player_pause_loading_person">Loading profile…</string>
+    <string name="player_pause_in_library">In your library (%1$d)</string>
 
 </resources>

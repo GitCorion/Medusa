@@ -860,5 +860,12 @@
     <string name="recommend_dialog_cancel">Cancelar</string>
     <string name="recommend_sent_toast">Recomendación enviada</string>
     <string name="recommend_error_send">No se pudo enviar la recomendación</string>
+    <string name="player_display_mode_label">Modo de pantalla</string>
+    <string name="player_pause_watching">Estás viendo</string>
+    <string name="player_pause_resume">Reanudar</string>
+    <string name="player_pause_cast">Reparto</string>
+    <string name="player_pause_back_to_cast">Volver al reparto</string>
+    <string name="player_pause_loading_person">Cargando ficha…</string>
+    <string name="player_pause_in_library">En tu biblioteca (%1$d)</string>
 
 </resources>
