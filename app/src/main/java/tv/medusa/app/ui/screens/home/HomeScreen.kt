@@ -47,7 +47,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import tv.medusa.app.ui.components.CompactFocusedHeader
 import tv.medusa.app.ui.util.dpadVerticalFastScroll
 import tv.medusa.app.ui.util.rememberSampledAmbientColor
 import androidx.compose.ui.layout.ContentScale
@@ -581,30 +580,6 @@ fun HomeScreen(
                     }
                 )
             }
-        }
-
-        val showCompactFocusedHeader by remember(listState) {
-            derivedStateOf {
-                !isTopBarVisible && (listState.firstVisibleItemIndex >= 1 || listState.firstVisibleItemScrollOffset >= 240)
-            }
-        }
-
-        AnimatedVisibility(
-            visible = currentSuccess != null && showCompactFocusedHeader && focusedItem != null && !isTopBarFocused,
-            enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { -it / 2 },
-            exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 2 },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .zIndex(9f)
-        ) {
-            CompactFocusedHeader(
-                item = focusedItem,
-                onPlayClick = { item -> onPlayMedia(item.id) },
-                onDetailClick = { item -> onDetailMedia(item.id) },
-                accentColor = accentColorKey,
-                buttonStyle = buttonStyleKey,
-                isMonochrome = isMonochrome
-            )
         }
 
         if (currentSuccess != null && unnotifiedRecommendations.isNotEmpty()) {

@@ -1,5 +1,6 @@
 package tv.medusa.app.ui.components
 
+import androidx.compose.ui.graphics.Brush
 import tv.medusa.app.ui.theme.LocalIsMonochromeTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,8 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -75,14 +74,10 @@ fun CompactFocusedHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0.0f to Color(0xF004060A),
-                    0.72f to Color(0xCC04060A),
-                    1.0f to Color.Transparent
-                )
-            )
-            .padding(horizontal = 48.dp, vertical = 12.dp)
+            .padding(horizontal = 48.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(tv.medusa.app.ui.theme.AbyssSurface.copy(alpha = 0.90f))
+            .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -193,9 +188,7 @@ fun CompactFocusedHeader(
                         focusedContainerColor = focusColor,
                         focusedContentColor = focusContent
                     ),
-                    modifier = Modifier
-                        .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                        .focusProperties { canFocus = false }
+                    modifier = Modifier.height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -236,9 +229,7 @@ fun CompactFocusedHeader(
                         focusedContainerColor = focusColor,
                         focusedContentColor = focusContent
                     ),
-                    modifier = Modifier
-                        .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-                        .focusProperties { canFocus = false }
+                    modifier = Modifier.height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
