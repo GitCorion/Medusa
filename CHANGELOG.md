@@ -8,6 +8,17 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.1] - 2026-12-18
+
+### Mejorado
+
+- **Ergonomía de foco D-Pad y conservación de scroll en Inicio (`MediaRow`, `GenreRow`, `BrandTileRow`, `TvTopBar`, `SettingsScreen`, `HomeScreen`)**:
+  - Añadido `focusRestorer` en carriles horizontales, barra superior (`TvTopBar`) y rail lateral de Ajustes para recordar el último elemento enfocado al entrar y salir de cada sección.
+  - Conservado el estado de scroll horizontal (`LazyListState`) por sección en `HomeScreen` para no perder la posición al reciclar filas tras desplazarse en vertical.
+- **Optimización de memoria y precarga de imágenes (`MainActivity`, `ImagePrefetcher`)**:
+  - Ajustado `ImageLoader` de Coil con `allowRgb565` automático en dispositivos TV de bajos recursos (`DeviceUtils.isLowResourceDevice`), caché en memoria adaptativa (`8 %` / `14 %`) y paralelismo acotado (`2` / `4`).
+  - Añadido prefetch *look-ahead* de carátulas fuera de pantalla (`PrefetchRowImages` y `PrefetchGridImages`) en Inicio y catálogos (`GenreScreen`, `BrandScreen`, `SeasonalScreen`, `FavoritesScreen`).
+
 ## [2.9.0] - 2026-12-18
 
 ### Añadido
