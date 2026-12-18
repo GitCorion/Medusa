@@ -806,14 +806,13 @@ fun DetailScreen(
                             }
                             if (!overviewText.isNullOrBlank()) {
                                 Spacer(modifier = Modifier.height(18.dp))
-                                Text(
+                                tv.medusa.app.ui.components.AutoScrollingSynopsis(
                                     text = overviewText,
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         lineHeight = 24.sp
                                     ),
                                     color = tv.medusa.app.ui.theme.TvPalette.TextMuted,
-                                    maxLines = 5,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxHeight = 120.dp
                                 )
                             }
                         }
