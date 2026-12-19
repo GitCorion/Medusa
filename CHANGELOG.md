@@ -8,6 +8,15 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.5] - 2026-12-19
+
+### Añadido
+
+- **Escaneo bajo demanda de segmentos (`Intro` / `Outro`) a través del plugin Medusa (`PlayerViewModel`, `JellyfinApiService`, `MedusaModels`)**:
+  - Cuando faltan marcas nativas de `Intro` u `Outro` en `MediaSegments/{itemId}` al iniciar la reproducción, Medusa comprueba si el servidor anuncia la capacidad `segment-scan` y solicita `POST /Medusa/Segments/{itemId}/Scan` una sola vez por ítem y sesión (compatible también con archivos locales no-STRM).
+  - Si el plugin confirma que lanzó el escaneo en segundo plano (`triggered = true`), amplía la ventana de reintentos de `MediaSegments` (`2,5 s → 4 s → 6 s`) para recoger las marcas durante la misma reproducción mientras quedan persistidas en Jellyfin para todos los usuarios.
+  - Retrocompatible: ignora silenciosamente `404`/errores en servidores sin el plugin actualizado.
+
 ## [2.9.4] - 2026-12-19
 
 ### Cambiado
