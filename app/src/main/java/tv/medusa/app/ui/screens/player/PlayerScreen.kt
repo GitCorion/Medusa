@@ -4042,6 +4042,10 @@ private fun TrackOptionItem(
     onClick: () -> Unit
 ) {
     val showIcons = buttonStyle != BUTTON_STYLE_TEXT_ONLY
+    var isFocused by remember { mutableStateOf(false) }
+    val activeAccent = if (isMonochrome) TextPrimary else focusColor
+    val activeInk = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+    val rowContentTint = if (isFocused) activeInk else if (isSelected) activeAccent else tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool
 
     Surface(
         onClick = onClick,
@@ -4049,8 +4053,9 @@ private fun TrackOptionItem(
         scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (isSelected) (if (isMonochrome) Color(0x28FFFFFF) else focusColor.copy(alpha = 0.16f)) else Color.Transparent,
-            focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
-            focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+            contentColor = TextPrimary,
+            focusedContainerColor = activeAccent,
+            focusedContentColor = activeInk
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border.None,
@@ -4059,6 +4064,7 @@ private fun TrackOptionItem(
         modifier = Modifier
             .handleTouchClick { onClick() }
             .fillMaxWidth()
+            .onFocusChanged { isFocused = it.isFocused }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
     ) {
         Row(
@@ -4085,21 +4091,22 @@ private fun TrackOptionItem(
                             imageVector = icon,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = if (isSelected) (if (isMonochrome) TextPrimary else focusColor) else tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool
+                            tint = rowContentTint
                         )
                     } else if (fallbackIcon != null) {
                         Icon(
                             imageVector = fallbackIcon,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = if (isSelected) (if (isMonochrome) TextPrimary else focusColor) else tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool
+                            tint = rowContentTint
                         )
                     }
                 }
                 Text(
                     text = label,
+                    color = if (isFocused) activeInk else TextPrimary,
                     fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -4109,7 +4116,7 @@ private fun TrackOptionItem(
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = if (isMonochrome) TextPrimary else focusColor,
+                    tint = if (isFocused) activeInk else activeAccent,
                     modifier = Modifier.size(18.dp)
                 )
             }
