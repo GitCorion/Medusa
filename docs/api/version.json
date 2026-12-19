@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000220,
-  "versionName": "2.9.7",
+  "versionCode": 1000221,
+  "versionName": "2.9.8",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Fallback a transcodificación HLS al reanudar MKV con seek fallido (`PlayerScreen`)**:\n  - Cuando al reanudar una reproducción (`pos > 0`) ExoPlayer recibe `ERROR_CODE_PARSING_CONTAINER_MALFORMED` repetidamente (p. ej. `Invalid float size`), solicita directamente transcodificación HLS con `StartTimeTicks` al servidor en vez de esperar minutos probando URLs `static=true`.\n  - Corregido el último recurso tras `shouldSkipUnseekableFallbackCandidate` para que también solicite transcodificación HLS en ítems `.strm` afectados por errores de contenedor malformado o no soportado.\n- **Navegación D-Pad en el overlay de error del reproductor (`PlayerScreen`)**:\n  - Evitado que el foco raíz o el auto-hide de 5 s roben el foco de `Reintentar` y `Volver` mientras hay un error visible.\n  - `onKeyEvent` del reproductor deja pasar `◀`, `▶` y `OK`/`Enter` hacia el overlay de error, `BackHandler` sale directamente y los botones quedan agrupados con `focusGroup()`.\n- **Estabilidad de tests en CI (`MedusaServerSyncTest`)**:\n  - Sustituido `mutableListOf<String>()` por `CopyOnWriteArrayList<String>()` para evitar carreras entre hilos de `MockWebServer`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.7/Medusa.apk",
-  "apkSha256": "31ea6da40667c9a0768db4c757436d66738f920354f8fa074af2de2a7d80bf3c",
+  "releaseNotes": "### Corregido\n\n- **Superficies del menú contextual y diálogos (`TvCinematicSceneOverlay`, `RecommendMediaDialog`, `RecommendationNotificationDialog`, `SeriesManagementComponents`, `MediaContextMenuDialog`, `PlayerScreen`)**:\n  - Eliminado `.copy(alpha = 0.35f..0.70f)` sobre `TvPalette.GlassSubtle` (`Color(0x14FFFFFF)`), que sustituía su alfa original y pintaba los botones en reposo como bloques gris claro de alto contraste en lugar de cristal oscuro sutil.\n  - Sustituidos colores hardcodeados restantes (`Color(0xFF475569)` → `TvPalette.Placeholder` en `MediaContextMenuDialog`; tarjeta de error de `PlayerScreen` alineada con `AbyssSurface`, `TvCornerRadius.Dialog` y `TvPalette.SemanticError`).\n\n### Mejorado\n\n- **`LocalButtonStyle` global en toda la interfaz (`TvDesignSystem`, `MainActivity`, `TvBackButton`, `TvCinematicSceneOverlay`, `MasterFilmTrigger`, `RecommendMediaDialog`, `SeriesManagementComponents`, `PlayerPauseOverlay`, `PlayerScreen`)**:\n  - Propagada la preferencia de estilo de botones (`Solo iconos` / `Solo texto` / `Iconos y texto`) mediante `CompositionLocalProvider` a toda la app.\n  - En **Solo texto** se ocultan todos los iconos decorativos en menús contextuales, diálogos, botones de acción y overlays del reproductor.\n  - En **Solo iconos** los botones compactos autoexplicativos (*Volver*, *Reanudar*, *Omitir intro*, *Volver al reparto*, barra superior y filtros) muestran solo el icono, manteniendo el texto en filas de menú vertical donde ocultarlo dejaría opciones ilegibles.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.8/Medusa.apk",
+  "apkSha256": "83af5e20a762c26506e3e0f855c9b02580dfb68696b2d0bc67b77860fb5537b7",
   "signatures": []
 }
