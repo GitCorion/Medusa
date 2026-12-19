@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Test
 import tv.medusa.app.data.remote.jellyfin.MedusaCapabilitiesDto
+import tv.medusa.app.data.remote.jellyfin.MedusaSegmentScanResponseDto
 import tv.medusa.app.data.remote.jellyfin.TodFormatUtils
 import tv.medusa.app.data.remote.jellyfin.MedusaHttpException
 import tv.medusa.app.data.remote.jellyfin.MedusaPrepareResponseDto
@@ -53,6 +54,39 @@ class MedusaTorrentPluginTest {
 
         val missingPrepare = caps.copy(features = listOf("status"))
         assertFalse(missingPrepare.isSupported)
+        assertFalse(caps.supportsSegmentScan)
+    }
+
+    @Test
+    fun capabilities_andSegmentScanResponse_parsing() {
+        val rawCaps = """
+            {
+              "api_version": 1,
+              "plugin_version": "1.2.0.20",
+              "features": ["status", "prepare", "segment-scan"],
+              "proxy_configured": true
+            }
+        """.trimIndent()
+        val caps = json.decodeFromString<MedusaCapabilitiesDto>(rawCaps)
+        assertTrue(caps.supportsSegmentScan)
+
+        val rawScan = """
+            {
+              "item_id": "abc-123",
+              "status": "triggered",
+              "triggered": true,
+              "count": 0,
+              "has_intro": false,
+              "has_outro": false
+            }
+        """.trimIndent()
+        val scan = json.decodeFromString<MedusaSegmentScanResponseDto>(rawScan)
+        assertEquals("abc-123", scan.itemId)
+        assertEquals("triggered", scan.status)
+        assertTrue(scan.triggered)
+        assertEquals(0, scan.count)
+        assertFalse(scan.hasIntro)
+        assertFalse(scan.hasOutro)
     }
 
     @Test

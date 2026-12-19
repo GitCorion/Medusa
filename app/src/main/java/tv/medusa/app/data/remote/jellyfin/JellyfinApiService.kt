@@ -352,4 +352,10 @@ interface JellyfinApiService {
         @Header("X-Emby-Device-Id") deviceId: String,
         @Path("itemId") itemId: String
     ): retrofit2.Response<okhttp3.ResponseBody>
+
+    @POST("Medusa/Segments/{itemId}/Scan")
+    suspend fun scanMedusaSegments(
+        @Header("Authorization") authHeader: String,
+        @Path("itemId") itemId: String
+    ): retrofit2.Response<MedusaSegmentScanResponseDto>
 }

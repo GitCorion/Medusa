@@ -251,6 +251,9 @@ class PlayerViewModel @Inject constructor(
     private var isCurrentItemOnDemand: Boolean = false
     private var hasCatalogLease: Boolean = false
     private var medusaLeaseSupported: Boolean = false
+    private var medusaSegmentScanSupported: Boolean? = null
+    private var segmentScanTriggeredForItemId: String? = null
+    private var segmentScanTriggeredSuccessfully: Boolean = false
     private var activeOnDemandReleaseId: Long? = null
     private var audioTrackRetryUsed: Boolean = false
     /** JSON de capacidades enviado en todas las consultas Medusa de la sesión actual. */
@@ -531,6 +534,8 @@ class PlayerViewModel @Inject constructor(
             isCurrentItemOnDemand = false
             hasCatalogLease = false
             medusaLeaseSupported = false
+            segmentScanTriggeredForItemId = null
+            segmentScanTriggeredSuccessfully = false
             activeOnDemandReleaseId = null
             // Nueva carga de reproducción: la sesión anterior ya no está activa.
             sessionFinished = false
@@ -554,6 +559,9 @@ class PlayerViewModel @Inject constructor(
             val token = prefs.jellyfinAccessToken
             val userId = prefs.jellyfinUserId
 
+            if (jellyfinBaseUrl != baseUrl) {
+                medusaSegmentScanSupported = null
+            }
             jellyfinBaseUrl = baseUrl
             jellyfinAuthHeader = buildJellyfinAuthHeader(token = token)
 
@@ -1434,10 +1442,16 @@ class PlayerViewModel @Inject constructor(
                 )
                 Log.i("PlayerViewModel", "Reported PlaybackStart: itemId=$reportedItemId playSessionId=$sessionId playMethod=$method posMs=$positionMs")
                 if (!sessionFinished && currentPlayableId == reportedItemId && !hasAllPrimarySegments()) {
+                    val delays = if (segmentScanTriggeredSuccessfully && segmentScanTriggeredForItemId == reportedItemId) {
+                        listOf(2_500L, 4_000L, 6_000L)
+                    } else {
+                        listOf(2_500L, 4_000L)
+                    }
                     schedulePostStartSegmentsRefresh(
                         itemId = reportedItemId,
                         baseUrl = baseUrl,
-                        authHeader = authHeader
+                        authHeader = authHeader,
+                        delaysMs = delays
                     )
                 }
             }.onFailure { e ->
@@ -1768,12 +1782,13 @@ class PlayerViewModel @Inject constructor(
     private fun schedulePostStartSegmentsRefresh(
         itemId: String,
         baseUrl: String,
-        authHeader: String
+        authHeader: String,
+        delaysMs: List<Long> = listOf(2_500L, 4_000L)
     ) {
         segmentRefreshJob?.cancel()
         segmentRefreshJob = viewModelScope.launch {
             val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
-            for (delayMs in listOf(2_500L, 4_000L)) {
+            for (delayMs in delaysMs) {
                 delay(delayMs)
                 if (!isActive || sessionFinished || currentPlayableId != itemId || hasAllPrimarySegments()) {
                     return@launch
@@ -1783,6 +1798,50 @@ class PlayerViewModel @Inject constructor(
                     return@launch
                 }
             }
+        }
+    }
+
+    private suspend fun maybeTriggerOnDemandSegmentScan(
+        api: JellyfinApiService,
+        authHeader: String,
+        itemId: String
+    ) {
+        if (hasAllPrimarySegments() || segmentScanTriggeredForItemId == itemId) return
+
+        val supported = medusaSegmentScanSupported ?: run {
+            val capsRes = runCatching { api.getMedusaCapabilities() }.getOrNull()
+            val isSupported = capsRes?.isSuccessful == true && capsRes.body()?.supportsSegmentScan == true
+            if (capsRes != null) {
+                medusaSegmentScanSupported = isSupported
+            }
+            isSupported
+        }
+        if (!supported) return
+
+        segmentScanTriggeredForItemId = itemId
+        val scanRes = runCatching {
+            api.scanMedusaSegments(authHeader = authHeader, itemId = itemId)
+        }.onFailure { e ->
+            Log.d("PlayerViewModel", "Medusa segment scan request failed for $itemId: ${e.message}")
+        }.getOrNull()
+
+        if (scanRes?.isSuccessful == true) {
+            val body = scanRes.body()
+            Log.i(
+                "PlayerViewModel",
+                "Medusa segment scan ($itemId): status=${body?.status} triggered=${body?.triggered} count=${body?.count}"
+            )
+            if (body?.triggered == true && !sessionFinished && currentPlayableId == itemId && !hasAllPrimarySegments()) {
+                segmentScanTriggeredSuccessfully = true
+                schedulePostStartSegmentsRefresh(
+                    itemId = itemId,
+                    baseUrl = jellyfinBaseUrl,
+                    authHeader = authHeader,
+                    delaysMs = listOf(2_500L, 4_000L, 6_000L)
+                )
+            }
+        } else if (scanRes != null) {
+            Log.d("PlayerViewModel", "Medusa segment scan HTTP ${scanRes.code()} for $itemId")
         }
     }
 
@@ -1805,6 +1864,16 @@ class PlayerViewModel @Inject constructor(
 
             // 1️⃣ Try native MediaSegments (Jellyfin 10.10+) across playable + merged sibling IDs
             fetchAndApplyMediaSegments(api = api, authHeader = jellyfinAuthHeader, itemId = itemId)
+
+            // 1️⃣b If Intro or Outro is missing, ask Medusa companion plugin to scan this item directly
+            // so TheIntroDB/segment markers get stored server-side for all users.
+            if (!hasAllPrimarySegments()) {
+                maybeTriggerOnDemandSegmentScan(
+                    api = api,
+                    authHeader = jellyfinAuthHeader,
+                    itemId = itemId
+                )
+            }
 
             // 2️⃣ Fallback: Intro Skipper plugin — si todavía no tenemos marcador de intro, consultar plugin
             if (_introMarker.value == null) {
@@ -2091,6 +2160,7 @@ class PlayerViewModel @Inject constructor(
             return true to null
         }
         medusaLeaseSupported = capsBody.features.any { it.equals("lease", ignoreCase = true) }
+        medusaSegmentScanSupported = capsBody.supportsSegmentScan
         val maxWidth = if (supports4K) 3840 else 1920
 
         // 2. Consultar estado: GET /Medusa/Status/{itemId}?release=...&maxWidth=...&supports4k=...&supportsDv=...

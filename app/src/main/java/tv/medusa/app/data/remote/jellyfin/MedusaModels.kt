@@ -52,7 +52,20 @@ data class MedusaCapabilitiesDto(
 
     val supportsRecommendations: Boolean
         get() = features.any { it.equals("recommendations", ignoreCase = true) }
+
+    val supportsSegmentScan: Boolean
+        get() = features.any { it.equals("segment-scan", ignoreCase = true) }
 }
+
+@Serializable
+data class MedusaSegmentScanResponseDto(
+    @SerialName("item_id") val itemId: String = "",
+    @SerialName("status") val status: String = "",
+    @SerialName("triggered") val triggered: Boolean = false,
+    @SerialName("count") val count: Int = 0,
+    @SerialName("has_intro") val hasIntro: Boolean = false,
+    @SerialName("has_outro") val hasOutro: Boolean = false
+)
 
 @Serializable
 data class TodTorrentStatusDto(
