@@ -1,21 +1,18 @@
 package tv.medusa.app.ui.screens.player
 
 import android.text.format.DateFormat
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -66,14 +64,20 @@ import tv.medusa.app.R
 import tv.medusa.app.domain.model.PersonDetail
 import tv.medusa.app.domain.model.PersonSummary
 import tv.medusa.app.ui.components.AutoScrollingSynopsis
+import tv.medusa.app.ui.theme.AbyssSurface
+import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
+import tv.medusa.app.ui.theme.TvChipDefaults
+import tv.medusa.app.ui.theme.TvCornerRadius
 import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.util.MotionPrefs
 
 /**
- * Apple TV+ / X-Ray style editorial pause overlay shown when playback is paused cleanly
- * and player HUD controls are hidden. Keeps zero real-time blur and respects MotionPrefs.
+ * Integrated Apple TV+ style pause overlay aligned with Medusa's exact tokens:
+ * - Soft directional gradient keeping the paused video frame clearly alive (0% blur).
+ * - Zero idle borders, zero white outer focus rings, scale 1.0f, exact focusColor/focusContent contrast.
+ * - Inline expandable cast detail right above the cast strip instead of replacing the whole screen.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -93,8 +97,7 @@ fun PlayerPauseOverlay(
     val reduceMotion = MotionPrefs.reduceMotion(LocalContext.current)
     val resumeFocusRequester = remember { FocusRequester() }
     val backFocusRequester = remember { FocusRequester() }
-
-    val animDuration = if (reduceMotion) 0 else 280
+    val animDuration = if (reduceMotion) 0 else 260
 
     AnimatedVisibility(
         visible = visible,
@@ -104,64 +107,101 @@ fun PlayerPauseOverlay(
     ) {
         val accent = if (isMonochrome) TextPrimary else focusColor
         val accentInk = if (isMonochrome) TvPalette.FocusInk else focusContent
+        val inspectingCast = selectedPerson != null || isLoadingPerson
+
+        LaunchedEffect(visible, inspectingCast, selectedPerson?.summary?.id) {
+            if (!visible) return@LaunchedEffect
+            delay(80L)
+            runCatching {
+                if (inspectingCast) {
+                    backFocusRequester.requestFocus()
+                } else {
+                    resumeFocusRequester.requestFocus()
+                }
+            }
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.horizontalGradient(
-                        0.0f to Color(0xEB04060A),
-                        0.56f to Color(0xB804060A),
-                        1.0f to Color(0x4504060A)
+                    Brush.verticalGradient(
+                        0.0f to AbyssVoid.copy(alpha = 0.28f),
+                        0.45f to AbyssVoid.copy(alpha = 0.42f),
+                        1.0f to AbyssVoid.copy(alpha = 0.88f)
                     )
                 )
-                .padding(horizontal = 56.dp, vertical = 40.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        0.0f to AbyssVoid.copy(alpha = 0.80f),
+                        0.55f to AbyssVoid.copy(alpha = 0.34f),
+                        1.0f to Color.Transparent
+                    )
+                )
+                .padding(horizontal = 48.dp, vertical = 36.dp)
         ) {
-            // Top-right unobtrusive live wall-clock
-            PauseOverlayClock(
-                modifier = Modifier.align(Alignment.TopEnd)
-            )
+            PauseOverlayClock(modifier = Modifier.align(Alignment.TopEnd))
 
-            val showPersonView = selectedPerson != null || isLoadingPerson
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Top-left editorial identity (remains visible even when inspecting cast!)
+                PauseEditorialIdentity(
+                    info = info,
+                    accent = accent,
+                    accentInk = accentInk,
+                    resumeFocusRequester = resumeFocusRequester,
+                    onResume = onResume,
+                    compact = inspectingCast
+                )
 
-            LaunchedEffect(visible, showPersonView, selectedPerson?.summary?.id) {
-                if (!visible) return@LaunchedEffect
-                delay(80L)
-                runCatching {
-                    if (showPersonView) {
-                        backFocusRequester.requestFocus()
-                    } else {
-                        resumeFocusRequester.requestFocus()
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Inline expandable cast detail card above the cast strip
+                    AnimatedVisibility(
+                        visible = inspectingCast,
+                        enter = fadeIn(tween(if (reduceMotion) 0 else 200)) +
+                            expandVertically(tween(if (reduceMotion) 0 else 220)),
+                        exit = fadeOut(tween(if (reduceMotion) 0 else 160)) +
+                            shrinkVertically(tween(if (reduceMotion) 0 else 180))
+                    ) {
+                        InlineCastDetailCard(
+                            detail = selectedPerson,
+                            isLoading = isLoadingPerson,
+                            accent = accent,
+                            accentInk = accentInk,
+                            backFocusRequester = backFocusRequester,
+                            onBack = onClearPerson
+                        )
                     }
-                }
-            }
 
-            AnimatedContent(
-                targetState = showPersonView,
-                transitionSpec = {
-                    fadeIn(tween(if (reduceMotion) 0 else 200)) togetherWith
-                        fadeOut(tween(if (reduceMotion) 0 else 160))
-                },
-                label = "pauseOverlayMode"
-            ) { inspectingCast ->
-                if (inspectingCast) {
-                    PauseCastDetailView(
-                        detail = selectedPerson,
-                        isLoading = isLoadingPerson,
-                        accent = accent,
-                        accentInk = accentInk,
-                        backFocusRequester = backFocusRequester,
-                        onBack = onClearPerson
-                    )
-                } else {
-                    PauseEditorialOverview(
-                        info = info,
-                        accent = accent,
-                        accentInk = accentInk,
-                        resumeFocusRequester = resumeFocusRequester,
-                        onResume = onResume,
-                        onSelectPerson = onSelectPerson
-                    )
+                    if (info.cast.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = stringResource(R.string.player_pause_cast).uppercase(Locale.getDefault()),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    letterSpacing = 1.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = TextSecondary
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(end = 24.dp)
+                            ) {
+                                items(info.cast, key = { it.id.ifBlank { it.name } }) { person ->
+                                    val isSelected = selectedPerson?.summary?.id == person.id
+                                    PauseCastChip(
+                                        person = person,
+                                        isSelected = isSelected,
+                                        accent = accent,
+                                        accentInk = accentInk,
+                                        onClick = { onSelectPerson(person) }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -183,95 +223,90 @@ private fun PauseOverlayClock(modifier: Modifier = Modifier) {
     Text(
         text = formattedTime,
         style = MaterialTheme.typography.titleLarge.copy(
-            fontSize = 22.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.Medium,
             fontFeatureSettings = "tnum"
         ),
-        color = TextPrimary.copy(alpha = 0.85f),
+        color = TextPrimary.copy(alpha = 0.88f),
         modifier = modifier
     )
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun PauseEditorialOverview(
+private fun PauseEditorialIdentity(
     info: PlayerStreamInfo,
     accent: Color,
     accentInk: Color,
     resumeFocusRequester: FocusRequester,
     onResume: () -> Unit,
-    onSelectPerson: (PersonSummary) -> Unit
+    compact: Boolean
 ) {
     var logoFailed by remember(info.logoUrl) { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
+        modifier = Modifier.fillMaxWidth(0.58f),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.62f)
-                .weight(1f, fill = false),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.player_pause_watching).uppercase(Locale.getDefault()),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    letterSpacing = 1.4.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = accent
+        Text(
+            text = stringResource(R.string.player_pause_watching).uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelMedium.copy(
+                letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = accent
+        )
+
+        if (!info.logoUrl.isNullOrBlank() && !logoFailed) {
+            AsyncImage(
+                model = info.logoUrl,
+                contentDescription = info.seriesTitle ?: info.title,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.CenterStart,
+                onError = { logoFailed = true },
+                modifier = Modifier
+                    .height(if (compact) 48.dp else 68.dp)
+                    .widthIn(max = 340.dp)
             )
+        } else {
+            Text(
+                text = (info.seriesTitle?.takeIf { it.isNotBlank() } ?: info.title)
+                    .ifBlank { stringResource(R.string.player_playing) },
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontSize = if (compact) 26.sp else 32.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
-            if (!info.logoUrl.isNullOrBlank() && !logoFailed) {
-                AsyncImage(
-                    model = info.logoUrl,
-                    contentDescription = info.seriesTitle ?: info.title,
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterStart,
-                    onError = { logoFailed = true },
-                    modifier = Modifier
-                        .height(74.dp)
-                        .widthIn(max = 360.dp)
-                )
-            } else {
-                Text(
-                    text = (info.seriesTitle?.takeIf { it.isNotBlank() } ?: info.title)
-                        .ifBlank { stringResource(R.string.player_playing) },
-                    style = MaterialTheme.typography.displayMedium.copy(
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+        val subtitleParts = buildList {
+            if (info.seasonNumber != null && info.episodeNumber != null) {
+                add(String.format(Locale.US, "T%02d · E%02d", info.seasonNumber, info.episodeNumber))
             }
+            if (!info.seriesTitle.isNullOrBlank() && info.title.isNotBlank() && info.title != info.seriesTitle) {
+                add(info.title)
+            }
+            if (info.year != null && info.year > 0) {
+                add(info.year.toString())
+            }
+            if (info.currentVersionName.isNotBlank()) {
+                add(info.currentVersionName)
+            }
+        }
+        if (subtitleParts.isNotEmpty()) {
+            Text(
+                text = subtitleParts.joinToString("  •  "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
-            val subtitleParts = buildList {
-                if (info.seasonNumber != null && info.episodeNumber != null) {
-                    add(String.format(Locale.US, "T%02d · E%02d", info.seasonNumber, info.episodeNumber))
-                }
-                if (!info.seriesTitle.isNullOrBlank() && info.title.isNotBlank() && info.title != info.seriesTitle) {
-                    add(info.title)
-                }
-                if (info.year != null && info.year > 0) {
-                    add(info.year.toString())
-                }
-                if (info.currentVersionName.isNotBlank()) {
-                    add(info.currentVersionName)
-                }
-            }
-            if (subtitleParts.isNotEmpty()) {
-                Text(
-                    text = subtitleParts.joinToString("  •  "),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
+        if (!compact) {
             val cleanOverview = info.overview?.trim()?.takeIf {
                 it.isNotBlank() &&
                     !it.startsWith("Sin descripción disponible", ignoreCase = true) &&
@@ -280,78 +315,48 @@ private fun PauseEditorialOverview(
             if (!cleanOverview.isNullOrBlank()) {
                 AutoScrollingSynopsis(
                     text = cleanOverview,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        lineHeight = 22.sp
-                    ),
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                     color = TvPalette.TextMuted,
-                    maxHeight = 110.dp
+                    maxHeight = 96.dp
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
+            var isResumeFocused by remember { mutableStateOf(false) }
             Surface(
                 onClick = onResume,
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                shape = ClickableSurfaceDefaults.shape(TvChipDefaults.Shape),
+                scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = Color(0xCC161C28),
+                    containerColor = TvPalette.SurfaceChip,
                     focusedContainerColor = accent,
                     contentColor = TextPrimary,
                     focusedContentColor = accentInk
                 ),
                 border = ClickableSurfaceDefaults.border(
-                    border = Border(
-                        border = BorderStroke(1.dp, Color(0x33FFFFFF)),
-                        shape = RoundedCornerShape(999.dp)
-                    ),
-                    focusedBorder = Border(
-                        border = BorderStroke(2.dp, Color.White.copy(alpha = 0.9f)),
-                        shape = RoundedCornerShape(999.dp)
-                    )
+                    border = Border.None,
+                    focusedBorder = Border.None
                 ),
-                modifier = Modifier.focusRequester(resumeFocusRequester)
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .focusRequester(resumeFocusRequester)
+                    .onFocusChanged { isResumeFocused = it.isFocused }
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        tint = if (isResumeFocused) accentInk else TextPrimary,
+                        modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = stringResource(R.string.player_pause_resume),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = if (isResumeFocused) accentInk else TextPrimary
                     )
-                }
-            }
-        }
-
-        if (info.cast.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.player_pause_cast).uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        letterSpacing = 1.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = TextSecondary
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(end = 24.dp)
-                ) {
-                    items(info.cast, key = { it.id.ifBlank { it.name } }) { person ->
-                        PauseCastChip(
-                            person = person,
-                            accent = accent,
-                            accentInk = accentInk,
-                            onClick = { onSelectPerson(person) }
-                        )
-                    }
                 }
             }
         }
@@ -362,42 +367,42 @@ private fun PauseEditorialOverview(
 @Composable
 private fun PauseCastChip(
     person: PersonSummary,
+    isSelected: Boolean,
     accent: Color,
     accentInk: Color,
     onClick: () -> Unit
 ) {
+    var isFocused by remember { mutableStateOf(false) }
+    val primaryTextColor = if (isFocused) accentInk else TextPrimary
+    val secondaryTextColor = if (isFocused) accentInk.copy(alpha = 0.78f) else TextSecondary
+
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(TvCornerRadius.Card)),
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xCC121722),
+            containerColor = if (isSelected) accent.copy(alpha = 0.22f) else AbyssSurface.copy(alpha = 0.80f),
             focusedContainerColor = accent,
             contentColor = TextPrimary,
             focusedContentColor = accentInk
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(1.dp, Color(0x26FFFFFF)),
-                shape = RoundedCornerShape(999.dp)
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White.copy(alpha = 0.85f)),
-                shape = RoundedCornerShape(999.dp)
-            )
-        )
+            border = Border.None,
+            focusedBorder = Border.None
+        ),
+        modifier = Modifier.onFocusChanged { isFocused = it.isFocused }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)
+            modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 7.dp, bottom = 7.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1F2737))
+                    .background(if (isFocused) accentInk.copy(alpha = 0.16f) else TvPalette.GlassRaised)
             ) {
                 if (!person.profileUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -409,8 +414,8 @@ private fun PauseCastChip(
                 } else {
                     Text(
                         text = person.name.take(1).uppercase(Locale.getDefault()),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = primaryTextColor
                     )
                 }
             }
@@ -418,6 +423,7 @@ private fun PauseCastChip(
                 Text(
                     text = person.name,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = primaryTextColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -425,7 +431,7 @@ private fun PauseCastChip(
                     Text(
                         text = person.role,
                         style = MaterialTheme.typography.bodySmall,
-                        color = TvPalette.TextMuted.copy(alpha = 0.78f),
+                        color = secondaryTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -437,7 +443,7 @@ private fun PauseCastChip(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun PauseCastDetailView(
+private fun InlineCastDetailCard(
     detail: PersonDetail?,
     isLoading: Boolean,
     accent: Color,
@@ -445,53 +451,30 @@ private fun PauseCastDetailView(
     backFocusRequester: FocusRequester,
     onBack: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(0.72f),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Surface(
-                onClick = onBack,
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                colors = ClickableSurfaceDefaults.colors(
-                    containerColor = Color(0xCC161C28),
-                    focusedContainerColor = accent,
-                    contentColor = TextPrimary,
-                    focusedContentColor = accentInk
-                ),
-                modifier = Modifier.focusRequester(backFocusRequester)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.player_pause_back_to_cast),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                }
-            }
+    var isBackFocused by remember { mutableStateOf(false) }
 
+    Column(
+        modifier = Modifier
+            .fillMaxWidth(0.76f)
+            .clip(RoundedCornerShape(TvCornerRadius.Card))
+            .background(AbyssSurface.copy(alpha = 0.90f))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             if (isLoading && detail == null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(top = 24.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CircularProgressIndicator(
                         color = accent,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(22.dp)
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = stringResource(R.string.player_pause_loading_person),
@@ -502,14 +485,15 @@ private fun PauseCastDetailView(
             } else if (detail != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(96.dp)
+                            .size(56.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1F2737))
+                            .background(TvPalette.GlassRaised)
                     ) {
                         if (!detail.summary.profileUrl.isNullOrBlank()) {
                             AsyncImage(
@@ -521,16 +505,15 @@ private fun PauseCastDetailView(
                         } else {
                             Text(
                                 text = detail.summary.name.take(1).uppercase(Locale.getDefault()),
-                                style = MaterialTheme.typography.headlineLarge,
+                                style = MaterialTheme.typography.titleLarge,
                                 color = TextPrimary
                             )
                         }
                     }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = detail.summary.name,
-                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = TextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -543,7 +526,7 @@ private fun PauseCastDetailView(
                         if (metaLine.isNotBlank()) {
                             Text(
                                 text = metaLine,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -551,58 +534,87 @@ private fun PauseCastDetailView(
                         }
                     }
                 }
+            }
 
-                val bio = detail.biography?.trim()?.takeIf { it.isNotBlank() }
-                if (bio != null) {
-                    AutoScrollingSynopsis(
-                        text = bio,
-                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                        color = TvPalette.TextMuted,
-                        maxHeight = 140.dp
+            Surface(
+                onClick = onBack,
+                shape = ClickableSurfaceDefaults.shape(TvChipDefaults.Shape),
+                scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = TvPalette.SurfaceChip,
+                    focusedContainerColor = accent,
+                    contentColor = TextPrimary,
+                    focusedContentColor = accentInk
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border.None,
+                    focusedBorder = Border.None
+                ),
+                modifier = Modifier
+                    .focusRequester(backFocusRequester)
+                    .onFocusChanged { isBackFocused = it.isFocused }
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null,
+                        tint = if (isBackFocused) accentInk else TextPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.player_pause_back_to_cast),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (isBackFocused) accentInk else TextPrimary
                     )
                 }
+            }
+        }
 
-                if (detail.inLibraryCredits.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(R.string.player_pause_in_library, detail.inLibraryCredits.size),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = TextSecondary
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth()
+        if (detail != null) {
+            val bio = detail.biography?.trim()?.takeIf { it.isNotBlank() }
+            if (bio != null) {
+                AutoScrollingSynopsis(
+                    text = bio,
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+                    color = TvPalette.TextMuted,
+                    maxHeight = 76.dp
+                )
+            }
+
+            if (detail.inLibraryCredits.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(detail.inLibraryCredits.take(8), key = { it.id }) { credit ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(TvCornerRadius.BadgeMedium))
+                                .background(TvPalette.GlassSubtle)
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
-                            items(detail.inLibraryCredits.take(8), key = { it.id }) { credit ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            if (!credit.posterUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = credit.posterUrl,
+                                    contentDescription = credit.title,
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0x99121722))
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    if (!credit.posterUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = credit.posterUrl,
-                                            contentDescription = credit.title,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .width(28.dp)
-                                                .height(40.dp)
-                                                .clip(RoundedCornerShape(4.dp))
-                                        )
-                                    }
-                                    Text(
-                                        text = credit.title,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 150.dp)
-                                    )
-                                }
+                                        .width(24.dp)
+                                        .height(34.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                )
                             }
+                            Text(
+                                text = credit.title,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 140.dp)
+                            )
                         }
                     }
                 }

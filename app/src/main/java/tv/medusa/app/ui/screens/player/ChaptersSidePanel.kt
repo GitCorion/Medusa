@@ -1,6 +1,5 @@
 package tv.medusa.app.ui.screens.player
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +21,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -44,13 +47,16 @@ import coil.compose.AsyncImage
 import java.util.Locale
 import kotlinx.coroutines.delay
 import tv.medusa.app.R
+import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
+import tv.medusa.app.ui.theme.TvCornerRadius
 import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.util.tvOverlayKeyGuard
 
 /**
- * Right-anchored borderless chapter browser panel aligned with Medusa's zero-blur overlay language.
+ * Integrated right-edge chapter selector matching PlayerCustomModalSheet:
+ * soft directional gradient (0% blur), zero borders, scale 1.0f, contrast-safe focus text.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -88,23 +94,24 @@ fun ChaptersSidePanel(
             .tvOverlayKeyGuard(onBack = onDismiss),
         contentAlignment = Alignment.CenterEnd
     ) {
-        // Right-edge open scrim without closed box borders
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .width(460.dp)
+                .width(420.dp)
                 .background(
                     Brush.horizontalGradient(
-                        0.0f to Color.Transparent,
-                        0.18f to Color(0xCC04060A),
-                        1.0f to Color(0xF504060A)
+                        colorStops = arrayOf(
+                            0.00f to Color.Transparent,
+                            0.22f to AbyssVoid.copy(alpha = 0.72f),
+                            1.00f to AbyssVoid.copy(alpha = 0.92f)
+                        )
                     )
                 )
-                .padding(start = 64.dp, end = 36.dp, top = 40.dp, bottom = 36.dp)
+                .padding(start = 52.dp, end = 36.dp, top = 36.dp, bottom = 36.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -113,7 +120,7 @@ fun ChaptersSidePanel(
                 ) {
                     Text(
                         text = stringResource(R.string.player_chapters).uppercase(Locale.getDefault()),
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.titleSmall.copy(
                             letterSpacing = 1.2.sp,
                             fontWeight = FontWeight.Bold
                         ),
@@ -121,14 +128,14 @@ fun ChaptersSidePanel(
                     )
                     Text(
                         text = "${activeIdx + 1} / ${chapters.size}",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary
                     )
                 }
 
                 LazyColumn(
                     state = listState,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(vertical = 4.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -143,31 +150,27 @@ fun ChaptersSidePanel(
                             0f
                         }
 
+                        var isFocused by remember { mutableStateOf(false) }
+                        val titleColor = if (isFocused) accentInk else TextPrimary
+                        val timeColor = if (isFocused) accentInk.copy(alpha = 0.80f) else TextSecondary
+
                         Surface(
                             onClick = { onSelectChapter(chapter) },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                            scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                             colors = ClickableSurfaceDefaults.colors(
-                                containerColor = if (isCurrent) accent.copy(alpha = 0.16f) else Color(0xB3121722),
+                                containerColor = if (isCurrent) accent.copy(alpha = 0.16f) else Color.Transparent,
                                 focusedContainerColor = accent,
                                 contentColor = TextPrimary,
                                 focusedContentColor = accentInk
                             ),
                             border = ClickableSurfaceDefaults.border(
-                                border = Border(
-                                    border = BorderStroke(
-                                        width = if (isCurrent) 1.dp else 0.5.dp,
-                                        color = if (isCurrent) accent.copy(alpha = 0.7f) else Color(0x1EFFFFFF)
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                ),
-                                focusedBorder = Border(
-                                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.9f)),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
+                                border = Border.None,
+                                focusedBorder = Border.None
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onFocusChanged { isFocused = it.isFocused }
                                 .then(if (isCurrent) Modifier.focusRequester(activeFocusRequester) else Modifier)
                         ) {
                             Column(
@@ -182,10 +185,10 @@ fun ChaptersSidePanel(
                                     if (!chapter.thumbnailUrl.isNullOrBlank()) {
                                         Box(
                                             modifier = Modifier
-                                                .width(96.dp)
-                                                .height(54.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(Color(0xFF1A2232))
+                                                .width(92.dp)
+                                                .height(52.dp)
+                                                .clip(RoundedCornerShape(TvCornerRadius.BadgeMedium))
+                                                .background(TvPalette.GlassRaised)
                                         ) {
                                             AsyncImage(
                                                 model = chapter.thumbnailUrl,
@@ -203,8 +206,9 @@ fun ChaptersSidePanel(
                                         Text(
                                             text = chapterTitle,
                                             style = MaterialTheme.typography.labelLarge.copy(
-                                                fontWeight = FontWeight.SemiBold
+                                                fontWeight = if (isCurrent || isFocused) FontWeight.Bold else FontWeight.Medium
                                             ),
+                                            color = titleColor,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -213,7 +217,7 @@ fun ChaptersSidePanel(
                                             style = MaterialTheme.typography.bodySmall.copy(
                                                 fontFeatureSettings = "tnum"
                                             ),
-                                            color = TextSecondary
+                                            color = timeColor
                                         )
                                     }
                                 }
@@ -221,12 +225,12 @@ fun ChaptersSidePanel(
                                 if (isCurrent && progress > 0f) {
                                     LinearProgressIndicator(
                                         progress = { progress },
-                                        color = accent,
-                                        trackColor = Color(0x33FFFFFF),
+                                        color = if (isFocused) accentInk else accent,
+                                        trackColor = if (isFocused) accentInk.copy(alpha = 0.25f) else TvPalette.GlassIdle,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(3.dp)
-                                            .clip(RoundedCornerShape(999.dp))
+                                            .clip(RoundedCornerShape(TvCornerRadius.BadgeSmall))
                                     )
                                 }
                             }

@@ -36,14 +36,16 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import tv.medusa.app.R
+import tv.medusa.app.ui.theme.AbyssSurface
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
+import tv.medusa.app.ui.theme.TvCornerRadius
 import tv.medusa.app.ui.util.MotionPrefs
 import tv.medusa.app.util.AutoFrameRateManager
 
 /**
  * Minimal non-focusable HUD badge announcing an automatic display refresh-rate switch (AFR).
- * Uses solid/gradient AbyssVoid surface (0% blur) and respects reduced motion.
+ * Uses Medusa's AbyssSurface & TvCornerRadius tokens (0% blur) and respects reduced motion.
  */
 @Composable
 fun DisplayModeOverlay(
@@ -56,7 +58,7 @@ fun DisplayModeOverlay(
     val barProgress by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(
-            durationMillis = if (reduceMotion) 0 else 420,
+            durationMillis = if (reduceMotion) 0 else 360,
             easing = FastOutSlowInEasing
         ),
         label = "afrBarProgress"
@@ -64,8 +66,8 @@ fun DisplayModeOverlay(
 
     AnimatedVisibility(
         visible = visible && modeInfo != null,
-        enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(240)) + slideInHorizontally(tween(260)) { it / 3 },
-        exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(240)) + slideOutHorizontally(tween(240)) { it / 3 },
+        enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 4 },
+        exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 4 },
         modifier = modifier
     ) {
         val info = modeInfo ?: return@AnimatedVisibility
@@ -79,19 +81,19 @@ fun DisplayModeOverlay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xE604060A))
+                .clip(RoundedCornerShape(TvCornerRadius.Card))
+                .background(AbyssSurface.copy(alpha = 0.90f))
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Box(
                 modifier = Modifier
                     .width(3.dp)
-                    .height(34.dp)
+                    .height(32.dp)
                     .graphicsLayer {
                         scaleY = barProgress
                         transformOrigin = TransformOrigin(0.5f, 0f)
                     }
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(TvCornerRadius.BadgeSmall))
                     .background(accentColor)
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
