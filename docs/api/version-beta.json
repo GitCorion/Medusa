@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000216,
-  "versionName": "2.9.3",
+  "versionCode": 1000217,
+  "versionName": "2.9.4",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Activación del modo pausa editorial X-Ray (`PlayerScreen`)**:\n  - Eliminado el bloqueo que impedía mostrar `PlayerPauseOverlay` mientras los controles inferiores (`showOverlayControls`) estaban visibles al pausar desde el HUD; ahora oculta la barra inferior y muestra el modo pausa editorial tras `2,2 s` de inactividad en pausa.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.3/Medusa.apk",
-  "apkSha256": "d93429e7e8e85ad157ecca27e9e7a31e0cd1c36e268bddf8f004e00a9b131f29",
+  "releaseNotes": "### Cambiado\n\n- **Unificación visual integral con el sistema de diseño de Medusa (`TvCinematicSceneOverlay`, `TorrentPreparationOverlay`, `PlayerPauseOverlay`, `ChaptersSidePanel`, `DisplayModeOverlay`, `PlayerScreen`, `MediaContextMenuDialog`)**:\n  - Convertido `TvCinematicSceneOverlay` en una lámina flotante translúcida (`AbyssSurface`, radio `24.dp`, sin bordes) sobre la pantalla actual atenuada (`AbyssVoid` `0.72f`) para conservar el contexto visual en menús contextuales, compartir, alertas, episodios, temporadas y selector de versiones.\n  - Unificado `TorrentPreparationOverlay` con `AbyssSurface`, `TvCornerRadius`, `TvChipDefaults.Shape`, `Border.None`, escala `1.0f`, y reutilizado `TvCinematicSceneOverlay` en `VersionSelectorModal`.\n  - Alineados `PlayerPauseOverlay` (con ficha de actor desplegable en línea y fotograma visible), `ChaptersSidePanel`, `DisplayModeOverlay`, `AutoExitOverlay`, `SkipIntroBanner`, `PostCreditsBoard`, `TvCircularIconButton`, `TvPillButton`, `TvToggleOptionRow`, `TvAudioVolumeSliderRow` y `TvSegmentedControlRow` bajo los mismos tokens de superficie, radio y foco sin bordes wireframe ni saltos de escala.\n  - Alineadas las acciones destructivas de `MediaContextMenuDialog` con `TvPalette.SemanticError`.\n\n### Corregido\n\n- **Contraste de texto e iconos en estado enfocado (`PlayerPauseOverlay`, `ChaptersSidePanel`, `PlayerScreen`)**:\n  - Corregidos todos los textos, subtítulos, iconos y `CheckCircle` que perdían visibilidad sobre el color de acento enfocado (especialmente en modo monocromo) en `PauseCastChip`, `Reanudar`, `ChaptersSidePanel`, `TrackOptionItem`, el botón descartar de `PostCreditsBoard` y el subtítulo de recomendaciones alternativas.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.4/Medusa.apk",
+  "apkSha256": "b0658b6b6069c2087a83b79c38770fa93a3d926e24e8cc5b2c763b59da153d42",
   "signatures": []
 }
