@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000221,
-  "versionName": "2.9.8",
+  "versionCode": 1000222,
+  "versionName": "2.9.9",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Superficies del menú contextual y diálogos (`TvCinematicSceneOverlay`, `RecommendMediaDialog`, `RecommendationNotificationDialog`, `SeriesManagementComponents`, `MediaContextMenuDialog`, `PlayerScreen`)**:\n  - Eliminado `.copy(alpha = 0.35f..0.70f)` sobre `TvPalette.GlassSubtle` (`Color(0x14FFFFFF)`), que sustituía su alfa original y pintaba los botones en reposo como bloques gris claro de alto contraste en lugar de cristal oscuro sutil.\n  - Sustituidos colores hardcodeados restantes (`Color(0xFF475569)` → `TvPalette.Placeholder` en `MediaContextMenuDialog`; tarjeta de error de `PlayerScreen` alineada con `AbyssSurface`, `TvCornerRadius.Dialog` y `TvPalette.SemanticError`).\n\n### Mejorado\n\n- **`LocalButtonStyle` global en toda la interfaz (`TvDesignSystem`, `MainActivity`, `TvBackButton`, `TvCinematicSceneOverlay`, `MasterFilmTrigger`, `RecommendMediaDialog`, `SeriesManagementComponents`, `PlayerPauseOverlay`, `PlayerScreen`)**:\n  - Propagada la preferencia de estilo de botones (`Solo iconos` / `Solo texto` / `Iconos y texto`) mediante `CompositionLocalProvider` a toda la app.\n  - En **Solo texto** se ocultan todos los iconos decorativos en menús contextuales, diálogos, botones de acción y overlays del reproductor.\n  - En **Solo iconos** los botones compactos autoexplicativos (*Volver*, *Reanudar*, *Omitir intro*, *Volver al reparto*, barra superior y filtros) muestran solo el icono, manteniendo el texto en filas de menú vertical donde ocultarlo dejaría opciones ilegibles.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.8/Medusa.apk",
-  "apkSha256": "83af5e20a762c26506e3e0f855c9b02580dfb68696b2d0bc67b77860fb5537b7",
+  "releaseNotes": "### Corregido\n\n- **Diálogo de actualización (`MainActivity`)**:\n  - Los avisos de actualización opcionales ya no se muestran mientras el usuario está reproduciendo (`player/`); se posponen hasta volver al menú (manteniendo `isKillSwitch` e `isForceUpdate` forzados en todas partes).\n  - El botón *Actualizar ahora* usa `TvPalette.GlassRaised` en reposo en lugar del color de acento, evitando que ambos botones (*Actualizar ahora* y *Más tarde*) aparezcan azules al mover el foco.\n  - Unificado el diálogo con los tokens de Medusa: `AbyssVoid` `0.72f`, `AbyssSurface` `0.96f`, `TvCornerRadius.Dialog`, sin borde degradado wireframe, `TvChipDefaults.Shape`, `Border.None`, escala `1.0f`, acento real del tema (`headerAccent` / `TvPalette.SemanticError`), `TvPalette.GlassSubtle`, `TvPalette.FocusInk` y `focusGroup()`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.9/Medusa.apk",
+  "apkSha256": "a5d243eedf171e5ea76d298fb0f1cd9f515264d0dc02f44ed6872e2a5a65fc1d",
   "signatures": []
 }
