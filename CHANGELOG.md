@@ -8,6 +8,19 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.7] - 2026-12-19
+
+### Corregido
+
+- **Fallback a transcodificación HLS al reanudar MKV con seek fallido (`PlayerScreen`)**:
+  - Cuando al reanudar una reproducción (`pos > 0`) ExoPlayer recibe `ERROR_CODE_PARSING_CONTAINER_MALFORMED` repetidamente (p. ej. `Invalid float size`), solicita directamente transcodificación HLS con `StartTimeTicks` al servidor en vez de esperar minutos probando URLs `static=true`.
+  - Corregido el último recurso tras `shouldSkipUnseekableFallbackCandidate` para que también solicite transcodificación HLS en ítems `.strm` afectados por errores de contenedor malformado o no soportado.
+- **Navegación D-Pad en el overlay de error del reproductor (`PlayerScreen`)**:
+  - Evitado que el foco raíz o el auto-hide de 5 s roben el foco de `Reintentar` y `Volver` mientras hay un error visible.
+  - `onKeyEvent` del reproductor deja pasar `◀`, `▶` y `OK`/`Enter` hacia el overlay de error, `BackHandler` sale directamente y los botones quedan agrupados con `focusGroup()`.
+- **Estabilidad de tests en CI (`MedusaServerSyncTest`)**:
+  - Sustituido `mutableListOf<String>()` por `CopyOnWriteArrayList<String>()` para evitar carreras entre hilos de `MockWebServer`.
+
 ## [2.9.6] - 2026-12-19
 
 ### Corregido
