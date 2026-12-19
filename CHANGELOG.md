@@ -8,6 +8,21 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.4] - 2026-12-19
+
+### Cambiado
+
+- **Unificación visual integral con el sistema de diseño de Medusa (`TvCinematicSceneOverlay`, `TorrentPreparationOverlay`, `PlayerPauseOverlay`, `ChaptersSidePanel`, `DisplayModeOverlay`, `PlayerScreen`, `MediaContextMenuDialog`)**:
+  - Convertido `TvCinematicSceneOverlay` en una lámina flotante translúcida (`AbyssSurface`, radio `24.dp`, sin bordes) sobre la pantalla actual atenuada (`AbyssVoid` `0.72f`) para conservar el contexto visual en menús contextuales, compartir, alertas, episodios, temporadas y selector de versiones.
+  - Unificado `TorrentPreparationOverlay` con `AbyssSurface`, `TvCornerRadius`, `TvChipDefaults.Shape`, `Border.None`, escala `1.0f`, y reutilizado `TvCinematicSceneOverlay` en `VersionSelectorModal`.
+  - Alineados `PlayerPauseOverlay` (con ficha de actor desplegable en línea y fotograma visible), `ChaptersSidePanel`, `DisplayModeOverlay`, `AutoExitOverlay`, `SkipIntroBanner`, `PostCreditsBoard`, `TvCircularIconButton`, `TvPillButton`, `TvToggleOptionRow`, `TvAudioVolumeSliderRow` y `TvSegmentedControlRow` bajo los mismos tokens de superficie, radio y foco sin bordes wireframe ni saltos de escala.
+  - Alineadas las acciones destructivas de `MediaContextMenuDialog` con `TvPalette.SemanticError`.
+
+### Corregido
+
+- **Contraste de texto e iconos en estado enfocado (`PlayerPauseOverlay`, `ChaptersSidePanel`, `PlayerScreen`)**:
+  - Corregidos todos los textos, subtítulos, iconos y `CheckCircle` que perdían visibilidad sobre el color de acento enfocado (especialmente en modo monocromo) en `PauseCastChip`, `Reanudar`, `ChaptersSidePanel`, `TrackOptionItem`, el botón descartar de `PostCreditsBoard` y el subtítulo de recomendaciones alternativas.
+
 ## [2.9.3] - 2026-12-18
 
 ### Corregido
