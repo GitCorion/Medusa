@@ -56,6 +56,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
@@ -68,11 +70,13 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import tv.medusa.app.R
+import tv.medusa.app.ui.theme.AbyssSurface
 import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.AppWindowSize
 import tv.medusa.app.ui.theme.LocalAppWindowSize
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
+import tv.medusa.app.ui.theme.TvCornerRadius
 import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.util.handleTouchClick
 import tv.medusa.app.ui.util.tvOverlayKeyGuard
@@ -114,7 +118,11 @@ fun TvCinematicSceneOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(AbyssVoid)
+                .background(AbyssVoid.copy(alpha = 0.72f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onDismiss() }
                 .tvOverlayKeyGuard(
                     suppressInitialSelectRelease = suppressInitialSelectRelease,
                     onBack = onDismiss
@@ -125,110 +133,121 @@ fun TvCinematicSceneOverlay(
                     } else {
                         Modifier
                     }
-                )
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            if (!backdropUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = backdropUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            val sheetShape = RoundedCornerShape(TvCornerRadius.Dialog)
+            val sheetModifier = Modifier
+                .padding(horizontal = if (isCompact) 16.dp else 48.dp, vertical = if (isCompact) 20.dp else 36.dp)
+                .widthIn(max = 1040.dp)
+                .heightIn(max = 600.dp)
+                .clip(sheetShape)
+                .background(AbyssSurface.copy(alpha = 0.94f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {}
 
-            // Scrim direccional abisal compilado (0% blur)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val horizontal = Brush.horizontalGradient(
-                            colorStops = arrayOf(
-                                0.00f to AbyssVoid,
-                                0.32f to AbyssVoid.copy(alpha = 0.94f),
-                                0.56f to AbyssVoid.copy(alpha = 0.78f),
-                                0.78f to AbyssVoid.copy(alpha = 0.86f),
-                                1.00f to AbyssVoid.copy(alpha = 0.96f)
-                            )
+            Box(modifier = sheetModifier) {
+                if (!backdropUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = backdropUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.Center,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    // Subtle AbyssSurface veil preserving underlying sheet legibility (0% blur)
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .drawWithCache {
+                                val horizontal = Brush.horizontalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to AbyssSurface.copy(alpha = 0.95f),
+                                        0.52f to AbyssSurface.copy(alpha = 0.88f),
+                                        1.00f to AbyssSurface.copy(alpha = 0.96f)
+                                    )
+                                )
+                                val vertical = Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to AbyssSurface.copy(alpha = 0.65f),
+                                        0.50f to AbyssSurface.copy(alpha = 0.25f),
+                                        1.00f to AbyssSurface.copy(alpha = 0.88f)
+                                    )
+                                )
+                                onDrawBehind {
+                                    drawRect(brush = horizontal)
+                                    drawRect(brush = vertical)
+                                }
+                            }
+                    )
+                }
+
+                if (isCompact) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp, vertical = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            content = leftContent
                         )
-                        val vertical = Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.00f to AbyssVoid.copy(alpha = 0.72f),
-                                0.28f to Color.Transparent,
-                                0.75f to AbyssVoid.copy(alpha = 0.52f),
-                                1.00f to AbyssVoid.copy(alpha = 0.94f)
-                            )
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            content = rightContent
                         )
-                        onDrawBehind {
-                            drawRect(brush = horizontal)
-                            drawRect(brush = vertical)
-                        }
                     }
-            )
-
-            if (isCompact) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        content = leftContent
-                    )
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        content = rightContent
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 56.dp, vertical = 44.dp),
-                    horizontalArrangement = Arrangement.spacedBy(56.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
+                } else {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-                        content = leftContent
-                    )
+                            .fillMaxWidth()
+                            .padding(horizontal = 40.dp, vertical = 34.dp),
+                        horizontalArrangement = Arrangement.spacedBy(40.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            content = leftContent
+                        )
 
-                    Column(
-                        modifier = Modifier
-                            .width(actionsWidth)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                        content = rightContent
-                    )
+                        Column(
+                            modifier = Modifier
+                                .width(actionsWidth)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            content = rightContent
+                        )
+                    }
                 }
-            }
 
-            if (isTouchDevice) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 24.dp, top = 20.dp)
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(TvPalette.GlassIdle)
-                        .focusProperties { canFocus = false }
-                        .handleTouchClick { onDismiss() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.common_back),
-                        tint = TextPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                if (isTouchDevice) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 18.dp, top = 16.dp)
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(TvCornerRadius.BadgeMedium))
+                            .background(TvPalette.GlassIdle)
+                            .focusProperties { canFocus = false }
+                            .handleTouchClick { onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                            tint = TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
