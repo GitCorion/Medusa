@@ -74,9 +74,11 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tv.medusa.app.R
+import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
 import tv.medusa.app.data.remote.medusa.RecommendationCreateResponseDto
 import tv.medusa.app.data.remote.medusa.RecommendationTargetDto
 import tv.medusa.app.data.remote.medusa.RecommendationTargetsResponseDto
+import tv.medusa.app.ui.theme.LocalButtonStyle
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
 import tv.medusa.app.ui.theme.TvAccent
@@ -407,15 +409,18 @@ internal fun RecommendRightPanel(
                                 .height(TvChipDefaults.Height)
                                 .handleTouchClick(onClick = openCustom)
                         ) {
+                            val showChipIcons = LocalButtonStyle.current != BUTTON_STYLE_TEXT_ONLY
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
+                                if (showChipIcons) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                                 Text(
                                     text = stringResource(R.string.recommend_dialog_chip_custom),
                                     style = TvChipDefaults.textStyle,
@@ -560,7 +565,7 @@ private fun RecommendUserRow(
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
         scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isSelected) focusColor.copy(alpha = 0.16f) else TvPalette.GlassSubtle.copy(alpha = 0.65f),
+            containerColor = if (isSelected) focusColor.copy(alpha = 0.16f) else TvPalette.GlassSubtle,
             contentColor = TextPrimary,
             focusedContainerColor = focusColor,
             focusedContentColor = focusContent

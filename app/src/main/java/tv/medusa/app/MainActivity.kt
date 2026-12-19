@@ -22,6 +22,7 @@ import tv.medusa.app.data.remote.NetworkClientFactory
 import tv.medusa.app.data.remote.update.AppUpdateManager
 import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.LocalAccentColor
+import tv.medusa.app.ui.theme.LocalButtonStyle
 import tv.medusa.app.ui.theme.LocalAppWindowSize
 import tv.medusa.app.ui.theme.rememberAppWindowSize
 import tv.medusa.app.ui.theme.LocalIndicatorTheme
@@ -191,6 +192,7 @@ class MainActivity : ComponentActivity() {
                         LocalIndicatorTheme provides indicatorTheme,
                         LocalPlatformLogoStyle provides platformLogoStyle,
                         LocalAccentColor provides accentColor,
+                        LocalButtonStyle provides prefs.buttonStyle,
                         LocalAppWindowSize provides rememberAppWindowSize()
                     ) {
                         tv.medusa.app.ui.components.AmbientModeHost(

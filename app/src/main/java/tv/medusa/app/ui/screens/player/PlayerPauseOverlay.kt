@@ -61,11 +61,14 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
 import tv.medusa.app.R
+import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_ONLY
+import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
 import tv.medusa.app.domain.model.PersonDetail
 import tv.medusa.app.domain.model.PersonSummary
 import tv.medusa.app.ui.components.AutoScrollingSynopsis
 import tv.medusa.app.ui.theme.AbyssSurface
 import tv.medusa.app.ui.theme.AbyssVoid
+import tv.medusa.app.ui.theme.LocalButtonStyle
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
 import tv.medusa.app.ui.theme.TvChipDefaults
@@ -322,6 +325,9 @@ private fun PauseEditorialIdentity(
             }
 
             var isResumeFocused by remember { mutableStateOf(false) }
+            val buttonStyle = LocalButtonStyle.current
+            val showIcons = buttonStyle != BUTTON_STYLE_TEXT_ONLY
+            val showText = buttonStyle != BUTTON_STYLE_ICONS_ONLY
             Surface(
                 onClick = onResume,
                 shape = ClickableSurfaceDefaults.shape(TvChipDefaults.Shape),
@@ -344,19 +350,26 @@ private fun PauseEditorialIdentity(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(
+                        horizontal = if (showText) 20.dp else 14.dp,
+                        vertical = 10.dp
+                    )
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = if (isResumeFocused) accentInk else TextPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.player_pause_resume),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = if (isResumeFocused) accentInk else TextPrimary
-                    )
+                    if (showIcons) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(R.string.player_pause_resume),
+                            tint = if (isResumeFocused) accentInk else TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    if (showText) {
+                        Text(
+                            text = stringResource(R.string.player_pause_resume),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = if (isResumeFocused) accentInk else TextPrimary
+                        )
+                    }
                 }
             }
         }
@@ -554,22 +567,32 @@ private fun InlineCastDetailCard(
                     .focusRequester(backFocusRequester)
                     .onFocusChanged { isBackFocused = it.isFocused }
             ) {
+                val backStyle = LocalButtonStyle.current
+                val showBackIcons = backStyle != BUTTON_STYLE_TEXT_ONLY
+                val showBackText = backStyle != BUTTON_STYLE_ICONS_ONLY
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(
+                        horizontal = if (showBackText) 14.dp else 10.dp,
+                        vertical = 8.dp
+                    )
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null,
-                        tint = if (isBackFocused) accentInk else TextPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.player_pause_back_to_cast),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (isBackFocused) accentInk else TextPrimary
-                    )
+                    if (showBackIcons) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.player_pause_back_to_cast),
+                            tint = if (isBackFocused) accentInk else TextPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    if (showBackText) {
+                        Text(
+                            text = stringResource(R.string.player_pause_back_to_cast),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (isBackFocused) accentInk else TextPrimary
+                        )
+                    }
                 }
             }
         }

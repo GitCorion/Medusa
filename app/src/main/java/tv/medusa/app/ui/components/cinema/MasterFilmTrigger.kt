@@ -46,6 +46,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_ONLY
 import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
+import tv.medusa.app.ui.theme.LocalButtonStyle
 import tv.medusa.app.ui.theme.AbyssGlassHighlight
 import tv.medusa.app.ui.theme.CinematicTypography
 import tv.medusa.app.ui.theme.TextPrimary
@@ -82,10 +83,10 @@ fun MasterFilmTrigger(
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
-    val effectiveShowIcon = if (buttonStyle != null) {
-        buttonStyle != BUTTON_STYLE_TEXT_ONLY
-    } else {
-        showIcon
+    val effectiveShowIcon = when {
+        buttonStyle != null -> buttonStyle != BUTTON_STYLE_TEXT_ONLY
+        LocalButtonStyle.current == BUTTON_STYLE_TEXT_ONLY -> false
+        else -> showIcon
     }
     val effectiveShowText = if (buttonStyle != null) {
         buttonStyle != BUTTON_STYLE_ICONS_ONLY

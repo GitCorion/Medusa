@@ -398,7 +398,7 @@ private fun MediaContextLeftIdentity(
                 Icon(
                     imageVector = if (item.type.equals("Series", true)) Icons.Rounded.Tv else Icons.Rounded.Movie,
                     contentDescription = null,
-                    tint = Color(0xFF475569),
+                    tint = TvPalette.Placeholder,
                     modifier = Modifier.size(40.dp)
                 )
             }

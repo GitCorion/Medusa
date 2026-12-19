@@ -67,11 +67,13 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import tv.medusa.app.R
+import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
 import tv.medusa.app.data.remote.jellyfin.ClassifiedMediaVersion
 import tv.medusa.app.data.remote.jellyfin.VersionAvailability
 import tv.medusa.app.data.remote.jellyfin.VersionScope
 import tv.medusa.app.domain.model.EpisodeItem
 import tv.medusa.app.domain.model.SeasonItem
+import tv.medusa.app.ui.theme.LocalButtonStyle
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
 import tv.medusa.app.ui.theme.TvChipDefaults
@@ -200,7 +202,7 @@ fun ClassifiedVersionList(
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                     scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isSelected) focusColor.copy(alpha = 0.14f) else TvPalette.GlassSubtle.copy(alpha = 0.55f),
+                        containerColor = if (isSelected) focusColor.copy(alpha = 0.14f) else TvPalette.GlassSubtle,
                         contentColor = TextPrimary,
                         focusedContainerColor = focusColor,
                         focusedContentColor = focusContent
@@ -611,12 +613,13 @@ private fun EpisodeNavChip(
             .height(TvChipDefaults.Height)
             .handleTouchClick(enabled = enabled, onClick = onClick)
     ) {
+        val showIcons = LocalButtonStyle.current != BUTTON_STYLE_TEXT_ONLY
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth()
         ) {
-            if (iconFirst) {
+            if (showIcons && iconFirst) {
                 Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
             }
             Text(
@@ -625,7 +628,7 @@ private fun EpisodeNavChip(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (!iconFirst) {
+            if (showIcons && !iconFirst) {
                 Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
             }
         }

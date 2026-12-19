@@ -207,6 +207,7 @@ import tv.medusa.app.R
 import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_AND_TEXT
 import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_ONLY
 import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
+import tv.medusa.app.ui.theme.LocalButtonStyle
 import tv.medusa.app.data.remote.jellyfin.JellyfinMediaSourceDto
 import tv.medusa.app.data.remote.jellyfin.NextEpisodeInfo
 import tv.medusa.app.data.remote.NetworkClientFactory
@@ -2196,14 +2197,14 @@ private fun PlayerContent(
                     modifier = Modifier
                         .widthIn(max = 560.dp)
                         .padding(horizontal = 32.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xF20B101D))
+                        .clip(RoundedCornerShape(tv.medusa.app.ui.theme.TvCornerRadius.Dialog))
+                        .background(tv.medusa.app.ui.theme.AbyssSurface.copy(alpha = 0.96f))
                         .padding(horizontal = 36.dp, vertical = 28.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(R.string.player_error_close),
-                        tint = Color(0xFFFCA5A5),
+                        tint = tv.medusa.app.ui.theme.TvPalette.SemanticError,
                         modifier = Modifier.size(40.dp)
                     )
                     Spacer(modifier = Modifier.height(16.dp))
@@ -3021,21 +3022,31 @@ private fun SkipIntroBanner(
         ),
         modifier = Modifier.focusRequester(skipFocusRequester)
     ) {
+        val skipStyle = LocalButtonStyle.current
+        val showSkipIcons = skipStyle != BUTTON_STYLE_TEXT_ONLY
+        val showSkipText = skipStyle != BUTTON_STYLE_ICONS_ONLY
         Row(
-            modifier = Modifier.padding(horizontal = 22.dp, vertical = 13.dp),
+            modifier = Modifier.padding(
+                horizontal = if (showSkipText) 22.dp else 16.dp,
+                vertical = 13.dp
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.FastForward,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = label,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
+            if (showSkipIcons) {
+                Icon(
+                    imageVector = Icons.Default.FastForward,
+                    contentDescription = label,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            if (showSkipText) {
+                Text(
+                    text = label,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -3268,16 +3279,19 @@ private fun PostCreditsBoard(
                             .focusRequester(playFocusRequester)
                             .weight(1f)
                     ) {
+                        val showPlayIcons = LocalButtonStyle.current != BUTTON_STYLE_TEXT_ONLY
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (showPlayIcons) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Text(
                                 text = if (isBingeGuardPrompt) {
                                     stringResource(R.string.player_still_watching_continue)
@@ -5164,16 +5178,19 @@ private fun ResumePlaybackDialog(
                 ),
                 shape = ButtonDefaults.shape(shape = RoundedCornerShape(12.dp))
             ) {
+                val showResumeIcons = LocalButtonStyle.current != BUTTON_STYLE_TEXT_ONLY
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    if (showResumeIcons) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.player_resume, formatTime(savedPositionMs)),
                         fontWeight = FontWeight.SemiBold,
@@ -5194,16 +5211,19 @@ private fun ResumePlaybackDialog(
                 ),
                 shape = ButtonDefaults.shape(shape = RoundedCornerShape(12.dp))
             ) {
+                val showStartOverIcons = LocalButtonStyle.current != BUTTON_STYLE_TEXT_ONLY
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Replay,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    if (showStartOverIcons) {
+                        Icon(
+                            imageVector = Icons.Default.Replay,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.player_from_start),
                         fontWeight = FontWeight.SemiBold,

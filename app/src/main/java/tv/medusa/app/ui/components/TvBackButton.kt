@@ -31,7 +31,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import tv.medusa.app.R
 import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_ONLY
+import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
 import tv.medusa.app.ui.theme.LocalAccentColor
+import tv.medusa.app.ui.theme.LocalButtonStyle
 import tv.medusa.app.ui.theme.LocalIsMonochromeTheme
 import tv.medusa.app.ui.theme.TvAccent
 import tv.medusa.app.ui.util.handleTouchClick
@@ -56,10 +58,12 @@ fun TvBackButton(
     showLabel: Boolean = true,
     buttonStyleKey: String? = null
 ) {
-    val effectiveShowLabel = if (buttonStyleKey != null) {
-        buttonStyleKey != BUTTON_STYLE_ICONS_ONLY
-    } else {
-        showLabel
+    val effectiveStyle = buttonStyleKey ?: LocalButtonStyle.current
+    val showIcons = effectiveStyle != BUTTON_STYLE_TEXT_ONLY
+    val effectiveShowLabel = when {
+        effectiveStyle == BUTTON_STYLE_TEXT_ONLY -> true
+        buttonStyleKey != null -> effectiveStyle != BUTTON_STYLE_ICONS_ONLY
+        else -> showLabel && effectiveStyle != BUTTON_STYLE_ICONS_ONLY
     }
     val effectiveAccent = if (accentColorKey.isNotBlank()) accentColorKey else LocalAccentColor.current
     val focusColor = if (isMonochrome) TextPrimary else TvAccent.getColor(effectiveAccent)
@@ -92,14 +96,16 @@ fun TvBackButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.common_back),
-                tint = if (isFocused) focusContent else tv.medusa.app.ui.theme.TvPalette.TextMuted,
-                modifier = Modifier.size(15.dp)
-            )
+            if (showIcons) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.common_back),
+                    tint = if (isFocused) focusContent else tv.medusa.app.ui.theme.TvPalette.TextMuted,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
             if (effectiveShowLabel) {
-                Spacer(modifier = Modifier.width(6.dp))
+                if (showIcons) Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(R.string.common_back),
                     color = if (isFocused) focusContent else TextPrimary,

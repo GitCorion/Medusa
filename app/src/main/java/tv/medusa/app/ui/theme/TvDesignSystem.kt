@@ -7,6 +7,7 @@ import java.util.Locale
 import tv.medusa.app.data.local.ACCENT_AMBER
 import tv.medusa.app.data.local.ACCENT_CYAN
 import tv.medusa.app.data.local.ACCENT_WHITE
+import tv.medusa.app.data.local.BUTTON_STYLE_ICONS_ONLY
 import tv.medusa.app.data.local.INDICATOR_THEME_COLOR
 import tv.medusa.app.data.local.PLATFORM_LOGO_COLOR
 import androidx.compose.foundation.background
@@ -308,6 +309,10 @@ val LocalIsMonochromeTheme = compositionLocalOf {
 
 val LocalAccentColor = compositionLocalOf {
     ACCENT_CYAN
+}
+
+val LocalButtonStyle = compositionLocalOf {
+    BUTTON_STYLE_ICONS_ONLY
 }
 
 @Composable

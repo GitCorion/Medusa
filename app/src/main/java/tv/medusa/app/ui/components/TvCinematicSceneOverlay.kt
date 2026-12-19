@@ -70,10 +70,12 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import tv.medusa.app.R
+import tv.medusa.app.data.local.BUTTON_STYLE_TEXT_ONLY
 import tv.medusa.app.ui.theme.AbyssSurface
 import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.AppWindowSize
 import tv.medusa.app.ui.theme.LocalAppWindowSize
+import tv.medusa.app.ui.theme.LocalButtonStyle
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
 import tv.medusa.app.ui.theme.TvCornerRadius
@@ -345,10 +347,11 @@ fun TvSceneActionRow(
     trailingBadge: String? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val showIcons = LocalButtonStyle.current != BUTTON_STYLE_TEXT_ONLY
 
     val containerColor = when {
         isSelected -> focusColor.copy(alpha = 0.16f)
-        else -> TvPalette.GlassSubtle.copy(alpha = 0.65f)
+        else -> TvPalette.GlassSubtle
     }
     val activeIconTint = when {
         !enabled -> TextSecondary.copy(alpha = 0.45f)
@@ -378,7 +381,7 @@ fun TvSceneActionRow(
             contentColor = TextPrimary,
             focusedContainerColor = focusColor,
             focusedContentColor = focusContent,
-            disabledContainerColor = TvPalette.GlassSubtle.copy(alpha = 0.35f),
+            disabledContainerColor = Color(0x0AFFFFFF),
             disabledContentColor = TextSecondary.copy(alpha = 0.45f)
         ),
         border = ClickableSurfaceDefaults.border(
@@ -397,12 +400,14 @@ fun TvSceneActionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = activeIconTint,
-                modifier = Modifier.size(19.dp)
-            )
+            if (showIcons) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = activeIconTint,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
 
             Column(
                 modifier = Modifier.weight(1f),

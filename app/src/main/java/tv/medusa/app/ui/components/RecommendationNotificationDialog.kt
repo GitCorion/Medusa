@@ -190,7 +190,7 @@ fun RecommendationNotificationDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(TvPalette.GlassSubtle.copy(alpha = 0.7f))
+                                .background(TvPalette.GlassSubtle)
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             item.recommendedBy?.takeIf { it.isNotBlank() }?.let { sender: String ->
