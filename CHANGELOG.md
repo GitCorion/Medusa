@@ -8,6 +8,15 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.6] - 2026-12-19
+
+### Corregido
+
+- **Prioridad de temporadas y episodios nuevos en *Continuar viendo* (`ContinueWatchingMerge`, `JellyfinMediaRemoteRepository`)**:
+  - Se mantiene la promoción de series que regresan o episodios estrenados tras la última reproducción conocida, pero ahora se ordenan por su **fecha real de estreno** (`premiereDateMs`) en lugar de una fecha sintética (`priorityTopTime`), evitando que sobrescriban el primer slot de lo que acabas de ver o pausar.
+  - Ya no se promueven episodios sin `premiereDateMs` o con fecha de estreno futura (`> ahora`).
+  - Los episodios sin `PremiereDate` ya no usan `dateCreated` como fecha de estreno, evitando que un reescaneo de biblioteca haga pasar una temporada antigua por un estreno reciente.
+
 ## [2.9.5] - 2026-12-19
 
 ### Añadido
