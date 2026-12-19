@@ -243,7 +243,7 @@ fun MediaContextMenuDialog(
                     id = "remove_continue",
                     label = stringRemoveFromContinue,
                     icon = Icons.Rounded.DeleteOutline,
-                    iconTint = if (!isMonochrome) Color(0xFFF87171) else null,
+                    iconTint = if (!isMonochrome) TvPalette.SemanticError else null,
                     action = { onRemoveFromContinue(item) }
                 )
             )
@@ -272,7 +272,7 @@ fun MediaContextMenuDialog(
                     id = "dismiss_recommendation",
                     label = stringDismissRecommendation,
                     icon = Icons.Rounded.DeleteOutline,
-                    iconTint = if (!isMonochrome) Color(0xFFF87171) else null,
+                    iconTint = if (!isMonochrome) TvPalette.SemanticError else null,
                     action = { onDismissRecommendation(item) }
                 )
             )
