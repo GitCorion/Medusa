@@ -41,6 +41,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -669,6 +670,7 @@ private fun PlayerContent(
 
     val exoPlayer = remember(info, retryTrigger, audioPassthroughMode) {
         var candidateIdx = 0
+        var containerMalformedCount = 0
 
         val defaultHeaders = buildMap {
             val token = info.token
@@ -994,10 +996,37 @@ private fun PlayerContent(
                             error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                                 error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
 
+                        if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED) {
+                            containerMalformedCount++
+                        }
+
+                        // Al reanudar un MKV/.strm con índice/offset dañado (p. ej. "Invalid float size"),
+                        // no tiene sentido esperar minutos probando decenas de copias static=true:
+                        // tras 2 fallos seguidos de contenedor malformado en seek, pedimos HLS con StartTimeTicks.
+                        if (
+                            error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED &&
+                            effectivePos > 0L &&
+                            containerMalformedCount >= 2
+                        ) {
+                            Log.w(
+                                "PlayerScreen",
+                                "Repeated ERROR_CODE_PARSING_CONTAINER_MALFORMED at pos=${effectivePos}ms; switching directly to server transcode HLS."
+                            )
+                            chosenStartPositionMs = effectivePos
+                            lastKnownPositionMs = effectivePos
+                            isBuffering = true
+                            viewModel.retryWithTranscoding(
+                                forceFullTranscode = true,
+                                resumePositionMs = chosenStartPositionMs
+                            )
+                            return
+                        }
+
                         if (isVideoOrCodecError && candidateIdx >= candidates.size - 1) {
                             Log.w("PlayerScreen", "Decodificador de vídeo falló o formato no soportado. Solicitando transcodificación completa HLS al servidor.")
                             chosenStartPositionMs = effectivePos
                             lastKnownPositionMs = effectivePos
+                            isBuffering = true
                             viewModel.retryWithTranscoding(forceFullTranscode = true, resumePositionMs = chosenStartPositionMs)
                             return
                         }
@@ -1071,10 +1100,17 @@ private fun PlayerContent(
                             prepare()
                             playWhenReady = true
                         } else {
-                            if (!isVideoOrCodecError && !info.isStrm) {
-                                Log.w("PlayerScreen", "Todos los candidatos directos fallaron. Último recurso: renegociar transcodificación en Jellyfin.")
+                            // Si se saltaron candidatos no-seekables (p. ej. remux sin static=true ni .m3u8)
+                            // o todos los directos fallaron por contenedor malformado/no soportado al reanudar,
+                            // pedimos transcodificación HLS al servidor con StartTimeTicks antes de rendirnos.
+                            if (!info.isStrm || isVideoOrCodecError) {
+                                Log.w(
+                                    "PlayerScreen",
+                                    "Todos los candidatos reproducibles fallaron (containerError=$isVideoOrCodecError, isStrm=${info.isStrm}). Solicitando transcodificación HLS en Jellyfin."
+                                )
                                 chosenStartPositionMs = effectivePos
                                 lastKnownPositionMs = effectivePos
+                                isBuffering = true
                                 viewModel.retryWithTranscoding(forceFullTranscode = true, resumePositionMs = chosenStartPositionMs)
                                 return
                             }
@@ -1440,6 +1476,7 @@ private fun PlayerContent(
     LaunchedEffect(
         showOverlayControls,
         showResumeDialog,
+        playerErrorMessage,
         activeModalTab,
         showSkipIntroBanner,
         showSkipCreditsBanner,
@@ -1448,7 +1485,7 @@ private fun PlayerContent(
         showNextEpisodeOverlay,
         showPauseOverlay
     ) {
-        if (showResumeDialog) return@LaunchedEffect
+        if (showResumeDialog || playerErrorMessage != null) return@LaunchedEffect
 
         if (showOverlayControls && playerErrorMessage == null) {
             delay(50L)
@@ -1477,18 +1514,18 @@ private fun PlayerContent(
     }
 
     // Auto-hide controls overlay after 5s (or 9s if timeline is focused) if activeModalTab is NONE (resets on user interaction)
-    LaunchedEffect(showOverlayControls, activeModalTab, lastInteractionTrigger, isProgressBarFocused, isScrubbing) {
-        if (showOverlayControls && activeModalTab == PlayerModalTab.NONE && !isScrubbing && !playbackEnded) {
+    LaunchedEffect(showOverlayControls, playerErrorMessage, activeModalTab, lastInteractionTrigger, isProgressBarFocused, isScrubbing) {
+        if (showOverlayControls && playerErrorMessage == null && activeModalTab == PlayerModalTab.NONE && !isScrubbing && !playbackEnded) {
             val timeout = if (isProgressBarFocused) 9000L else 5000L
             delay(timeout)
-            if (!isScrubbing && !playbackEnded) {
+            if (!isScrubbing && !playbackEnded && playerErrorMessage == null) {
                 showOverlayControls = false
             }
         }
     }
 
     BackHandler {
-        if (showResumeDialog) {
+        if (showResumeDialog || playerErrorMessage != null) {
             exitPlayer()
         } else if (activeModalTab != PlayerModalTab.NONE) {
             activeModalTab = PlayerModalTab.NONE
@@ -1896,7 +1933,7 @@ private fun PlayerContent(
             .focusRequester(playerRootFocusRequester)
             .focusable()
             .onKeyEvent { keyEvent ->
-                if (showResumeDialog) return@onKeyEvent false
+                if (showResumeDialog || playerErrorMessage != null) return@onKeyEvent false
                 if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
 
                 when (keyEvent.key) {
@@ -2187,7 +2224,8 @@ private fun PlayerContent(
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.focusGroup()
                     ) {
                         // Sin fuente reproducible, reintentar es un bucle: se ofrece volver.
                         if (!errorIsUnavailable) {
