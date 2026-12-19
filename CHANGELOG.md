@@ -8,6 +8,21 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.8] - 2026-12-20
+
+### Corregido
+
+- **Superficies del menú contextual y diálogos (`TvCinematicSceneOverlay`, `RecommendMediaDialog`, `RecommendationNotificationDialog`, `SeriesManagementComponents`, `MediaContextMenuDialog`, `PlayerScreen`)**:
+  - Eliminado `.copy(alpha = 0.35f..0.70f)` sobre `TvPalette.GlassSubtle` (`Color(0x14FFFFFF)`), que sustituía su alfa original y pintaba los botones en reposo como bloques gris claro de alto contraste en lugar de cristal oscuro sutil.
+  - Sustituidos colores hardcodeados restantes (`Color(0xFF475569)` → `TvPalette.Placeholder` en `MediaContextMenuDialog`; tarjeta de error de `PlayerScreen` alineada con `AbyssSurface`, `TvCornerRadius.Dialog` y `TvPalette.SemanticError`).
+
+### Mejorado
+
+- **`LocalButtonStyle` global en toda la interfaz (`TvDesignSystem`, `MainActivity`, `TvBackButton`, `TvCinematicSceneOverlay`, `MasterFilmTrigger`, `RecommendMediaDialog`, `SeriesManagementComponents`, `PlayerPauseOverlay`, `PlayerScreen`)**:
+  - Propagada la preferencia de estilo de botones (`Solo iconos` / `Solo texto` / `Iconos y texto`) mediante `CompositionLocalProvider` a toda la app.
+  - En **Solo texto** se ocultan todos los iconos decorativos en menús contextuales, diálogos, botones de acción y overlays del reproductor.
+  - En **Solo iconos** los botones compactos autoexplicativos (*Volver*, *Reanudar*, *Omitir intro*, *Volver al reparto*, barra superior y filtros) muestran solo el icono, manteniendo el texto en filas de menú vertical donde ocultarlo dejaría opciones ilegibles.
+
 ## [2.9.7] - 2026-12-19
 
 ### Corregido
