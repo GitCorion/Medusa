@@ -8,6 +8,15 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.9] - 2026-12-20
+
+### Corregido
+
+- **Diálogo de actualización (`MainActivity`)**:
+  - Los avisos de actualización opcionales ya no se muestran mientras el usuario está reproduciendo (`player/`); se posponen hasta volver al menú (manteniendo `isKillSwitch` e `isForceUpdate` forzados en todas partes).
+  - El botón *Actualizar ahora* usa `TvPalette.GlassRaised` en reposo en lugar del color de acento, evitando que ambos botones (*Actualizar ahora* y *Más tarde*) aparezcan azules al mover el foco.
+  - Unificado el diálogo con los tokens de Medusa: `AbyssVoid` `0.72f`, `AbyssSurface` `0.96f`, `TvCornerRadius.Dialog`, sin borde degradado wireframe, `TvChipDefaults.Shape`, `Border.None`, escala `1.0f`, acento real del tema (`headerAccent` / `TvPalette.SemanticError`), `TvPalette.GlassSubtle`, `TvPalette.FocusInk` y `focusGroup()`.
+
 ## [2.9.8] - 2026-12-20
 
 ### Corregido
