@@ -2868,9 +2868,8 @@ private fun PlayerContent(
         ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xEE111422))
-                    .border(1.5.dp, if (isMonochrome) Color(0x66FFFFFF) else focusColor.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(tv.medusa.app.ui.theme.TvCornerRadius.Card))
+                    .background(tv.medusa.app.ui.theme.AbyssSurface.copy(alpha = 0.92f))
                     .padding(horizontal = 24.dp, vertical = 12.dp)
             ) {
                 Text(
@@ -2970,23 +2969,17 @@ private fun SkipIntroBanner(
 
     Surface(
         onClick = onSkip,
-        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        shape = ClickableSurfaceDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape),
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xEE1A1C2E),
+            containerColor = tv.medusa.app.ui.theme.AbyssSurface.copy(alpha = 0.92f),
             focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
             contentColor = TextPrimary,
             focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(1.5.dp, if (isMonochrome) Color(0x66FFFFFF) else focusColor.copy(alpha = 0.6f)),
-                shape = RoundedCornerShape(10.dp)
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(2.dp, if (isMonochrome) TextPrimary else focusColor),
-                shape = RoundedCornerShape(10.dp)
-            )
+            border = Border.None,
+            focusedBorder = Border.None
         ),
         modifier = Modifier.focusRequester(skipFocusRequester)
     ) {
@@ -3052,10 +3045,9 @@ private fun PostCreditsBoard(
         Box(
             modifier = Modifier
                 .width(440.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xF00D0F1D))
-                .border(1.5.dp, if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassDivider else focusColor.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
-                .padding(20.dp)
+                .clip(RoundedCornerShape(tv.medusa.app.ui.theme.TvCornerRadius.Dialog))
+                .background(tv.medusa.app.ui.theme.AbyssSurface.copy(alpha = 0.94f))
+                .padding(22.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Header row
@@ -3222,12 +3214,17 @@ private fun PostCreditsBoard(
                     // Play now / Confirm continuing
                     Surface(
                         onClick = { onPlayNow(displayedItem) },
-                        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(12.dp)),
+                        shape = ClickableSurfaceDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape),
+                        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised,
+                            containerColor = tv.medusa.app.ui.theme.TvPalette.SurfaceChip,
                             focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
                             contentColor = TextPrimary,
                             focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border.None,
+                            focusedBorder = Border.None
                         ),
                         modifier = Modifier
                             .focusRequester(playFocusRequester)
@@ -3258,12 +3255,17 @@ private fun PostCreditsBoard(
                     // Dismiss / Watch credits / Stop
                     Surface(
                         onClick = onDismiss,
-                        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(12.dp)),
+                        shape = ClickableSurfaceDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape),
+                        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised,
-                            focusedContainerColor = Color(0x44FFFFFF),
+                            containerColor = tv.medusa.app.ui.theme.TvPalette.GlassIdle,
+                            focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
                             contentColor = TextPrimary,
-                            focusedContentColor = TextPrimary
+                            focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border.None,
+                            focusedBorder = Border.None
                         )
                     ) {
                         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -3274,8 +3276,7 @@ private fun PostCreditsBoard(
                                     stringResource(R.string.player_watch_credits)
                                 },
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = TextPrimary
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }
@@ -3306,27 +3307,25 @@ private fun PostCreditsBoard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     alternatives.forEach { altItem ->
+                        var isAltFocused by remember { mutableStateOf(false) }
+                        val altAccentInk = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
                         Surface(
                             onClick = { onPlayNow(altItem) },
-                            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(14.dp)),
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+                            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(tv.medusa.app.ui.theme.TvCornerRadius.Card)),
+                            scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                             colors = ClickableSurfaceDefaults.colors(
-                                containerColor = Color(0xF0111422),
+                                containerColor = tv.medusa.app.ui.theme.AbyssSurface.copy(alpha = 0.88f),
                                 focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
                                 contentColor = TextPrimary,
-                                focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
+                                focusedContentColor = altAccentInk
                             ),
                             border = ClickableSurfaceDefaults.border(
-                                border = Border(
-                                    border = BorderStroke(1.dp, tv.medusa.app.ui.theme.TvPalette.GlassDivider),
-                                    shape = RoundedCornerShape(14.dp)
-                                ),
-                                focusedBorder = Border(
-                                    border = BorderStroke(2.dp, if (isMonochrome) TextPrimary else focusColor),
-                                    shape = RoundedCornerShape(14.dp)
-                                )
+                                border = Border.None,
+                                focusedBorder = Border.None
                             ),
-                            modifier = Modifier.width(180.dp)
+                            modifier = Modifier
+                                .width(180.dp)
+                                .onFocusChanged { isAltFocused = it.isFocused }
                         ) {
                             Row(
                                 modifier = Modifier.padding(8.dp),
@@ -3352,6 +3351,7 @@ private fun PostCreditsBoard(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = altItem.title,
+                                        color = if (isAltFocused) altAccentInk else TextPrimary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -3360,7 +3360,7 @@ private fun PostCreditsBoard(
                                     Text(
                                         text = altItem.episodeCode,
                                         fontSize = 10.sp,
-                                        color = TextPrimary.copy(alpha = 0.7f),
+                                        color = if (isAltFocused) altAccentInk.copy(alpha = 0.78f) else tv.medusa.app.ui.theme.TextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -3403,9 +3403,10 @@ private fun TvCircularIconButton(
             focusedContentColor = focusedContentColor
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(border = BorderStroke(1.dp, tv.medusa.app.ui.theme.TvPalette.GlassIdle), shape = CircleShape),
-            focusedBorder = Border(border = BorderStroke(1.5.dp, if (isMonochrome) TextPrimary else focusColor), shape = CircleShape)
+            border = Border.None,
+            focusedBorder = Border.None
         ),
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         modifier = modifier
             .handleTouchClick { onClick() }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -3446,23 +3447,17 @@ private fun TvPillButton(
 
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        shape = ClickableSurfaceDefaults.shape(shape = tv.medusa.app.ui.theme.TvChipDefaults.Shape),
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isSelected) (if (isMonochrome) Color(0x35FFFFFF) else focusColor.copy(alpha = 0.22f)) else tv.medusa.app.ui.theme.TvPalette.GlassIdle,
+            containerColor = if (isSelected) (if (isMonochrome) Color(0x35FFFFFF) else focusColor.copy(alpha = 0.22f)) else tv.medusa.app.ui.theme.TvPalette.SurfaceChip,
             focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
             contentColor = TextPrimary,
             focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(1.dp, if (isSelected) (if (isMonochrome) TextPrimary else focusColor) else Color(0x20FFFFFF)),
-                shape = RoundedCornerShape(10.dp)
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(1.5.dp, if (isMonochrome) TextPrimary else focusColor),
-                shape = RoundedCornerShape(10.dp)
-            )
+            border = Border.None,
+            focusedBorder = Border.None
         ),
         modifier = modifier
             .handleTouchClick { onClick() }
@@ -4143,28 +4138,16 @@ private fun TvToggleOptionRow(
 
     Surface(
         onClick = { onToggle(!isChecked) },
-        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(12.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (isChecked) (if (isMonochrome) Color(0x2EFFFFFF) else focusColor.copy(alpha = 0.20f)) else tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
             focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
             pressedContainerColor = if (isMonochrome) Color(0x55FFFFFF) else focusColor.copy(alpha = 0.45f)
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    1.dp,
-                    if (isChecked) (if (isMonochrome) Color(0x44FFFFFF) else focusColor.copy(alpha = 0.35f)) else tv.medusa.app.ui.theme.TvPalette.GlassIdle
-                ),
-                shape = RoundedCornerShape(12.dp)
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(
-                    2.dp,
-                    if (isMonochrome) TextPrimary else focusColor
-                ),
-                shape = RoundedCornerShape(12.dp)
-            )
+            border = Border.None,
+            focusedBorder = Border.None
         ),
         modifier = Modifier
             .handleTouchClick { onToggle(!isChecked) }
@@ -4282,31 +4265,17 @@ private fun TvAudioVolumeSliderRow(
             onValueChange(nextDb)
         },
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (isBoosted) {
                 if (isMonochrome) Color(0x2EFFFFFF) else focusColor.copy(alpha = 0.20f)
             } else tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
-            focusedContainerColor = if (isMonochrome) Color(0x40FFFFFF) else focusColor.copy(alpha = 0.35f),
+            focusedContainerColor = if (isMonochrome) Color(0x33FFFFFF) else focusColor.copy(alpha = 0.28f),
             pressedContainerColor = if (isMonochrome) Color(0x55FFFFFF) else focusColor.copy(alpha = 0.45f)
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    1.dp,
-                    if (isBoosted) {
-                        if (isMonochrome) Color(0x44FFFFFF) else focusColor.copy(alpha = 0.35f)
-                    } else tv.medusa.app.ui.theme.TvPalette.GlassIdle
-                ),
-                shape = RoundedCornerShape(10.dp)
-            ),
-            focusedBorder = Border(
-                border = BorderStroke(
-                    2.dp,
-                    if (isMonochrome) TextPrimary else focusColor
-                ),
-                shape = RoundedCornerShape(10.dp)
-            )
+            border = Border.None,
+            focusedBorder = Border.None
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -4552,9 +4521,8 @@ private fun <T> TvSegmentedControlRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0x12FFFFFF))
-            .border(1.dp, tv.medusa.app.ui.theme.TvPalette.GlassIdle, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(tv.medusa.app.ui.theme.TvCornerRadius.Card))
+            .background(tv.medusa.app.ui.theme.TvPalette.GlassSubtle)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -4601,29 +4569,19 @@ private fun <T> TvSegmentedControlRow(
                         .handleTouchClick { onOptionSelected(option) }
                         .weight(1f)
                         .then(if (index == 0 && firstFocusRequester != null) Modifier.focusRequester(firstFocusRequester) else Modifier),
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                    shape = ClickableSurfaceDefaults.shape(tv.medusa.app.ui.theme.TvChipDefaults.Shape),
+                    scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = if (isSelected) {
-                            if (isMonochrome) Color(0x40FFFFFF) else focusColor.copy(alpha = 0.28f)
-                        } else Color(0x12FFFFFF),
+                            if (isMonochrome) Color(0x35FFFFFF) else focusColor.copy(alpha = 0.24f)
+                        } else tv.medusa.app.ui.theme.TvPalette.SurfaceChip,
+                        contentColor = TextPrimary,
                         focusedContainerColor = if (isMonochrome) TextPrimary else focusColor,
                         focusedContentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.FocusInk else focusContent
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = Border(
-                            border = BorderStroke(
-                                if (isSelected) 1.5.dp else 0.5.dp,
-                                if (isSelected) {
-                                    if (isMonochrome) Color(0x88FFFFFF) else focusColor.copy(alpha = 0.7f)
-                                } else tv.medusa.app.ui.theme.TvPalette.GlassIdle
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ),
-                        focusedBorder = Border(
-                            border = BorderStroke(2.dp, if (isMonochrome) TextPrimary else focusColor),
-                            shape = RoundedCornerShape(8.dp)
-                        )
+                        border = Border.None,
+                        focusedBorder = Border.None
                     )
                 ) {
                     Box(
