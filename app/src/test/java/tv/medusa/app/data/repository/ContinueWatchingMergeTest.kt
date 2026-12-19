@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.medusa.app.data.local.db.JellyfinMediaEntity
+import tv.medusa.app.data.remote.jellyfin.JellyfinItemDto
 
 /**
  * Reglas de la mezcla de "Continuar viendo" (Resume + NextUp).
@@ -174,30 +175,111 @@ class ContinueWatchingMergeTest {
     }
 
     @Test
-    fun `nueva temporada en NextUp se prioriza al frente para no perderla`() {
-        val pausedMovie = movie("peli-hoy", lastPlayed = 100_000L)
-        val newSeasonEp = episode("cap-s2e1", seriesId = "SerieNuevaTemporada", seasonNumber = 2, episodeNumber = 1)
+    fun `nueva temporada con fecha real de estreno posterior sube por su fecha sin sobrescribir lo pausado hoy`() {
+        val pausedToday = movie("peli-hoy", lastPlayed = 180_000L)
+        val pausedLastWeek = movie("peli-semana-pasada", lastPlayed = 100_000L)
+        val returningSeasonEp = episode(
+            "cap-s2e1",
+            seriesId = "SerieNuevaTemporada",
+            seasonNumber = 2,
+            episodeNumber = 1,
+            premiereDateMs = 150_000L
+        )
         val regularEp = episode("cap-s1e5", seriesId = "SerieNormal", seasonNumber = 1, episodeNumber = 5)
 
         val seriesDates = seriesLastPlayedDates(
-            resume = listOf(pausedMovie),
-            nextUp = listOf(newSeasonEp, regularEp),
+            resume = listOf(pausedToday, pausedLastWeek),
+            nextUp = listOf(returningSeasonEp, regularEp),
             knownFromDb = mapOf("SerieNuevaTemporada" to 10_000L, "SerieNormal" to 50_000L),
             nowMs = 200_000L
         )
 
         val merged = mergeContinueWatching(
-            resume = listOf(pausedMovie),
-            nextUp = listOf(newSeasonEp, regularEp),
+            resume = listOf(pausedToday, pausedLastWeek),
+            nextUp = listOf(returningSeasonEp, regularEp),
             seriesDates = seriesDates
         )
 
-        // La nueva temporada se prioriza la primera
-        assertEquals("cap-s2e1", merged[0].id)
-        // La película que el usuario dejó a medias hoy va en su posición real (segunda)
-        assertEquals("peli-hoy", merged[1].id)
-        // La serie regular que no tiene nueva temporada va tercera según su última reproducción
-        assertEquals("cap-s1e5", merged[2].id)
+        // Lo que acabas de pausar hoy mantiene el primer slot (no se sobrescribe).
+        assertEquals("peli-hoy", merged[0].id)
+        // La temporada que vuelve sube por delante de lo visto la semana pasada para no perderla.
+        assertEquals("cap-s2e1", merged[1].id)
+        assertEquals(150_000L, seriesDates["SerieNuevaTemporada"])
+        assertEquals("peli-semana-pasada", merged[2].id)
+        assertEquals("cap-s1e5", merged[3].id)
+    }
+
+    @Test
+    fun `nueva temporada sin premiereDateMs no inventa fecha sintetica ni sobrescribe el primer slot`() {
+        val pausedMovie = movie("peli-hoy", lastPlayed = 100_000L)
+        val newSeasonNoDate = episode(
+            "cap-s2e1-sin-fecha",
+            seriesId = "SerieNuevaTemporada",
+            seasonNumber = 2,
+            episodeNumber = 1,
+            premiereDateMs = null
+        )
+
+        val seriesDates = seriesLastPlayedDates(
+            resume = listOf(pausedMovie),
+            nextUp = listOf(newSeasonNoDate),
+            knownFromDb = mapOf("SerieNuevaTemporada" to 10_000L),
+            nowMs = 200_000L
+        )
+
+        val merged = mergeContinueWatching(
+            resume = listOf(pausedMovie),
+            nextUp = listOf(newSeasonNoDate),
+            seriesDates = seriesDates
+        )
+
+        assertEquals(10_000L, seriesDates["SerieNuevaTemporada"])
+        assertEquals(listOf("peli-hoy", "cap-s2e1-sin-fecha"), merged.map { it.id })
+    }
+
+    @Test
+    fun `nueva temporada con estreno futuro no se promueve por encima del presente`() {
+        val pausedMovie = movie("peli-hoy", lastPlayed = 100_000L)
+        val futureSeasonEp = episode(
+            "cap-s2e1-futuro",
+            seriesId = "SerieFutura",
+            seasonNumber = 2,
+            episodeNumber = 1,
+            premiereDateMs = 500_000L // posterior a nowMs
+        )
+
+        val seriesDates = seriesLastPlayedDates(
+            resume = listOf(pausedMovie),
+            nextUp = listOf(futureSeasonEp),
+            knownFromDb = mapOf("SerieFutura" to 10_000L),
+            nowMs = 200_000L
+        )
+
+        val merged = mergeContinueWatching(
+            resume = listOf(pausedMovie),
+            nextUp = listOf(futureSeasonEp),
+            seriesDates = seriesDates
+        )
+
+        assertEquals(10_000L, seriesDates["SerieFutura"])
+        assertEquals(listOf("peli-hoy", "cap-s2e1-futuro"), merged.map { it.id })
+    }
+
+    @Test
+    fun `episodio sin PremiereDate no usa DateCreated como fecha de estreno`() {
+        val dto = JellyfinItemDto(
+            id = "ep-1",
+            name = "Episodio 1",
+            type = "Episode",
+            seriesId = "serie-1",
+            parentIndexNumber = 2,
+            indexNumber = 1,
+            premiereDate = null,
+            dateCreated = "2026-12-19T10:00:00.0000000Z"
+        )
+
+        val entity = dto.toEntity()
+        assertEquals(null, entity.premiereDateMs)
     }
 
     @Test

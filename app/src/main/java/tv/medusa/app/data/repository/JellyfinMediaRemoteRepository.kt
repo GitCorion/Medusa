@@ -1204,8 +1204,10 @@ internal fun JellyfinItemDto.toEntity(): JellyfinMediaEntity {
     // Si ya hay `productionYear` (p. ej. película de 1956 sin `PremiereDate`), `getNewReleasesLocal`
     // usa el año como fallback SQL: usar `dateCreated` la colaría en "Últimos estrenos".
     // Además las fechas anteriores a 1970 tienen epoch negativo (`!= 0L`, no `> 0L`).
+    // En episodios nunca usamos `dateCreated` como fallback: reescanear un episodio antiguo
+    // lo haría parecer un estreno de hoy y alteraría la prioridad de Continuar viendo.
     val premiereMs = parseIsoToEpochMs(premiereDate).takeIf { it != 0L }
-        ?: if (productionYear == null) createdMs else null
+        ?: if (!itemType.equals("Episode", ignoreCase = true) && productionYear == null) createdMs else null
     val posTicks = userData?.effectivePositionTicks ?: 0L
     val effectiveRunTimeTicks = runTimeTicks?.takeIf { it > 0L }
         ?: mediaSources.firstNotNullOfOrNull { it.runTimeTicks?.takeIf { t -> t > 0L } }

@@ -138,25 +138,23 @@ internal fun seriesLastPlayedDates(
         }
     }
 
-    // 4. Si el episodio de NextUp es un CAPÍTULO NUEVO o TEMPORADA NUEVA:
-    // (p. ej. Season > 1 y Episode == 1, o fecha de estreno posterior a la última reproducción):
-    // Se prioriza al frente para que el usuario no se pierda la nueva temporada ni un capítulo nuevo.
+    // 4. Si el episodio de NextUp es una novedad real (nueva temporada o capítulo emitido
+    // después de la última reproducción conocida), usamos su fecha real de estreno (`premiereDateMs`)
+    // como clave de ordenación en memoria.
+    // Así una serie que vuelve tras meses/años sube a los primeros puestos para no perderla,
+    // pero nunca recibe una fecha sintética ("ahora + 1s") que sobrescriba el slot #1 de lo que
+    // el usuario acaba de reproducir o pausar.
     // Nunca se aplica a series que ya tienen un episodio a medias en Resume.
     val resumeSeriesIds = resume.mapNotNull { it.seriesId }.toSet()
-    val maxResumeTime = resume.maxOfOrNull { it.lastPlayedTicks } ?: 0L
-    val priorityTopTime = maxOf(nowMs, maxResumeTime + 1000L)
 
     if (allowSyntheticPriority) {
         nextUp.forEach { item ->
             val seriesId = item.seriesId ?: return@forEach
             if (seriesId in resumeSeriesIds) return@forEach
             val lastPlayed = dates[seriesId] ?: 0L
-            if (item.isNewSeasonOrPremiere(lastPlayed, nowMs)) {
-                val epPremiere = item.premiereDateMs?.takeIf {
-                    (lastPlayed <= 0L || it > lastPlayed) && it <= nowMs
-                }
-                val resolvedDate = epPremiere ?: priorityTopTime
-                dates[seriesId] = maxOf(dates[seriesId] ?: 0L, resolvedDate)
+            val epPremiere = item.qualifyingNewPremiereDateMs(lastPlayed, nowMs)
+            if (epPremiere != null) {
+                dates[seriesId] = maxOf(dates[seriesId] ?: 0L, epPremiere)
             }
         }
     }
@@ -187,33 +185,40 @@ internal fun seriesLastPlayedDates(
 }
 
 /**
- * Determina si este episodio de NextUp representa una novedad relevante (nueva temporada o
- * capítulo recién emitido/añadido) que deba priorizarse al frente de la fila para no perderla.
+ * Devuelve la fecha real de estreno (`premiereDateMs`) cuando este episodio de NextUp
+ * representa una novedad real (nueva temporada o capítulo emitido después de la última
+ * reproducción conocida, y no en el futuro). Devuelve `null` si no hay fecha de estreno
+ * fiable, evitando fechas sintéticas que sobrescriban el primer slot de Continuar viendo.
  */
-internal fun JellyfinMediaEntity.isNewSeasonOrPremiere(lastPlayedDate: Long, nowMs: Long = System.currentTimeMillis()): Boolean {
-    if (!type.equals("Episode", ignoreCase = true)) return false
+internal fun JellyfinMediaEntity.qualifyingNewPremiereDateMs(
+    lastPlayedDate: Long,
+    nowMs: Long = System.currentTimeMillis()
+): Long? {
+    if (!type.equals("Episode", ignoreCase = true)) return null
+    val premiere = premiereDateMs?.takeIf { it > 0L && it <= nowMs } ?: return null
 
-    // 1. Temporada nueva: Season > 1 y Episode == 1 (solo si es reciente o posterior a la
-    // última reproducción conocida; una temporada antigua que ya existía hace años no debe
-    // saltar por delante de lo que el usuario pausó hoy).
-    val isNewSeason = (seasonNumber ?: 1) > 1 && episodeNumber == 1
-    if (isNewSeason) {
-        return premiereDateMs == null || lastPlayedDate <= 0L || premiereDateMs > lastPlayedDate
+    // 1. Temporada nueva o episodio emitido después de la última reproducción conocida
+    if (lastPlayedDate > 0L && premiere > lastPlayedDate) {
+        return premiere
     }
 
-    // 2. Episodio emitido o añadido posteriormente a la última reproducción de la serie
-    if (premiereDateMs != null && lastPlayedDate > 0L && premiereDateMs > lastPlayedDate) {
-        return true
-    }
-
-    // 3. Sin fecha previa conocida, estreno muy reciente (últimos 14 días)
+    // 2. Sin fecha previa conocida, estreno muy reciente (últimos 14 días)
     val fourteenDaysAgo = nowMs - 14L * 86_400_000L
-    if (lastPlayedDate <= 0L && premiereDateMs != null && premiereDateMs > fourteenDaysAgo) {
-        return true
+    if (lastPlayedDate <= 0L && premiere > fourteenDaysAgo) {
+        return premiere
     }
 
-    return false
+    return null
 }
+
+/**
+ * Determina si este episodio de NextUp representa una novedad relevante (nueva temporada o
+ * capítulo recién emitido) con fecha real de estreno.
+ */
+internal fun JellyfinMediaEntity.isNewSeasonOrPremiere(
+    lastPlayedDate: Long,
+    nowMs: Long = System.currentTimeMillis()
+): Boolean = qualifyingNewPremiereDateMs(lastPlayedDate, nowMs) != null
 
 /** Fecha real de última reproducción del ítem, o la heredada de su serie, o 0 si no se sabe. */
 internal fun JellyfinMediaEntity.resolvedLastPlayed(seriesDates: Map<String, Long>): Long = when {
