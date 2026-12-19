@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder
 import tv.medusa.app.data.remote.jellyfin.MediaVersionClassifier
 import tv.medusa.app.ui.components.ClassifiedVersionList
+import tv.medusa.app.ui.components.TvCinematicSceneOverlay
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -76,8 +77,13 @@ import tv.medusa.app.data.remote.jellyfin.JellyfinMediaSourceDto
 import tv.medusa.app.data.remote.jellyfin.TorrentOverlayUiState
 import tv.medusa.app.ui.theme.TvPill
 import tv.medusa.app.ui.util.handleTouchClick
+import tv.medusa.app.ui.theme.AbyssSurface
+import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.TextPrimary
 import tv.medusa.app.ui.theme.TextSecondary
+import tv.medusa.app.ui.theme.TvChipDefaults
+import tv.medusa.app.ui.theme.TvCornerRadius
+import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.theme.adaptiveDialogWidth
 
 /**
@@ -149,7 +155,7 @@ fun TorrentPreparationOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF04060A)),
+            .background(AbyssVoid),
         contentAlignment = Alignment.Center
     ) {
         // 1. Fondo y scrim cinematográfico
@@ -159,7 +165,7 @@ fun TorrentPreparationOverlay(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                alpha = 0.22f
+                alpha = 0.24f
             )
         }
 
@@ -169,9 +175,9 @@ fun TorrentPreparationOverlay(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xE804060A),
-                            Color(0xF604060A),
-                            Color(0xFF04060A)
+                            AbyssVoid.copy(alpha = 0.88f),
+                            AbyssVoid.copy(alpha = 0.94f),
+                            AbyssVoid
                         )
                     )
                 )
@@ -235,10 +241,9 @@ fun TorrentPreparationOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 560.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0x8A0B101D))
-                        .border(1.dp, Color(0x1EFFFFFF), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                        .clip(RoundedCornerShape(TvCornerRadius.Card))
+                        .background(AbyssSurface.copy(alpha = 0.86f))
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -263,14 +268,14 @@ fun TorrentPreparationOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(5.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0x24FFFFFF))
+                            .clip(RoundedCornerShape(TvCornerRadius.BadgeSmall))
+                            .background(TvPalette.GlassIdle)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(animatedProgress)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(TvCornerRadius.BadgeSmall))
                                 .background(focusColor)
                         )
                     }
@@ -302,15 +307,14 @@ fun TorrentPreparationOverlay(
             }
 
             if (state.isError || state.isUnavailable) {
-                val statusAccent = if (state.isUnavailable) Color(0xFFF59E0B) else Color(0xFFFCA5A5)
+                val statusAccent = if (state.isUnavailable) tv.medusa.app.ui.theme.AmberCinema else TvPalette.SemanticError
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 560.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(statusAccent.copy(alpha = 0.08f))
-                        .border(1.dp, statusAccent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                        .clip(RoundedCornerShape(TvCornerRadius.Card))
+                        .background(statusAccent.copy(alpha = 0.10f))
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -414,21 +418,15 @@ private fun TorrentTextButton(
             .handleTouchClick { onClick() }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         colors = ButtonDefaults.colors(
-            containerColor = if (isPrimary) focusColor.copy(alpha = 0.22f) else Color(0x18FFFFFF),
+            containerColor = if (isPrimary) focusColor.copy(alpha = 0.22f) else TvPalette.SurfaceChip,
             contentColor = if (isPrimary) TextPrimary else TextSecondary,
             focusedContainerColor = focusColor,
             focusedContentColor = focusContent
         ),
-        scale = ButtonDefaults.scale(scale = 1f, focusedScale = 1.03f),
-        shape = ButtonDefaults.shape(RoundedCornerShape(10.dp)),
+        scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+        shape = ButtonDefaults.shape(TvChipDefaults.Shape),
         border = ButtonDefaults.border(
-            border = Border(
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (isPrimary) focusColor.copy(alpha = 0.45f) else Color(0x28FFFFFF)
-                ),
-                shape = RoundedCornerShape(10.dp)
-            ),
+            border = Border.None,
             focusedBorder = Border.None
         ),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
@@ -466,88 +464,45 @@ private fun VersionSelectorModal(
         )
     }
 
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.72f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { onClose() }
-                .onPreviewKeyEvent { keyEvent ->
-                    if (keyEvent.type == KeyEventType.KeyDown && (keyEvent.key == Key.Back || keyEvent.key == Key.Escape)) {
-                        onClose()
-                        true
-                    } else false
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .adaptiveDialogWidth(640.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xF6090D18))
-                    .border(0.5.dp, Color(0x16FFFFFF), RoundedCornerShape(24.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {}
-                    .padding(28.dp)
+    TvCinematicSceneOverlay(
+        onDismiss = onClose,
+        backdropUrl = null,
+        suppressInitialSelectRelease = false,
+        actionsWidth = 460.dp,
+        leftContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Cabecera del modal
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Layers,
-                                contentDescription = null,
-                                tint = focusColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.torrent_choose_version),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                        }
-
-                        Text(
-                            text = pluralStringResource(R.plurals.torrent_options_count, versions.size, versions.size),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool
-                        )
-                    }
-
-                    ClassifiedVersionList(
-                        versions = classifiedVersions,
-                        currentMediaSourceId = currentMediaSourceId,
-                        focusColor = focusColor,
-                        focusContent = focusContent,
-                        onSelectVersion = onSelectVersion,
-                        modifier = Modifier.heightIn(max = 360.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Layers,
+                    contentDescription = null,
+                    tint = focusColor,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = stringResource(R.string.torrent_choose_version),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
             }
+            Text(
+                text = pluralStringResource(R.plurals.torrent_options_count, versions.size, versions.size),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextSecondary
+            )
+        },
+        rightContent = {
+            ClassifiedVersionList(
+                versions = classifiedVersions,
+                currentMediaSourceId = currentMediaSourceId,
+                focusColor = focusColor,
+                focusContent = focusContent,
+                onSelectVersion = onSelectVersion,
+                modifier = Modifier.heightIn(max = 380.dp)
+            )
         }
-    }
+    )
 }
