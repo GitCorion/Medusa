@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000218,
-  "versionName": "2.9.5",
+  "versionCode": 1000219,
+  "versionName": "2.9.6",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Añadido\n\n- **Escaneo bajo demanda de segmentos (`Intro` / `Outro`) a través del plugin Medusa (`PlayerViewModel`, `JellyfinApiService`, `MedusaModels`)**:\n  - Cuando faltan marcas nativas de `Intro` u `Outro` en `MediaSegments/{itemId}` al iniciar la reproducción, Medusa comprueba si el servidor anuncia la capacidad `segment-scan` y solicita `POST /Medusa/Segments/{itemId}/Scan` una sola vez por ítem y sesión (compatible también con archivos locales no-STRM).\n  - Si el plugin confirma que lanzó el escaneo en segundo plano (`triggered = true`), amplía la ventana de reintentos de `MediaSegments` (`2,5 s → 4 s → 6 s`) para recoger las marcas durante la misma reproducción mientras quedan persistidas en Jellyfin para todos los usuarios.\n  - Retrocompatible: ignora silenciosamente `404`/errores en servidores sin el plugin actualizado.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.5/Medusa.apk",
-  "apkSha256": "7755ae11f504775b7ac0a70b3912fcf96ec5dbf56a3226049b15f784b7dc76bc",
+  "releaseNotes": "### Corregido\n\n- **Prioridad de temporadas y episodios nuevos en *Continuar viendo* (`ContinueWatchingMerge`, `JellyfinMediaRemoteRepository`)**:\n  - Se mantiene la promoción de series que regresan o episodios estrenados tras la última reproducción conocida, pero ahora se ordenan por su **fecha real de estreno** (`premiereDateMs`) en lugar de una fecha sintética (`priorityTopTime`), evitando que sobrescriban el primer slot de lo que acabas de ver o pausar.\n  - Ya no se promueven episodios sin `premiereDateMs` o con fecha de estreno futura (`> ahora`).\n  - Los episodios sin `PremiereDate` ya no usan `dateCreated` como fecha de estreno, evitando que un reescaneo de biblioteca haga pasar una temporada antigua por un estreno reciente.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.6/Medusa.apk",
+  "apkSha256": "6fc0f000e0cbf1bfbfb4d98e59f8866243f022c78f0b397146029fcf2e6539fb",
   "signatures": []
 }
