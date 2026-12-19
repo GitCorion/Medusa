@@ -1,5 +1,6 @@
 package tv.medusa.app.data.repository
 
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -228,7 +229,7 @@ class MedusaServerSyncTest {
     fun getLatest_prefersDateCreatedDescendingAndIncludesMoviesNotInLatestEndpoint() = runBlocking {
         val baseUrl = server.url("/").toString().trimEnd('/')
         MediaCaches.invalidateServerCaches()
-        val paths = mutableListOf<String>()
+        val paths = CopyOnWriteArrayList<String>()
         server.dispatcher = latestDispatcher(
             onRequest = { paths.add(it) },
             moviesSeriesBody = """{"Items":[{"Id":"new-movie","Name":"Maléfica","Type":"Movie","ProductionYear":2014,"DateCreated":"2026-12-05T15:40:59Z"}],"TotalRecordCount":1}""",
