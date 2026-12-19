@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000219,
-  "versionName": "2.9.6",
+  "versionCode": 1000220,
+  "versionName": "2.9.7",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Prioridad de temporadas y episodios nuevos en *Continuar viendo* (`ContinueWatchingMerge`, `JellyfinMediaRemoteRepository`)**:\n  - Se mantiene la promoción de series que regresan o episodios estrenados tras la última reproducción conocida, pero ahora se ordenan por su **fecha real de estreno** (`premiereDateMs`) en lugar de una fecha sintética (`priorityTopTime`), evitando que sobrescriban el primer slot de lo que acabas de ver o pausar.\n  - Ya no se promueven episodios sin `premiereDateMs` o con fecha de estreno futura (`> ahora`).\n  - Los episodios sin `PremiereDate` ya no usan `dateCreated` como fecha de estreno, evitando que un reescaneo de biblioteca haga pasar una temporada antigua por un estreno reciente.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.6/Medusa.apk",
-  "apkSha256": "6fc0f000e0cbf1bfbfb4d98e59f8866243f022c78f0b397146029fcf2e6539fb",
+  "releaseNotes": "### Corregido\n\n- **Fallback a transcodificación HLS al reanudar MKV con seek fallido (`PlayerScreen`)**:\n  - Cuando al reanudar una reproducción (`pos > 0`) ExoPlayer recibe `ERROR_CODE_PARSING_CONTAINER_MALFORMED` repetidamente (p. ej. `Invalid float size`), solicita directamente transcodificación HLS con `StartTimeTicks` al servidor en vez de esperar minutos probando URLs `static=true`.\n  - Corregido el último recurso tras `shouldSkipUnseekableFallbackCandidate` para que también solicite transcodificación HLS en ítems `.strm` afectados por errores de contenedor malformado o no soportado.\n- **Navegación D-Pad en el overlay de error del reproductor (`PlayerScreen`)**:\n  - Evitado que el foco raíz o el auto-hide de 5 s roben el foco de `Reintentar` y `Volver` mientras hay un error visible.\n  - `onKeyEvent` del reproductor deja pasar `◀`, `▶` y `OK`/`Enter` hacia el overlay de error, `BackHandler` sale directamente y los botones quedan agrupados con `focusGroup()`.\n- **Estabilidad de tests en CI (`MedusaServerSyncTest`)**:\n  - Sustituido `mutableListOf<String>()` por `CopyOnWriteArrayList<String>()` para evitar carreras entre hilos de `MockWebServer`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.7/Medusa.apk",
+  "apkSha256": "31ea6da40667c9a0768db4c757436d66738f920354f8fa074af2de2a7d80bf3c",
   "signatures": []
 }
