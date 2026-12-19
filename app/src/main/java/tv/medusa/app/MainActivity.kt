@@ -12,14 +12,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
+import androidx.compose.foundation.focusGroup
 import tv.medusa.app.data.local.ACCENT_WHITE
 import tv.medusa.app.data.local.INDICATOR_THEME_MONOCHROME
 import tv.medusa.app.data.local.PLATFORM_LOGO_MONOCHROME
 import tv.medusa.app.data.local.UserPreferencesRepository
 import tv.medusa.app.data.remote.NetworkClientFactory
 import tv.medusa.app.data.remote.update.AppUpdateManager
+import tv.medusa.app.ui.theme.AbyssSurface
 import tv.medusa.app.ui.theme.AbyssVoid
 import tv.medusa.app.ui.theme.LocalAccentColor
 import tv.medusa.app.ui.theme.LocalButtonStyle
@@ -27,7 +30,11 @@ import tv.medusa.app.ui.theme.LocalAppWindowSize
 import tv.medusa.app.ui.theme.rememberAppWindowSize
 import tv.medusa.app.ui.theme.LocalIndicatorTheme
 import tv.medusa.app.ui.theme.LocalIsMonochromeTheme
+import tv.medusa.app.ui.theme.TextSecondary
 import tv.medusa.app.ui.theme.TvAccent
+import tv.medusa.app.ui.theme.TvChipDefaults
+import tv.medusa.app.ui.theme.TvCornerRadius
+import tv.medusa.app.ui.theme.TvPalette
 import tv.medusa.app.ui.theme.LocalPlatformLogoStyle
 import tv.medusa.app.ui.util.handleTouchClick
 import android.os.Bundle
@@ -324,6 +331,9 @@ fun MedusaApp(
     val isDownloading by AppUpdateManager.isDownloading.collectAsStateWithLifecycle()
     val downloadProgress by AppUpdateManager.downloadProgress.collectAsStateWithLifecycle()
 
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val isOnPlayerScreen = navBackStackEntry?.destination?.route?.startsWith("player/") == true
+
     var showUpdateBanner by remember { mutableStateOf(false) }
     var updateDismissed by remember { mutableStateOf(false) }
     val updateButtonFocusRequester = remember { FocusRequester() }
@@ -340,30 +350,34 @@ fun MedusaApp(
         }
     }
 
-    LaunchedEffect(updateInfo) {
+    LaunchedEffect(updateInfo, isOnPlayerScreen) {
         val info = updateInfo
         val forced = info?.isForceUpdate == true
         val enforcedEverywhere = info?.isKillSwitch == true || forced
         // El kill-switch y la actualización obligatoria se aplican siempre.
+        // Los avisos opcionales nunca interrumpen la reproducción: se muestran al volver al menú.
         if (info?.hasUpdate == true &&
-            (enforcedEverywhere || (BuildConfig.ENABLE_IN_APP_UPDATER && !updateDismissed))
+            (enforcedEverywhere || (BuildConfig.ENABLE_IN_APP_UPDATER && !updateDismissed && !isOnPlayerScreen))
         ) {
             showUpdateBanner = true
-        }
-    }
-
-    LaunchedEffect(showUpdateBanner) {
-        if (showUpdateBanner) {
-            delay(200)
-            updateButtonFocusRequester.requestFocus()
         }
     }
 
     // Kill-switch y actualización obligatoria: diálogo no descartable; Atrás cierra la app.
     val isForceUpdate = updateInfo?.isForceUpdate == true
     val isKillSwitch = updateInfo?.isKillSwitch == true
+    val isUpdateDialogVisible = showUpdateBanner &&
+        updateInfo?.hasUpdate == true &&
+        (isForceUpdate || (!updateDismissed && !isOnPlayerScreen))
 
-    BackHandler(enabled = showUpdateBanner) {
+    LaunchedEffect(isUpdateDialogVisible) {
+        if (isUpdateDialogVisible) {
+            delay(200)
+            runCatching { updateButtonFocusRequester.requestFocus() }
+        }
+    }
+
+    BackHandler(enabled = isUpdateDialogVisible) {
         if (!isForceUpdate) {
             showUpdateBanner = false
             updateDismissed = true
@@ -649,8 +663,8 @@ fun MedusaApp(
         }
     }
 
-    val isForceDialog = updateInfo?.isForceUpdate == true
-    if (showUpdateBanner && updateInfo?.hasUpdate == true && (isForceDialog || !updateDismissed)) {
+    val isForceDialog = isForceUpdate
+    if (isUpdateDialogVisible) {
         Dialog(
             onDismissRequest = {
                 if (isForceDialog) {
@@ -666,29 +680,26 @@ fun MedusaApp(
                 dismissOnClickOutside = false
             )
         ) {
+            val themeFocusColor = if (isMonochrome) TextPrimary else TvAccent.getColor(accentColor)
+            val themeFocusContent = if (isMonochrome) TvPalette.FocusInk else TvAccent.getFocusedContentColor(accentColor)
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xCC000000))
+                    .background(AbyssVoid.copy(alpha = 0.72f))
                     .padding(48.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
                         .width(560.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xF50D111A))
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(Color(0x8000E5FF), Color(0x30C084FC))
-                            ),
-                            RoundedCornerShape(20.dp)
-                        )
-                        .padding(28.dp)
+                        .clip(RoundedCornerShape(TvCornerRadius.Dialog))
+                        .background(AbyssSurface.copy(alpha = 0.96f))
+                        .padding(32.dp)
                 ) {
                     val coroutineScope = rememberCoroutineScope()
                     val isForce = isForceDialog
+                    val headerAccent = if (isForce) TvPalette.SemanticError else themeFocusColor
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -696,8 +707,8 @@ fun MedusaApp(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(10.dp)
-                                    .background(if (isForce) Color(0xFFEF4444) else Color(0xFF10B981), CircleShape)
+                                    .size(8.dp)
+                                    .background(headerAccent, CircleShape)
                             )
                             Text(
                                 text = when {
@@ -705,14 +716,14 @@ fun MedusaApp(
                                     isForce -> stringResource(R.string.update_title_forced)
                                     else -> stringResource(R.string.update_title_available)
                                 },
-                                color = if (isForce) Color(0xFFF87171) else Color(0xFF00E5FF),
+                                color = headerAccent,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.2.sp
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
                             text = when {
@@ -727,20 +738,20 @@ fun MedusaApp(
 
                         val notes = updateInfo?.releaseNotes
                         if (!notes.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 140.dp)
-                                    .background(Color(0x22FFFFFF), RoundedCornerShape(10.dp))
+                                    .background(TvPalette.GlassSubtle, RoundedCornerShape(10.dp))
                                     .padding(12.dp)
                                     .verticalScroll(rememberScrollState())
                             ) {
                                 Text(
                                     text = notes,
-                                    color = Color(0xFFCBD5E1),
+                                    color = TvPalette.TextMuted,
                                     fontSize = 12.sp,
-                                    lineHeight = 16.sp
+                                    lineHeight = 17.sp
                                 )
                             }
                         }
@@ -753,28 +764,28 @@ fun MedusaApp(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = Color(0xFF00E5FF),
-                                trackColor = Color(0x30FFFFFF)
+                                    .clip(RoundedCornerShape(999.dp)),
+                                color = headerAccent,
+                                trackColor = TvPalette.GlassRaised
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = stringResource(R.string.update_downloading_progress, (progress * 100).toInt()),
-                                color = Color(0xFF94A3B8),
+                                color = TextSecondary,
                                 fontSize = 11.sp
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(22.dp))
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusGroup(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val canUpdate = updateInfo?.apkUrl != null
-                            val themeFocusColor = if (isMonochrome) TextPrimary else TvAccent.getColor(accentColor)
-                            val themeFocusContent = if (isMonochrome) Color(0xFF0F172A) else TvAccent.getFocusedContentColor(accentColor)
 
                             if (canUpdate) {
                                 val triggerDownload = {
@@ -796,10 +807,10 @@ fun MedusaApp(
                                         onClick = triggerDownload,
                                         enabled = !isDownloading,
                                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                            containerColor = if (isForce) Color(0xFFEF4444) else (if (isMonochrome) TextPrimary else themeFocusColor),
+                                            containerColor = if (isForce) TvPalette.SemanticError else themeFocusColor,
                                             contentColor = if (isForce) TextPrimary else themeFocusContent
                                         ),
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = TvChipDefaults.Shape
                                     ) {
                                         Text(
                                             text = if (isDownloading) stringResource(R.string.update_downloading) else stringResource(R.string.update_now),
@@ -814,17 +825,22 @@ fun MedusaApp(
                                         modifier = Modifier
                                             .focusRequester(updateButtonFocusRequester)
                                             .handleTouchClick(enabled = !isDownloading, onClick = triggerDownload),
-                                        colors = ButtonDefaults.colors(
-                                            containerColor = if (isForce) Color(0xFFEF4444) else (if (isMonochrome) TextPrimary else themeFocusColor),
-                                            contentColor = if (isForce) TextPrimary else themeFocusContent,
-                                            focusedContainerColor = themeFocusColor,
-                                            focusedContentColor = themeFocusContent
+                                        scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+                                        border = ButtonDefaults.border(
+                                            border = Border.None,
+                                            focusedBorder = Border.None
                                         ),
-                                        shape = ButtonDefaults.shape(RoundedCornerShape(12.dp))
+                                        colors = ButtonDefaults.colors(
+                                            containerColor = if (isForce) TvPalette.SemanticError.copy(alpha = 0.22f) else TvPalette.GlassRaised,
+                                            contentColor = TextPrimary,
+                                            focusedContainerColor = if (isForce) TvPalette.SemanticError else themeFocusColor,
+                                            focusedContentColor = if (isForce) TextPrimary else themeFocusContent
+                                        ),
+                                        shape = ButtonDefaults.shape(TvChipDefaults.Shape)
                                     ) {
                                         Text(
                                             text = if (isDownloading) stringResource(R.string.update_downloading) else stringResource(R.string.update_now),
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp
                                         )
                                     }
@@ -844,27 +860,39 @@ fun MedusaApp(
                                 }
                                 Button(
                                     onClick = retryCheck,
-                                    modifier = Modifier.handleTouchClick(onClick = retryCheck),
+                                    modifier = Modifier
+                                        .focusRequester(updateButtonFocusRequester)
+                                        .handleTouchClick(onClick = retryCheck),
+                                    scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+                                    border = ButtonDefaults.border(
+                                        border = Border.None,
+                                        focusedBorder = Border.None
+                                    ),
                                     colors = ButtonDefaults.colors(
-                                        containerColor = Color(0x18FFFFFF),
+                                        containerColor = TvPalette.GlassRaised,
                                         contentColor = TextPrimary,
                                         focusedContainerColor = themeFocusColor,
                                         focusedContentColor = themeFocusContent
                                     ),
-                                    shape = ButtonDefaults.shape(RoundedCornerShape(12.dp))
+                                    shape = ButtonDefaults.shape(TvChipDefaults.Shape)
                                 ) {
                                     Text(stringResource(R.string.update_retry), fontSize = 13.sp)
                                 }
                                 Button(
                                     onClick = closeApp,
                                     modifier = Modifier.handleTouchClick(onClick = closeApp),
+                                    scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+                                    border = ButtonDefaults.border(
+                                        border = Border.None,
+                                        focusedBorder = Border.None
+                                    ),
                                     colors = ButtonDefaults.colors(
-                                        containerColor = Color(0x18FFFFFF),
+                                        containerColor = TvPalette.GlassSubtle,
                                         contentColor = TextPrimary,
                                         focusedContainerColor = themeFocusColor,
                                         focusedContentColor = themeFocusContent
                                     ),
-                                    shape = ButtonDefaults.shape(RoundedCornerShape(12.dp))
+                                    shape = ButtonDefaults.shape(TvChipDefaults.Shape)
                                 ) {
                                     Text(stringResource(R.string.update_exit), fontSize = 13.sp)
                                 }
@@ -881,13 +909,18 @@ fun MedusaApp(
                                     onClick = dismissUpdate,
                                     enabled = !isDownloading,
                                     modifier = Modifier.handleTouchClick(enabled = !isDownloading, onClick = dismissUpdate),
+                                    scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+                                    border = ButtonDefaults.border(
+                                        border = Border.None,
+                                        focusedBorder = Border.None
+                                    ),
                                     colors = ButtonDefaults.colors(
-                                        containerColor = Color(0x18FFFFFF),
-                                        contentColor = Color(0xFFCBD5E1),
+                                        containerColor = TvPalette.GlassSubtle,
+                                        contentColor = TvPalette.TextMuted,
                                         focusedContainerColor = themeFocusColor,
                                         focusedContentColor = themeFocusContent
                                     ),
-                                    shape = ButtonDefaults.shape(RoundedCornerShape(12.dp))
+                                    shape = ButtonDefaults.shape(TvChipDefaults.Shape)
                                 ) {
                                     Text(
                                         text = stringResource(R.string.update_later),
