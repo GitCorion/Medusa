@@ -249,6 +249,16 @@ class PlayerViewModel @Inject constructor(
     private val _earlyResumePromptMs = MutableStateFlow<Long?>(null)
     val earlyResumePromptMs: StateFlow<Long?> = _earlyResumePromptMs.asStateFlow()
 
+    @Volatile
+    private var earlyResumeDecisionStartMs: Long? = null
+
+    fun setEarlyResumeDecision(startMs: Long) {
+        earlyResumeDecisionStartMs = startMs.coerceAtLeast(0L)
+    }
+
+    fun consumeEarlyResumeDecision(): Long? =
+        earlyResumeDecisionStartMs.also { earlyResumeDecisionStartMs = null }
+
     private var loadStreamJob: Job? = null
     private var torrentZeroProgressStartMs: Long? = null
     private var onDemandStreamGeneration: Long? = null
@@ -555,6 +565,9 @@ class PlayerViewModel @Inject constructor(
             _streamInfo.value = null
             _torrentOverlayState.value = null
             _earlyResumePromptMs.value = null
+            if (!reuseSessionId && !isManualVersionChange) {
+                earlyResumeDecisionStartMs = null
+            }
             torrentZeroProgressStartMs = null
             _introMarker.value = null
             _creditsMarker.value = null

@@ -421,7 +421,6 @@ fun PlayerScreen(
     val torrentState by viewModel.torrentOverlayState.collectAsStateWithLifecycle()
     val earlyResumePromptMs by viewModel.earlyResumePromptMs.collectAsStateWithLifecycle()
     var earlyResumeDecisionMade by remember(itemId) { mutableStateOf(false) }
-    var earlyChosenStartMs by remember(itemId) { mutableLongStateOf(-1L) }
 
     val showEarlyResumePrompt = earlyResumePromptMs != null &&
         !earlyResumeDecisionMade &&
@@ -464,11 +463,11 @@ fun PlayerScreen(
                 focusColor = focusColor,
                 focusContent = focusContent,
                 onResume = {
-                    earlyChosenStartMs = earlyResumePromptMs!!
+                    viewModel.setEarlyResumeDecision(earlyResumePromptMs!!)
                     earlyResumeDecisionMade = true
                 },
                 onStartOver = {
-                    earlyChosenStartMs = 0L
+                    viewModel.setEarlyResumeDecision(0L)
                     earlyResumeDecisionMade = true
                 }
             )
@@ -487,11 +486,9 @@ fun PlayerScreen(
                 recapMarker = recapMarker,
                 previewMarker = previewMarker,
                 nextEpisode = nextEpisode,
-                preDecidedStartMs = earlyChosenStartMs.takeIf { it >= 0L },
                 onBack = onBack,
                 onPlayNextEpisode = { nextEp ->
                     earlyResumeDecisionMade = false
-                    earlyChosenStartMs = -1L
                     viewModel.loadStreamUrl(nextEp.itemId)
                 }
             )
@@ -528,7 +525,6 @@ private fun PlayerContent(
     previewMarker: SkipMarker? = null,
     chapters: List<PlayerChapter> = emptyList(),
     nextEpisode: NextEpisodeInfo? = null,
-    preDecidedStartMs: Long? = null,
     onBack: () -> Unit,
     onPlayNextEpisode: (NextEpisodeInfo) -> Unit = {}
 ) {
@@ -624,7 +620,9 @@ private fun PlayerContent(
         label = "videoTranslationY"
     )
 
-    // Resume dialog state: null = not yet decided, true = show dialog, false = decision made
+    // Resume dialog state: consume early Room decision from ViewModel to avoid
+    // adding a nullable Long? parameter to PlayerContent (triggers R8/ART VerifyError).
+    val preDecidedStartMs = remember(info.playableId) { viewModel.consumeEarlyResumeDecision() }
     var showResumeDialog by remember { mutableStateOf(false) }
     var resumeDecisionMade by remember {
         mutableStateOf(preDecidedStartMs != null || info.isAutoResume || info.startPositionMs < 10_000L)
