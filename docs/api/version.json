@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000224,
-  "versionName": "2.9.11",
+  "versionCode": 1000225,
+  "versionName": "2.9.12",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Crash `VerifyError` al abrir el reproductor en builds `release` (`PlayerScreen`, `PlayerViewModel`)**:\n  - Eliminado el parámetro nullable `preDecidedStartMs: Long?` de `PlayerContent`, que en combinación con R8/Compose en una función de >16 parámetros corrompía el registro de `java.lang.Long` en ART (`type Long (High Half) unexpected as arg to if-eqz/if-nez`).\n  - La decisión temprana de *Reanudar / Empezar de nuevo* se mantiene instantánea guardándola en `PlayerViewModel` (`setEarlyResumeDecision` / `consumeEarlyResumeDecision`).",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.11/Medusa.apk",
-  "apkSha256": "7a6afa1d2d7591a91ff19e609a07f8a97021129d783e1c19ec8b5c9bd15ee9b0",
+  "releaseNotes": "### Corregido\n\n- **Solución definitiva al `VerifyError` en `PlayerContent` (`PlayerScreen`, `PlayerViewModel`)**:\n  - Revertido `PlayerContent` exactamente al bytecode de `v2.9.9` aplicando la decisión temprana de *Reanudar / Empezar de nuevo* dentro de `PlayerViewModel` al construir/actualizar `PlayerStreamInfo`.\n  - Verificado directamente con `dex2oat --compiler-filter=verify` en el propio `DIGI_R2A`: `0` errores de verificación (`za3.a` aprobado limpiamente, frente al `type Conflict` reproducido en `v2.9.11`).",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.12/Medusa.apk",
+  "apkSha256": "e00bc85484ff9a67d8fd562d5591e51fbf7594cf95142c7d0620cd7b809bbd49",
   "signatures": []
 }
