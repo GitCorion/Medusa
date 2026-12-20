@@ -8,6 +8,14 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.11] - 2026-12-20
+
+### Corregido
+
+- **Crash `VerifyError` al abrir el reproductor en builds `release` (`PlayerScreen`, `PlayerViewModel`)**:
+  - Eliminado el parámetro nullable `preDecidedStartMs: Long?` de `PlayerContent`, que en combinación con R8/Compose en una función de >16 parámetros corrompía el registro de `java.lang.Long` en ART (`type Long (High Half) unexpected as arg to if-eqz/if-nez`).
+  - La decisión temprana de *Reanudar / Empezar de nuevo* se mantiene instantánea guardándola en `PlayerViewModel` (`setEarlyResumeDecision` / `consumeEarlyResumeDecision`).
+
 ## [2.9.10] - 2026-12-20
 
 ### Mejorado
