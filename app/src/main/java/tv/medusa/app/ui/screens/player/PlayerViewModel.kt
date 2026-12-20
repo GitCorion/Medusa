@@ -253,11 +253,15 @@ class PlayerViewModel @Inject constructor(
     private var earlyResumeDecisionStartMs: Long? = null
 
     fun setEarlyResumeDecision(startMs: Long) {
-        earlyResumeDecisionStartMs = startMs.coerceAtLeast(0L)
+        val safeStart = startMs.coerceAtLeast(0L)
+        earlyResumeDecisionStartMs = safeStart
+        _streamInfo.value?.let { current ->
+            _streamInfo.value = current.copy(
+                startPositionMs = safeStart,
+                isAutoResume = true
+            )
+        }
     }
-
-    fun consumeEarlyResumeDecision(): Long? =
-        earlyResumeDecisionStartMs.also { earlyResumeDecisionStartMs = null }
 
     private var loadStreamJob: Job? = null
     private var torrentZeroProgressStartMs: Long? = null
@@ -1039,6 +1043,10 @@ class PlayerViewModel @Inject constructor(
                 token = effectiveToken
             )
 
+            val decidedStartMs = earlyResumeDecisionStartMs
+            val finalStartPositionMs = decidedStartMs ?: startPositionMs
+            val finalIsAutoResume = decidedStartMs != null || isAutoResume
+
             _streamInfo.value = PlayerStreamInfo(
                 playableId = playableId,
                 primaryStreamUrl = primaryStreamUrl,
@@ -1046,7 +1054,7 @@ class PlayerViewModel @Inject constructor(
                 subtitles = subtitles,
                 audioTracks = audioTracks,
                 title = itemDto?.name ?: entity?.title ?: "",
-                startPositionMs = startPositionMs,
+                startPositionMs = finalStartPositionMs,
                 durationMs = durationMs,
                 token = effectiveToken,
                 authHeader = effectiveAuthHeader,
@@ -1058,7 +1066,7 @@ class PlayerViewModel @Inject constructor(
                 isStrm = chosenMediaSource?.let { JellyfinPlaybackSourceResolver.isStrm(it) } ?: false,
                 isOnDemand = isCurrentItemOnDemand,
                 reloadNonce = ++streamReloadNonce,
-                isAutoResume = isAutoResume,
+                isAutoResume = finalIsAutoResume,
                 seasonNumber = itemDto?.parentIndexNumber,
                 episodeNumber = itemDto?.indexNumber,
                 seriesTitle = itemDto?.seriesName ?: nowPlaying?.seriesName,

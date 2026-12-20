@@ -620,19 +620,13 @@ private fun PlayerContent(
         label = "videoTranslationY"
     )
 
-    // Resume dialog state: consume early Room decision from ViewModel to avoid
-    // adding a nullable Long? parameter to PlayerContent (triggers R8/ART VerifyError).
-    val preDecidedStartMs = remember(info.playableId) { viewModel.consumeEarlyResumeDecision() }
+    // Resume dialog state: null = not yet decided, true = show dialog, false = decision made
     var showResumeDialog by remember { mutableStateOf(false) }
     var resumeDecisionMade by remember {
-        mutableStateOf(preDecidedStartMs != null || info.isAutoResume || info.startPositionMs < 10_000L)
+        mutableStateOf(info.isAutoResume || info.startPositionMs < 10_000L)
     }
-    var chosenStartPositionMs by remember {
-        mutableLongStateOf((preDecidedStartMs ?: info.startPositionMs).coerceAtLeast(0L))
-    }
-    var lastKnownPositionMs by remember {
-        mutableLongStateOf((preDecidedStartMs ?: info.startPositionMs).coerceAtLeast(0L))
-    }
+    var chosenStartPositionMs by remember { mutableLongStateOf(info.startPositionMs.coerceAtLeast(0L)) }
+    var lastKnownPositionMs by remember { mutableLongStateOf(info.startPositionMs.coerceAtLeast(0L)) }
 
     // Show resume dialog immediately when streamInfo is loaded if user has saved progress (>=10s)
     LaunchedEffect(info) {
