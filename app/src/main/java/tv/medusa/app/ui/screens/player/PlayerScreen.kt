@@ -419,6 +419,14 @@ fun PlayerScreen(
 
     val currentInfo = streamInfo
     val torrentState by viewModel.torrentOverlayState.collectAsStateWithLifecycle()
+    val earlyResumePromptMs by viewModel.earlyResumePromptMs.collectAsStateWithLifecycle()
+    var earlyResumeDecisionMade by remember(itemId) { mutableStateOf(false) }
+    var earlyChosenStartMs by remember(itemId) { mutableLongStateOf(-1L) }
+
+    val showEarlyResumePrompt = earlyResumePromptMs != null &&
+        !earlyResumeDecisionMade &&
+        torrentState == null
+
     if (torrentState != null) {
         BackHandler(enabled = true) {
             viewModel.cancelTorrentPreparation()
@@ -439,6 +447,32 @@ fun PlayerScreen(
                 viewModel.selectVersion(versionId)
             }
         )
+    } else if (showEarlyResumePrompt) {
+        BackHandler(enabled = true) {
+            viewModel.cancelTorrentPreparation()
+            onBack()
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            ResumePlaybackDialog(
+                savedPositionMs = earlyResumePromptMs!!,
+                isMonochrome = isMonochrome,
+                focusColor = focusColor,
+                focusContent = focusContent,
+                onResume = {
+                    earlyChosenStartMs = earlyResumePromptMs!!
+                    earlyResumeDecisionMade = true
+                },
+                onStartOver = {
+                    earlyChosenStartMs = 0L
+                    earlyResumeDecisionMade = true
+                }
+            )
+        }
     } else if (currentInfo != null) {
         key(currentInfo.playableId) {
             PlayerContent(
@@ -453,8 +487,11 @@ fun PlayerScreen(
                 recapMarker = recapMarker,
                 previewMarker = previewMarker,
                 nextEpisode = nextEpisode,
+                preDecidedStartMs = earlyChosenStartMs.takeIf { it >= 0L },
                 onBack = onBack,
                 onPlayNextEpisode = { nextEp ->
+                    earlyResumeDecisionMade = false
+                    earlyChosenStartMs = -1L
                     viewModel.loadStreamUrl(nextEp.itemId)
                 }
             )
@@ -491,6 +528,7 @@ private fun PlayerContent(
     previewMarker: SkipMarker? = null,
     chapters: List<PlayerChapter> = emptyList(),
     nextEpisode: NextEpisodeInfo? = null,
+    preDecidedStartMs: Long? = null,
     onBack: () -> Unit,
     onPlayNextEpisode: (NextEpisodeInfo) -> Unit = {}
 ) {
@@ -589,10 +627,14 @@ private fun PlayerContent(
     // Resume dialog state: null = not yet decided, true = show dialog, false = decision made
     var showResumeDialog by remember { mutableStateOf(false) }
     var resumeDecisionMade by remember {
-        mutableStateOf(info.isAutoResume || info.startPositionMs < 10_000L)
+        mutableStateOf(preDecidedStartMs != null || info.isAutoResume || info.startPositionMs < 10_000L)
     }
-    var chosenStartPositionMs by remember { mutableLongStateOf(info.startPositionMs.coerceAtLeast(0L)) }
-    var lastKnownPositionMs by remember { mutableLongStateOf(info.startPositionMs.coerceAtLeast(0L)) }
+    var chosenStartPositionMs by remember {
+        mutableLongStateOf((preDecidedStartMs ?: info.startPositionMs).coerceAtLeast(0L))
+    }
+    var lastKnownPositionMs by remember {
+        mutableLongStateOf((preDecidedStartMs ?: info.startPositionMs).coerceAtLeast(0L))
+    }
 
     // Show resume dialog immediately when streamInfo is loaded if user has saved progress (>=10s)
     LaunchedEffect(info) {

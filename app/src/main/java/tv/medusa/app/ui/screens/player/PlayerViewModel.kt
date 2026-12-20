@@ -242,6 +242,13 @@ class PlayerViewModel @Inject constructor(
     private val _torrentOverlayState = MutableStateFlow<TorrentOverlayUiState?>(null)
     val torrentOverlayState: StateFlow<TorrentOverlayUiState?> = _torrentOverlayState.asStateFlow()
 
+    /**
+     * Progreso guardado leído al instante desde Room (<5 ms) para mostrar el diálogo
+     * "Reanudar / Empezar de nuevo" sin esperar a las peticiones de red ni a TOD/PlaybackInfo.
+     */
+    private val _earlyResumePromptMs = MutableStateFlow<Long?>(null)
+    val earlyResumePromptMs: StateFlow<Long?> = _earlyResumePromptMs.asStateFlow()
+
     private var loadStreamJob: Job? = null
     private var torrentZeroProgressStartMs: Long? = null
     private var onDemandStreamGeneration: Long? = null
@@ -547,6 +554,7 @@ class PlayerViewModel @Inject constructor(
             _fatalPlaybackError.value = null
             _streamInfo.value = null
             _torrentOverlayState.value = null
+            _earlyResumePromptMs.value = null
             torrentZeroProgressStartMs = null
             _introMarker.value = null
             _creditsMarker.value = null
@@ -566,22 +574,24 @@ class PlayerViewModel @Inject constructor(
             jellyfinAuthHeader = buildJellyfinAuthHeader(token = token)
 
             val entity = database.jellyfinDao().getItemById(itemId)
+            val entityTicks = entity?.playbackPositionTicks ?: 0L
+            val isSeriesItem = entity?.type?.equals("Series", ignoreCase = true) == true
+            val entityStartMs = entityTicks / 10_000L
+            if (
+                resumePositionMs == null &&
+                !isAutoResume &&
+                !isManualVersionChange &&
+                !isSeriesItem &&
+                entityStartMs >= 10_000L
+            ) {
+                // Mostrar "Reanudar / Empezar" al instante mientras el resto carga en paralelo.
+                _earlyResumePromptMs.value = entityStartMs
+            }
 
             var playableId = itemId
             val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
 
-            // Capacidades del dispositivo para la negociación de versiones del plugin. Se calcula
-            // una vez por carga (el builder las cachea) y se reutiliza en status/prepare/poll.
-            val preferredAudio = preferredAudioLanguages(api, jellyfinAuthHeader, userId)
-            activeDeviceCapabilitiesJson = withContext(Dispatchers.Default) {
-                JellyfinDeviceProfileBuilder.createDeviceCapabilities(
-                    context = appContext,
-                    audioPassthroughMode = userPreferencesRepository.audioPassthroughMode.value,
-                    preferredAudio = preferredAudio
-                ).toQueryJson()
-            }
-
-            if (entity?.type?.equals("Series", ignoreCase = true) == true) {
+            if (isSeriesItem) {
                 try {
                     val nextUp = api.getNextUpItems(authHeader = jellyfinAuthHeader, userId = userId, seriesId = itemId)
                     val nextEp = nextUp.items.firstOrNull()
@@ -605,17 +615,18 @@ class PlayerViewModel @Inject constructor(
             // PlaySessionId único y persistente: si renegociamos o cambiamos versión, mantenemos la sesión.
             val androidTvProfile = withContext(Dispatchers.Default) { cachedDeviceProfile }
 
-            // Registrar inmediatamente las capacidades de la sesión en Jellyfin (PlayableMediaTypes, SupportedCommands, DeviceProfile)
-            runCatching {
-                val caps = tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder.createDefaultCapabilities(
-                    appContext,
-                    userPreferencesRepository.audioPassthroughMode.value
-                )
-                api.postCapabilities(authHeader = effectiveAuthHeader, capabilities = caps)
-                Log.i("PlayerViewModel", "Session capabilities registered with Jellyfin")
+            // Registrar capacidades en segundo plano sin bloquear el arranque ni el diálogo de reanudación.
+            val capsAuthHeader = effectiveAuthHeader
+            viewModelScope.launch {
+                runCatching {
+                    val caps = tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder.createDefaultCapabilities(
+                        appContext,
+                        userPreferencesRepository.audioPassthroughMode.value
+                    )
+                    api.postCapabilities(authHeader = capsAuthHeader, capabilities = caps)
+                    Log.i("PlayerViewModel", "Session capabilities registered with Jellyfin")
+                }
             }
-
-            val entityTicks = entity?.playbackPositionTicks ?: 0L
 
             val pbRequest = JellyfinPlaybackInfoRequest(
                 userId = effectiveUserId,
@@ -635,7 +646,22 @@ class PlayerViewModel @Inject constructor(
                 deviceProfile = androidTvProfile
             )
 
-            val itemDetailResult = runCatching { api.getItemDetail(authHeader = effectiveAuthHeader, userId = effectiveUserId, itemId = playableId) }
+            // Lanzar idioma preferido e ItemDetail en paralelo para recortar un round-trip HTTP.
+            val (preferredAudio, itemDetailResult) = coroutineScope {
+                val prefAudioDeferred = async { preferredAudioLanguages(api, jellyfinAuthHeader, userId) }
+                val detailDeferred = async {
+                    runCatching { api.getItemDetail(authHeader = effectiveAuthHeader, userId = effectiveUserId, itemId = playableId) }
+                }
+                prefAudioDeferred.await() to detailDeferred.await()
+            }
+
+            activeDeviceCapabilitiesJson = withContext(Dispatchers.Default) {
+                JellyfinDeviceProfileBuilder.createDeviceCapabilities(
+                    context = appContext,
+                    audioPassthroughMode = userPreferencesRepository.audioPassthroughMode.value,
+                    preferredAudio = preferredAudio
+                ).toQueryJson()
+            }
 
             val is401 = (itemDetailResult.exceptionOrNull() as? retrofit2.HttpException)?.code() == 401 ||
                     (itemDetailResult.isFailure && prefs.jellyfinPassword.isNotBlank())
