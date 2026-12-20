@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000223,
-  "versionName": "2.9.10",
+  "versionCode": 1000224,
+  "versionName": "2.9.11",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Mejorado\n\n- **Diálogo instantáneo *Reanudar / Empezar de nuevo* y carga paralela (`PlayerViewModel`, `PlayerScreen`)**:\n  - Se muestra `ResumePlaybackDialog` al instante (`earlyResumePromptMs`) a partir de los ticks guardados en Room (`< 5 ms`), sin bloquear esperando la cadena de peticiones de red ni `TOD/PlaybackInfo`.\n  - La decisión del usuario (*Reanudar* / *Empezar de nuevo*) se aplica automáticamente en cuanto termina la carga (`preDecidedStartMs`), sin volver a preguntar.\n  - `postCapabilities` se envía en segundo plano sin bloquear el arranque y `preferredAudioLanguages` + `getItemDetail` se ejecutan en paralelo.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.10/Medusa.apk",
-  "apkSha256": "2b90b4c4d5ff17587bc827c20622a7182110ce47fcffe3243a6d361bc0f2d962",
+  "releaseNotes": "### Corregido\n\n- **Crash `VerifyError` al abrir el reproductor en builds `release` (`PlayerScreen`, `PlayerViewModel`)**:\n  - Eliminado el parámetro nullable `preDecidedStartMs: Long?` de `PlayerContent`, que en combinación con R8/Compose en una función de >16 parámetros corrompía el registro de `java.lang.Long` en ART (`type Long (High Half) unexpected as arg to if-eqz/if-nez`).\n  - La decisión temprana de *Reanudar / Empezar de nuevo* se mantiene instantánea guardándola en `PlayerViewModel` (`setEarlyResumeDecision` / `consumeEarlyResumeDecision`).",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.11/Medusa.apk",
+  "apkSha256": "7a6afa1d2d7591a91ff19e609a07f8a97021129d783e1c19ec8b5c9bd15ee9b0",
   "signatures": []
 }
