@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000222,
-  "versionName": "2.9.9",
+  "versionCode": 1000223,
+  "versionName": "2.9.10",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Diálogo de actualización (`MainActivity`)**:\n  - Los avisos de actualización opcionales ya no se muestran mientras el usuario está reproduciendo (`player/`); se posponen hasta volver al menú (manteniendo `isKillSwitch` e `isForceUpdate` forzados en todas partes).\n  - El botón *Actualizar ahora* usa `TvPalette.GlassRaised` en reposo en lugar del color de acento, evitando que ambos botones (*Actualizar ahora* y *Más tarde*) aparezcan azules al mover el foco.\n  - Unificado el diálogo con los tokens de Medusa: `AbyssVoid` `0.72f`, `AbyssSurface` `0.96f`, `TvCornerRadius.Dialog`, sin borde degradado wireframe, `TvChipDefaults.Shape`, `Border.None`, escala `1.0f`, acento real del tema (`headerAccent` / `TvPalette.SemanticError`), `TvPalette.GlassSubtle`, `TvPalette.FocusInk` y `focusGroup()`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.9/Medusa.apk",
-  "apkSha256": "a5d243eedf171e5ea76d298fb0f1cd9f515264d0dc02f44ed6872e2a5a65fc1d",
+  "releaseNotes": "### Mejorado\n\n- **Diálogo instantáneo *Reanudar / Empezar de nuevo* y carga paralela (`PlayerViewModel`, `PlayerScreen`)**:\n  - Se muestra `ResumePlaybackDialog` al instante (`earlyResumePromptMs`) a partir de los ticks guardados en Room (`< 5 ms`), sin bloquear esperando la cadena de peticiones de red ni `TOD/PlaybackInfo`.\n  - La decisión del usuario (*Reanudar* / *Empezar de nuevo*) se aplica automáticamente en cuanto termina la carga (`preDecidedStartMs`), sin volver a preguntar.\n  - `postCapabilities` se envía en segundo plano sin bloquear el arranque y `preferredAudioLanguages` + `getItemDetail` se ejecutan en paralelo.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.10/Medusa.apk",
+  "apkSha256": "2b90b4c4d5ff17587bc827c20622a7182110ce47fcffe3243a6d361bc0f2d962",
   "signatures": []
 }
