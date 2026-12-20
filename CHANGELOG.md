@@ -8,6 +8,14 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.12] - 2026-12-20
+
+### Corregido
+
+- **Solución definitiva al `VerifyError` en `PlayerContent` (`PlayerScreen`, `PlayerViewModel`)**:
+  - Revertido `PlayerContent` exactamente al bytecode de `v2.9.9` aplicando la decisión temprana de *Reanudar / Empezar de nuevo* dentro de `PlayerViewModel` al construir/actualizar `PlayerStreamInfo`.
+  - Verificado directamente con `dex2oat --compiler-filter=verify` en el propio `DIGI_R2A`: `0` errores de verificación (`za3.a` aprobado limpiamente, frente al `type Conflict` reproducido en `v2.9.11`).
+
 ## [2.9.11] - 2026-12-20
 
 ### Corregido
