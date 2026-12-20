@@ -8,6 +8,15 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.10] - 2026-12-20
+
+### Mejorado
+
+- **Diálogo instantáneo *Reanudar / Empezar de nuevo* y carga paralela (`PlayerViewModel`, `PlayerScreen`)**:
+  - Se muestra `ResumePlaybackDialog` al instante (`earlyResumePromptMs`) a partir de los ticks guardados en Room (`< 5 ms`), sin bloquear esperando la cadena de peticiones de red ni `TOD/PlaybackInfo`.
+  - La decisión del usuario (*Reanudar* / *Empezar de nuevo*) se aplica automáticamente en cuanto termina la carga (`preDecidedStartMs`), sin volver a preguntar.
+  - `postCapabilities` se envía en segundo plano sin bloquear el arranque y `preferredAudioLanguages` + `getItemDetail` se ejecutan en paralelo.
+
 ## [2.9.9] - 2026-12-20
 
 ### Corregido
