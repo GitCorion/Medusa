@@ -605,27 +605,16 @@ class PlayerViewModel @Inject constructor(
                 _earlyResumePromptMs.value = entityStartMs
             }
 
-            var playableId = itemId
-            var resolvedStartTicks = if (isContainerItem) 0L else entityTicks
             val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
-
-            if (isContainerItem) {
-                val resolved = resolvePlayableContainerId(
-                    api = api,
-                    authHeader = jellyfinAuthHeader,
-                    userId = userId,
-                    containerId = itemId,
-                    containerType = entity?.type,
-                    knownSeriesId = entity?.seriesId,
-                    knownSeasonNumber = if (entity?.type.equals("Season", ignoreCase = true)) {
-                        entity?.episodeNumber ?: entity?.seasonNumber
-                    } else {
-                        entity?.seasonNumber
-                    }
-                )
-                playableId = resolved.first
-                resolvedStartTicks = resolved.second
-            }
+            val initialTarget = resolveInitialPlayableTarget(
+                api = api,
+                authHeader = jellyfinAuthHeader,
+                userId = userId,
+                itemId = itemId,
+                entity = entity
+            )
+            var playableId = initialTarget.first
+            var resolvedStartTicks = initialTarget.second
 
             currentPlayableId = playableId
             // Metadatos para Watch Next (título/póster). Si el ítem no está en Room, se omite.
@@ -720,30 +709,19 @@ class PlayerViewModel @Inject constructor(
                 }
             }
 
-            var itemDto = effectiveItemDetailResult.getOrNull()
-
-            // Fallback si el contenedor (`Series` / `Season`) no estaba en Room al iniciar.
-            if (itemDto != null && isContainerMediaType(itemDto.type)) {
-                _earlyResumePromptMs.value = null
-                val resolved = resolvePlayableContainerId(
-                    api = api,
-                    authHeader = effectiveAuthHeader,
-                    userId = effectiveUserId,
-                    containerId = itemDto.id,
-                    containerType = itemDto.type,
-                    knownSeriesId = itemDto.seriesId,
-                    knownSeasonNumber = itemDto.indexNumber
-                )
-                if (resolved.first != playableId) {
-                    playableId = resolved.first
-                    resolvedStartTicks = resolved.second
-                    currentPlayableId = playableId
-                    pbRequest = pbRequest.copy(startTimeTicks = resolvedStartTicks)
-                    itemDto = runCatching {
-                        api.getItemDetail(authHeader = effectiveAuthHeader, userId = effectiveUserId, itemId = playableId)
-                    }.getOrNull() ?: itemDto
-                }
-            }
+            val detailTarget = ensurePlayableDetail(
+                api = api,
+                authHeader = effectiveAuthHeader,
+                userId = effectiveUserId,
+                playableId = playableId,
+                startTicks = resolvedStartTicks,
+                itemDto = effectiveItemDetailResult.getOrNull()
+            )
+            playableId = detailTarget.playableId
+            resolvedStartTicks = detailTarget.startTicks
+            currentPlayableId = playableId
+            pbRequest = pbRequest.copy(startTimeTicks = resolvedStartTicks)
+            val itemDto = detailTarget.itemDto
 
             val isStrm = (itemDto?.mediaSources?.any { JellyfinPlaybackSourceResolver.isStrm(it) } == true)
 
@@ -2862,6 +2840,67 @@ class PlayerViewModel @Inject constructor(
             resumePositionMs = resumeAt,
             isAutoResume = true
         )
+    }
+
+    private data class ResolvedPlayableDetail(
+        val playableId: String,
+        val startTicks: Long,
+        val itemDto: JellyfinItemDto?
+    )
+
+    private suspend fun resolveInitialPlayableTarget(
+        api: JellyfinApiService,
+        authHeader: String,
+        userId: String,
+        itemId: String,
+        entity: tv.medusa.app.data.local.db.JellyfinMediaEntity?
+    ): Pair<String, Long> {
+        if (!isContainerMediaType(entity?.type)) {
+            return itemId to (entity?.playbackPositionTicks ?: 0L)
+        }
+        return resolvePlayableContainerId(
+            api = api,
+            authHeader = authHeader,
+            userId = userId,
+            containerId = itemId,
+            containerType = entity?.type,
+            knownSeriesId = entity?.seriesId,
+            knownSeasonNumber = if (entity?.type.equals("Season", ignoreCase = true)) {
+                entity?.episodeNumber ?: entity?.seasonNumber
+            } else {
+                entity?.seasonNumber
+            }
+        )
+    }
+
+    private suspend fun ensurePlayableDetail(
+        api: JellyfinApiService,
+        authHeader: String,
+        userId: String,
+        playableId: String,
+        startTicks: Long,
+        itemDto: JellyfinItemDto?
+    ): ResolvedPlayableDetail {
+        if (itemDto == null || !isContainerMediaType(itemDto.type)) {
+            return ResolvedPlayableDetail(playableId, startTicks, itemDto)
+        }
+        _earlyResumePromptMs.value = null
+        val resolved = resolvePlayableContainerId(
+            api = api,
+            authHeader = authHeader,
+            userId = userId,
+            containerId = itemDto.id,
+            containerType = itemDto.type,
+            knownSeriesId = itemDto.seriesId,
+            knownSeasonNumber = itemDto.indexNumber
+        )
+        if (resolved.first == playableId) {
+            return ResolvedPlayableDetail(playableId, startTicks, itemDto)
+        }
+        val resolvedDto = runCatching {
+            api.getItemDetail(authHeader = authHeader, userId = userId, itemId = resolved.first)
+        }.getOrNull() ?: itemDto
+        return ResolvedPlayableDetail(resolved.first, resolved.second, resolvedDto)
     }
 
     /**
