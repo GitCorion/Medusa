@@ -292,10 +292,10 @@ interface JellyfinDao {
      * En empate de fecha gana el que está a medias (el capítulo que dejaste por la mitad) frente al
      * siguiente capítulo de la misma serie; el desduplicado por serie lo hace después el repositorio.
      */
-    @Query("SELECT * FROM jellyfin_media WHERE isPlayed = 0 AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type = 'Episode')) AND type IN ('Movie', 'Episode', 'Series') ORDER BY lastPlayedTicks DESC, (playbackPositionTicks > 0) DESC, rowid DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE isPlayed = 0 AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type = 'Episode')) AND type IN ('Movie', 'Episode') ORDER BY lastPlayedTicks DESC, (playbackPositionTicks > 0) DESC, rowid DESC LIMIT :limit")
     suspend fun getContinueWatchingLocal(limit: Int = 20): List<JellyfinMediaEntity>
 
-    @Query("SELECT * FROM jellyfin_media WHERE isPlayed = 0 AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type = 'Episode')) AND type IN ('Movie', 'Episode', 'Series') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY lastPlayedTicks DESC, (playbackPositionTicks > 0) DESC, rowid DESC LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE isPlayed = 0 AND (playbackPositionTicks > 0 OR (lastPlayedTicks > 0 AND type = 'Episode')) AND type IN ('Movie', 'Episode') AND id IN (SELECT mediaId FROM allowed_media_ids) ORDER BY lastPlayedTicks DESC, (playbackPositionTicks > 0) DESC, rowid DESC LIMIT :limit")
     suspend fun getContinueWatchingLocalRestricted(limit: Int = 20): List<JellyfinMediaEntity>
 
     /**

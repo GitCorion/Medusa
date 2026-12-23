@@ -130,7 +130,10 @@ fun ContinueWatchingCard(
         label = "continuePlayAlpha"
     )
 
-    val isEpisode = item.type.equals("Episode", ignoreCase = true) || !item.seriesId.isNullOrEmpty()
+    val isSeriesLike = item.type.equals("Episode", ignoreCase = true) ||
+        item.type.equals("Series", ignoreCase = true) ||
+        item.type.equals("Season", ignoreCase = true) ||
+        !item.seriesId.isNullOrEmpty()
 
     val preferredImage = item.backdropUrl ?: item.posterUrl
 
@@ -201,7 +204,7 @@ fun ContinueWatchingCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isEpisode) Icons.Rounded.Tv else Icons.Rounded.Movie,
+                        imageVector = if (isSeriesLike) Icons.Rounded.Tv else Icons.Rounded.Movie,
                         contentDescription = null,
                         tint = Color(0x66FFFFFF),
                         modifier = Modifier.size(36.dp)
@@ -283,7 +286,7 @@ fun ContinueWatchingCard(
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, bottom = 22.dp)
             ) {
-                val badgeLabel = episodeCode ?: (if (item.type.equals("Series", ignoreCase = true) || item.type.equals("Episode", ignoreCase = true)) "SERIE" else "PELÍCULA")
+                val badgeLabel = episodeCode ?: (if (isSeriesLike) "SERIE" else "PELÍCULA")
                 Text(
                     text = badgeLabel,
                     color = if (isFocused) focusColor else tv.medusa.app.ui.theme.TextSecondary,

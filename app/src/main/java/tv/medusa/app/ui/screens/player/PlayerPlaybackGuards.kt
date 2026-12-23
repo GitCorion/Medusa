@@ -270,3 +270,51 @@ internal fun selectNextEpisodeCandidate(
     }
     return null
 }
+
+/**
+ * Devuelve `true` para tipos contenedores de Jellyfin (`Series`, `Season`) que no tienen
+ * `MediaSources` propios y deben resolverse a un episodio concreto antes de llamar a PlaybackInfo.
+ */
+internal fun isContainerMediaType(type: String?): Boolean =
+    type.equals("Series", ignoreCase = true) || type.equals("Season", ignoreCase = true)
+
+/**
+ * Elige el mejor episodio reproducible al pulsar reproducir sobre una `Season`:
+ * 1. Si `NextUp` de la serie apunta a un episodio de esta temporada, se usa ese.
+ * 2. Si no, el primer episodio a medias (`playbackPositionTicks > 0` y no visto).
+ * 3. Si no, el primer episodio no visto de la temporada.
+ * 4. Si todos están vistos, el primero de la temporada para permitir volver a verla.
+ */
+internal fun selectPlayableEpisodeForSeason(
+    seasonEpisodes: List<JellyfinItemDto>,
+    nextUpItems: List<JellyfinItemDto> = emptyList(),
+    seasonNumber: Int? = null
+): JellyfinItemDto? {
+    val seasonEpisodeIds = seasonEpisodes
+        .map { normalizeJellyfinId(it.id) }
+        .filter { it.isNotEmpty() }
+        .toSet()
+
+    val nextUpInSeason = nextUpItems.firstOrNull { candidate ->
+        val normId = normalizeJellyfinId(candidate.id)
+        (normId.isNotEmpty() && normId in seasonEpisodeIds) ||
+            (seasonNumber != null && candidate.parentIndexNumber == seasonNumber)
+    }
+    if (nextUpInSeason != null) return nextUpInSeason
+
+    if (seasonEpisodes.isEmpty()) {
+        return nextUpItems.firstOrNull()
+    }
+
+    val sortedEpisodes = seasonEpisodes.sortedWith(
+        compareBy<JellyfinItemDto>(
+            { it.indexNumber ?: Int.MAX_VALUE },
+            { it.id }
+        )
+    )
+    return sortedEpisodes.firstOrNull {
+        it.userData?.isPlayed != true && (it.userData?.playbackPositionTicks ?: 0L) > 0L
+    } ?: sortedEpisodes.firstOrNull {
+        it.userData?.isPlayed != true
+    } ?: sortedEpisodes.firstOrNull()
+}

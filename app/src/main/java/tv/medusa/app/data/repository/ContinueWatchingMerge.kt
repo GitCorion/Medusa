@@ -18,14 +18,24 @@ import tv.medusa.app.data.local.db.JellyfinMediaEntity
  *   de la misma serie.
  * - Se desduplica por serie (`seriesId ?: id`): cada serie aparece una sola vez.
  */
+/**
+ * Solo los tipos hoja reproducibles (`Movie`, `Episode`) pertenecen a "Continuar viendo".
+ * Contenedores como `Season`, `Series` o `BoxSet` no tienen media sources y Jellyfin devuelve
+ * HTTP 400 si se intenta reproducirlos directamente.
+ */
+internal fun JellyfinMediaEntity.isContinueWatchingPlayable(): Boolean =
+    type.equals("Movie", ignoreCase = true) || type.equals("Episode", ignoreCase = true)
+
 internal fun mergeContinueWatching(
     resume: List<JellyfinMediaEntity>,
     nextUp: List<JellyfinMediaEntity>,
     seriesDates: Map<String, Long> = emptyMap()
 ): List<JellyfinMediaEntity> {
-    val resumeKeys = HashSet<String>(resume.size)
-    val nextUpFallbackDates = HashMap<String, Long>(nextUp.size)
-    nextUp.forEach { item ->
+    val playableResume = resume.filter { it.isContinueWatchingPlayable() }
+    val playableNextUp = nextUp.filter { it.isContinueWatchingPlayable() }
+    val resumeKeys = HashSet<String>(playableResume.size)
+    val nextUpFallbackDates = HashMap<String, Long>(playableNextUp.size)
+    playableNextUp.forEach { item ->
         val key = item.seriesId ?: item.id
         val date = item.resolvedLastPlayed(seriesDates)
         if (date > 0L) {
@@ -33,8 +43,8 @@ internal fun mergeContinueWatching(
         }
     }
 
-    val ranked = ArrayList<RankedContinueWatchingItem>(resume.size + nextUp.size)
-    resume.forEachIndexed { index, item ->
+    val ranked = ArrayList<RankedContinueWatchingItem>(playableResume.size + playableNextUp.size)
+    playableResume.forEachIndexed { index, item ->
         val key = item.seriesId ?: item.id
         resumeKeys.add(key)
         val ownOrSeriesDate = item.resolvedLastPlayed(seriesDates)
@@ -42,7 +52,7 @@ internal fun mergeContinueWatching(
         val entity = if (date > 0L && item.lastPlayedTicks != date) item.copy(lastPlayedTicks = date) else item
         ranked += RankedContinueWatchingItem(entity, date, SOURCE_RESUME, index)
     }
-    nextUp.forEachIndexed { index, item ->
+    playableNextUp.forEachIndexed { index, item ->
         val key = item.seriesId ?: item.id
         // Si la serie/ítem ya está en Resume ("Seguir viendo"), NextUp ("A continuación") no
         // puede sobrescribir el episodio que el usuario dejó a medias.

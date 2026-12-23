@@ -592,13 +592,13 @@ class PlayerViewModel @Inject constructor(
 
             val entity = database.jellyfinDao().getItemById(itemId)
             val entityTicks = entity?.playbackPositionTicks ?: 0L
-            val isSeriesItem = entity?.type?.equals("Series", ignoreCase = true) == true
+            val isContainerItem = isContainerMediaType(entity?.type)
             val entityStartMs = entityTicks / 10_000L
             if (
                 resumePositionMs == null &&
                 !isAutoResume &&
                 !isManualVersionChange &&
-                !isSeriesItem &&
+                !isContainerItem &&
                 entityStartMs >= 10_000L
             ) {
                 // Mostrar "Reanudar / Empezar" al instante mientras el resto carga en paralelo.
@@ -606,19 +606,25 @@ class PlayerViewModel @Inject constructor(
             }
 
             var playableId = itemId
+            var resolvedStartTicks = if (isContainerItem) 0L else entityTicks
             val api = NetworkClientFactory.createJellyfinService(baseUrl, JellyfinApiService::class.java)
 
-            if (isSeriesItem) {
-                try {
-                    val nextUp = api.getNextUpItems(authHeader = jellyfinAuthHeader, userId = userId, seriesId = itemId)
-                    val nextEp = nextUp.items.firstOrNull()
-                    if (nextEp != null) {
-                        playableId = nextEp.id
+            if (isContainerItem) {
+                val resolved = resolvePlayableContainerId(
+                    api = api,
+                    authHeader = jellyfinAuthHeader,
+                    userId = userId,
+                    containerId = itemId,
+                    containerType = entity?.type,
+                    knownSeriesId = entity?.seriesId,
+                    knownSeasonNumber = if (entity?.type.equals("Season", ignoreCase = true)) {
+                        entity?.episodeNumber ?: entity?.seasonNumber
                     } else {
-                        val episodes = api.getEpisodesForSeries(authHeader = jellyfinAuthHeader, seriesId = itemId, userId = userId)
-                        episodes.items.firstOrNull()?.id?.let { playableId = it }
+                        entity?.seasonNumber
                     }
-                } catch (_: Exception) {}
+                )
+                playableId = resolved.first
+                resolvedStartTicks = resolved.second
             }
 
             currentPlayableId = playableId
@@ -645,10 +651,10 @@ class PlayerViewModel @Inject constructor(
                 }
             }
 
-            val pbRequest = JellyfinPlaybackInfoRequest(
+            var pbRequest = JellyfinPlaybackInfoRequest(
                 userId = effectiveUserId,
                 playSessionId = activePlaySessionId,
-                startTimeTicks = entityTicks,
+                startTimeTicks = resolvedStartTicks,
                 enableDirectPlay = true,
                 enableDirectStream = true,
                 // Modo todoterreno: nunca pedimos HLS a Jellyfin. Si el
@@ -716,6 +722,29 @@ class PlayerViewModel @Inject constructor(
 
             var itemDto = effectiveItemDetailResult.getOrNull()
 
+            // Fallback si el contenedor (`Series` / `Season`) no estaba en Room al iniciar.
+            if (itemDto != null && isContainerMediaType(itemDto.type)) {
+                _earlyResumePromptMs.value = null
+                val resolved = resolvePlayableContainerId(
+                    api = api,
+                    authHeader = effectiveAuthHeader,
+                    userId = effectiveUserId,
+                    containerId = itemDto.id,
+                    containerType = itemDto.type,
+                    knownSeriesId = itemDto.seriesId,
+                    knownSeasonNumber = itemDto.indexNumber
+                )
+                if (resolved.first != playableId) {
+                    playableId = resolved.first
+                    resolvedStartTicks = resolved.second
+                    currentPlayableId = playableId
+                    pbRequest = pbRequest.copy(startTimeTicks = resolvedStartTicks)
+                    itemDto = runCatching {
+                        api.getItemDetail(authHeader = effectiveAuthHeader, userId = effectiveUserId, itemId = playableId)
+                    }.getOrNull() ?: itemDto
+                }
+            }
+
             val isStrm = (itemDto?.mediaSources?.any { JellyfinPlaybackSourceResolver.isStrm(it) } == true)
 
             // Detección y preparación de torrent de Catálogo ANTES de solicitar PlaybackInfo.
@@ -776,7 +805,7 @@ class PlayerViewModel @Inject constructor(
                     authHeader = effectiveAuthHeader,
                     itemId = playableId,
                     userId = effectiveUserId,
-                    startTimeTicks = entityTicks,
+                    startTimeTicks = resolvedStartTicks,
                     enableDirectPlay = true,
                     enableDirectStream = true,
                     enableTranscoding = false,
@@ -2833,6 +2862,84 @@ class PlayerViewModel @Inject constructor(
             resumePositionMs = resumeAt,
             isAutoResume = true
         )
+    }
+
+    /**
+     * Resuelve un contenedor de Jellyfin (`Series` o `Season`) al episodio reproducible
+     * correspondiente y sus ticks de reanudación reales.
+     */
+    private suspend fun resolvePlayableContainerId(
+        api: JellyfinApiService,
+        authHeader: String,
+        userId: String,
+        containerId: String,
+        containerType: String?,
+        knownSeriesId: String?,
+        knownSeasonNumber: Int?
+    ): Pair<String, Long> {
+        return try {
+            if (containerType.equals("Season", ignoreCase = true)) {
+                var seriesId = knownSeriesId?.takeIf { it.isNotBlank() }
+                var seasonNumber = knownSeasonNumber
+                if (seriesId == null || seasonNumber == null) {
+                    val seasonDto = runCatching {
+                        api.getItemDetail(authHeader = authHeader, userId = userId, itemId = containerId)
+                    }.getOrNull()
+                    if (seriesId == null) seriesId = seasonDto?.seriesId?.takeIf { it.isNotBlank() }
+                    if (seasonNumber == null) seasonNumber = seasonDto?.indexNumber
+                }
+                if (seriesId != null) {
+                    val seasonEpisodes = runCatching {
+                        api.getEpisodesForSeries(
+                            authHeader = authHeader,
+                            seriesId = seriesId,
+                            userId = userId,
+                            seasonId = containerId
+                        ).items
+                    }.getOrDefault(emptyList())
+                    val nextUpItems = runCatching {
+                        api.getNextUpItems(authHeader = authHeader, userId = userId, seriesId = seriesId).items
+                    }.getOrDefault(emptyList())
+                    val chosen = selectPlayableEpisodeForSeason(
+                        seasonEpisodes = seasonEpisodes,
+                        nextUpItems = nextUpItems,
+                        seasonNumber = seasonNumber
+                    )
+                    if (chosen != null) {
+                        val ticks = chosen.userData?.playbackPositionTicks ?: 0L
+                        Log.i("PlayerViewModel", "Resolved Season $containerId (series=$seriesId) -> Episode ${chosen.id}")
+                        return chosen.id to ticks
+                    }
+                    // Último recurso: primer episodio disponible de la serie
+                    val anyEp = runCatching {
+                        api.getEpisodesForSeries(authHeader = authHeader, seriesId = seriesId, userId = userId).items.firstOrNull()
+                    }.getOrNull()
+                    if (anyEp != null) {
+                        return anyEp.id to (anyEp.userData?.playbackPositionTicks ?: 0L)
+                    }
+                }
+                containerId to 0L
+            } else {
+                val nextEp = runCatching {
+                    api.getNextUpItems(authHeader = authHeader, userId = userId, seriesId = containerId).items.firstOrNull()
+                }.getOrNull()
+                if (nextEp != null) {
+                    nextEp.id to (nextEp.userData?.playbackPositionTicks ?: 0L)
+                } else {
+                    val firstEp = runCatching {
+                        api.getEpisodesForSeries(authHeader = authHeader, seriesId = containerId, userId = userId).items.firstOrNull()
+                    }.getOrNull()
+                    if (firstEp != null) {
+                        firstEp.id to (firstEp.userData?.playbackPositionTicks ?: 0L)
+                    } else {
+                        containerId to 0L
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("PlayerViewModel", "Failed resolving container $containerType $containerId: ${e.message}")
+            containerId to 0L
+        }
     }
 }
 

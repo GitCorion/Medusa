@@ -86,4 +86,26 @@ class JellyfinImageUtilsTest {
         // Title in continue watching should show series name + code
         assertEquals("Breaking Good (T1:E1)", mediaItem.title)
     }
+
+    @Test
+    fun `toOptimizedMediaItem maps season using parent series artwork and title`() {
+        val seasonEntity = JellyfinMediaEntity(
+            id = "ec8a3912d3adb37f857d4c816f8339cc",
+            title = "Temporada 1",
+            seriesId = "series-i-will-find-you",
+            seriesName = "I Will Find You",
+            seriesPrimaryImageTag = "seriesPosterTag",
+            type = "Season"
+        )
+
+        val mediaItem = seasonEntity.toOptimizedMediaItem(
+            baseUrl = "http://server:8096",
+            token = "tok",
+            source = MediaSource.JELLYFIN
+        )
+
+        assertTrue(mediaItem.posterUrl!!.contains("/Items/series-i-will-find-you/Images/Primary"))
+        assertTrue(mediaItem.backdropUrl!!.contains("/Items/series-i-will-find-you/Images/Backdrop/0"))
+        assertEquals("I Will Find You — Temporada 1", mediaItem.title)
+    }
 }

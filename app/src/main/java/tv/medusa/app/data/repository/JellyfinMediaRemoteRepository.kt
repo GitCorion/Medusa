@@ -177,7 +177,9 @@ class JellyfinMediaRemoteRepository(
                 }
 
                 val resumeEntities = resumeResult.getOrDefault(emptyList())
+                    .filter { it.isContinueWatchingPlayable() }
                 val nextUpEntities = nextUpResult.getOrDefault(emptyList())
+                    .filter { it.isContinueWatchingPlayable() }
 
                 // Fechas reales por serie: las que traen los propios "Continuar viendo" (Resume),
                 // las de los capítulos recién terminados (RecentlyPlayed) y las guardadas en Room.

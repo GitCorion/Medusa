@@ -115,6 +115,7 @@ interface JellyfinApiService {
         @Header("Authorization") authHeader: String,
         @Path("userId") userId: String,
         @Query("Limit") limit: Int = 20,
+        @Query(value = "IncludeItemTypes", encoded = true) includeItemTypes: String = "Movie,Episode",
         @Query("Fields") fields: String = "ProviderIds,Overview,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,SeriesPrimaryImageTag,PremiereDate,DateCreated"
     ): JellyfinItemsResponse
 

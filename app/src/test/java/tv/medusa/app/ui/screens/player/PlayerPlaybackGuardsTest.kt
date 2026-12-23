@@ -287,4 +287,70 @@ class PlayerPlaybackGuardsTest {
         )
         assertNull(noneAfterLast)
     }
+
+    @Test
+    fun `isContainerMediaType identifica Series y Season sin incluir Movie ni Episode`() {
+        assertTrue(isContainerMediaType("Series"))
+        assertTrue(isContainerMediaType("season"))
+        assertFalse(isContainerMediaType("Movie"))
+        assertFalse(isContainerMediaType("Episode"))
+        assertFalse(isContainerMediaType(null))
+    }
+
+    @Test
+    fun `selectPlayableEpisodeForSeason prioriza NextUp de la temporada y luego progreso o primer no visto`() {
+        val ep1 = JellyfinItemDto(
+            id = "ep-1",
+            name = "Episodio 1",
+            parentIndexNumber = 1,
+            indexNumber = 1,
+            userData = tv.medusa.app.data.remote.jellyfin.JellyfinUserDataDto(played = true)
+        )
+        val ep2 = JellyfinItemDto(
+            id = "ep-2",
+            name = "Episodio 2",
+            parentIndexNumber = 1,
+            indexNumber = 2,
+            userData = tv.medusa.app.data.remote.jellyfin.JellyfinUserDataDto(played = false, playbackPositionTicks = 123456L)
+        )
+        val ep3 = JellyfinItemDto(
+            id = "ep-3",
+            name = "Episodio 3",
+            parentIndexNumber = 1,
+            indexNumber = 3,
+            userData = tv.medusa.app.data.remote.jellyfin.JellyfinUserDataDto(played = false)
+        )
+        val otherSeasonNextUp = JellyfinItemDto(
+            id = "s2-ep1",
+            name = "S2 Episodio 1",
+            parentIndexNumber = 2,
+            indexNumber = 1
+        )
+
+        // 1. Si NextUp apunta a esta temporada, se usa ese
+        assertEquals(
+            "ep-3",
+            selectPlayableEpisodeForSeason(listOf(ep1, ep2, ep3), listOf(ep3), seasonNumber = 1)?.id
+        )
+        // 2. Si NextUp es de otra temporada, cae al primer episodio a medias de esta temporada
+        assertEquals(
+            "ep-2",
+            selectPlayableEpisodeForSeason(listOf(ep1, ep2, ep3), listOf(otherSeasonNextUp), seasonNumber = 1)?.id
+        )
+        // 3. Si no hay ninguno a medias, elige el primer no visto
+        assertEquals(
+            "ep-3",
+            selectPlayableEpisodeForSeason(listOf(ep1, ep3), emptyList(), seasonNumber = 1)?.id
+        )
+        // 4. Si todos están vistos, vuelve al primero para permitir re-ver
+        assertEquals(
+            "ep-1",
+            selectPlayableEpisodeForSeason(listOf(ep1), emptyList(), seasonNumber = 1)?.id
+        )
+        // 5. Si la temporada no devuelve episodios, cae al NextUp de la serie
+        assertEquals(
+            "s2-ep1",
+            selectPlayableEpisodeForSeason(emptyList(), listOf(otherSeasonNextUp), seasonNumber = 1)?.id
+        )
+    }
 }

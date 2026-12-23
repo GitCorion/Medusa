@@ -169,9 +169,11 @@ fun JellyfinMediaEntity.toOptimizedMediaItem(
     source: MediaSource = MediaSource.JELLYFIN
 ): MediaItem {
     val isEpisode = type.equals("Episode", ignoreCase = true)
-    val hasSeriesParent = isEpisode && !seriesId.isNullOrEmpty()
+    val isSeason = type.equals("Season", ignoreCase = true)
+    val isSeriesChild = isEpisode || isSeason
+    val hasSeriesParent = isSeriesChild && !seriesId.isNullOrEmpty()
 
-    // Si es episodio en una fila general, mostrar el póster vertical de la serie
+    // Si es episodio/temporada en una fila general, mostrar el póster vertical de la serie
     val effectivePosterId = if (hasSeriesParent) seriesId!! else id
     val effectivePosterTag = if (hasSeriesParent) seriesPrimaryImageTag else primaryImageTag
 
@@ -182,12 +184,12 @@ fun JellyfinMediaEntity.toOptimizedMediaItem(
         token = token
     )
 
-    // Para episodios, si tiene serie madre, el backdrop debe referenciar a la serie madre,
-    // nunca al id del episodio individual (que en Jellyfin no tiene endpoint de backdrop /Backdrop/0 y da 404).
+    // Para episodios o temporadas, si tiene serie madre, el backdrop debe referenciar a la serie madre,
+    // nunca al id del episodio/temporada (que en Jellyfin suele devolver 404 en /Backdrop/0).
     val effectiveBackdropId = if (hasSeriesParent) seriesId!! else id
     val effectiveBackdropTag = if (hasSeriesParent) null else backdropImageTag
 
-    val backdropUrl = if (isEpisode && !hasSeriesParent) {
+    val backdropUrl = if (isSeriesChild && !hasSeriesParent) {
         null
     } else {
         JellyfinImageUtils.getBackdropUrl(
@@ -208,6 +210,8 @@ fun JellyfinMediaEntity.toOptimizedMediaItem(
     val effectiveTitle = if (isEpisode && !seriesName.isNullOrEmpty()) {
         val epCode = if (seasonNumber != null && episodeNumber != null) " (T${seasonNumber}:E${episodeNumber})" else ""
         "$seriesName$epCode"
+    } else if (isSeason && !seriesName.isNullOrEmpty()) {
+        if (title.isNotBlank() && !title.equals(seriesName, ignoreCase = true)) "$seriesName — $title" else seriesName
     } else {
         title
     }

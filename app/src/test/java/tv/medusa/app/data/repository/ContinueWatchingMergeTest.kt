@@ -474,4 +474,39 @@ class ContinueWatchingMergeTest {
         assertEquals(50_000L, seriesDates["SerieVieja"])
         assertEquals(listOf("peli-hoy", "cap-s2e1-vieja"), merged.map { it.id })
     }
+
+    @Test
+    fun `Season y Series se filtran de Continuar viendo y no bloquean el episodio de NextUp`() {
+        val seasonItem = JellyfinMediaEntity(
+            id = "ec8a3912d3adb37f857d4c816f8339cc",
+            title = "Temporada 1",
+            type = "Season",
+            seriesId = "serie-i-will-find-you",
+            seriesName = "I Will Find You",
+            playbackPositionTicks = 500_000L,
+            lastPlayedTicks = 900_000L
+        )
+        val seriesItem = JellyfinMediaEntity(
+            id = "serie-otra",
+            title = "Otra serie",
+            type = "Series",
+            playbackPositionTicks = 100_000L,
+            lastPlayedTicks = 800_000L
+        )
+        val realNextUpEp = episode(
+            "ep-real-s1e2",
+            seriesId = "serie-i-will-find-you",
+            seasonNumber = 1,
+            episodeNumber = 2
+        )
+        val pausedMovie = movie("peli-1", lastPlayed = 500_000L)
+
+        val merged = mergeContinueWatching(
+            resume = listOf(seasonItem, seriesItem, pausedMovie),
+            nextUp = listOf(realNextUpEp),
+            seriesDates = mapOf("serie-i-will-find-you" to 700_000L)
+        )
+
+        assertEquals(listOf("ep-real-s1e2", "peli-1"), merged.map { it.id })
+    }
 }
