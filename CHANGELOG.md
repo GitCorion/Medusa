@@ -8,6 +8,15 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.13] - 2026-12-23
+
+### Corregido
+
+- **Temporadas (`Season`) coladas en *Continuar viendo*, etiquetadas como `PELÍCULA` y error HTTP 400 al reproducir (`JellyfinApiService`, `ContinueWatchingMerge`, `JellyfinMediaRemoteRepository`, `MediaSyncRepository`, `JellyfinDao`, `ContinueWatchingCard`, `JellyfinImageUtils`, `PlayerViewModel`)**:
+  - `getResumeItems` envía ahora `IncludeItemTypes=Movie,Episode` y tanto la sincronización como `mergeContinueWatching` y las consultas locales de Room filtran contenedores (`Season`, `Series`, `BoxSet`), evitando que bloqueen por `seriesId` el episodio real de `NextUp`.
+  - `ContinueWatchingCard` trata `Season`, `Series`, `Episode` y cualquier ítem con `seriesId` como `SERIE` (tanto en icono como en badge) y `toOptimizedMediaItem` resuelve póster, backdrop, logo y título desde la serie padre para `Season`.
+  - `PlayerViewModel` resuelve ahora tanto `Series` como `Season` al episodio reproducible correspondiente (`NextUp` de esa temporada → episodio a medias → primer no visto → episodio 1) antes de llamar a `PlaybackInfo`, tanto desde caché local como como fallback si el contenedor llega desde `getItemDetail`, sin alterar `PlayerContent`.
+
 ## [2.9.12] - 2026-12-20
 
 ### Corregido
