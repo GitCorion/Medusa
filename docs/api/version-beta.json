@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000226,
-  "versionName": "2.9.13",
+  "versionCode": 1000227,
+  "versionName": "2.9.14",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Temporadas (`Season`) coladas en *Continuar viendo*, etiquetadas como `PELÍCULA` y error HTTP 400 al reproducir (`JellyfinApiService`, `ContinueWatchingMerge`, `JellyfinMediaRemoteRepository`, `MediaSyncRepository`, `JellyfinDao`, `ContinueWatchingCard`, `JellyfinImageUtils`, `PlayerViewModel`)**:\n  - `getResumeItems` envía ahora `IncludeItemTypes=Movie,Episode` y tanto la sincronización como `mergeContinueWatching` y las consultas locales de Room filtran contenedores (`Season`, `Series`, `BoxSet`), evitando que bloqueen por `seriesId` el episodio real de `NextUp`.\n  - `ContinueWatchingCard` trata `Season`, `Series`, `Episode` y cualquier ítem con `seriesId` como `SERIE` (tanto en icono como en badge) y `toOptimizedMediaItem` resuelve póster, backdrop, logo y título desde la serie padre para `Season`.\n  - `PlayerViewModel` resuelve ahora tanto `Series` como `Season` al episodio reproducible correspondiente (`NextUp` de esa temporada → episodio a medias → primer no visto → episodio 1) antes de llamar a `PlaybackInfo`, tanto desde caché local como como fallback si el contenedor llega desde `getItemDetail`, sin alterar `PlayerContent`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.13/Medusa.apk",
-  "apkSha256": "3e4aa995d3340f16549679c9404084ef94b2e194edeeac6aca1065e36928ba97",
+  "releaseNotes": "### Corregido\n\n- **Cierre inesperado al abrir el menú de episodio / menú contextual (`SeriesManagementComponents`, `MediaContextMenuDialog`, `TvCinematicSceneOverlay`)**:\n  - Eliminado el `verticalScroll` anidado sin límite de altura en `EpisodeActionDialog` (dentro del `Column(Modifier.verticalScroll)` de `TvCinematicSceneOverlay`), que provocaba `IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints` tanto en `v2.9.12` como en `v2.9.13` en `DIGI_R2A`.\n  - Eliminado el `heightIn(max = 520.dp).verticalScroll(...)` redundante en `MediaContextMenuDialog` y añadido `maxHeight: Dp = 190.dp` por defecto en `TvSceneScrollableSynopsis`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.14/Medusa.apk",
+  "apkSha256": "9bf059e2e08def9a3e35f105f44cc67baf01aaa5e42f1de80836cf70c2706ae7",
   "signatures": []
 }
