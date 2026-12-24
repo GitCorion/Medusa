@@ -8,6 +8,14 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.14] - 2026-12-24
+
+### Corregido
+
+- **Cierre inesperado al abrir el menú de episodio / menú contextual (`SeriesManagementComponents`, `MediaContextMenuDialog`, `TvCinematicSceneOverlay`)**:
+  - Eliminado el `verticalScroll` anidado sin límite de altura en `EpisodeActionDialog` (dentro del `Column(Modifier.verticalScroll)` de `TvCinematicSceneOverlay`), que provocaba `IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints` tanto en `v2.9.12` como en `v2.9.13` en `DIGI_R2A`.
+  - Eliminado el `heightIn(max = 520.dp).verticalScroll(...)` redundante en `MediaContextMenuDialog` y añadido `maxHeight: Dp = 190.dp` por defecto en `TvSceneScrollableSynopsis`.
+
 ## [2.9.13] - 2026-12-23
 
 ### Corregido
