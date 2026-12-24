@@ -265,6 +265,7 @@ fun TvSceneScrollableSynopsis(
     text: String,
     rightFocusRequester: FocusRequester? = null,
     focusColor: Color = TextPrimary,
+    maxHeight: Dp = 190.dp,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -274,6 +275,7 @@ fun TvSceneScrollableSynopsis(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(max = maxHeight)
             .then(
                 if (rightFocusRequester != null) {
                     Modifier.focusProperties { right = rightFocusRequester }
