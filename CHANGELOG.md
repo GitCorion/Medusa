@@ -8,6 +8,15 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.16] - 2026-12-26
+
+### Mejorado
+
+- **Arranque de reproducción sin bloqueos de 2 minutos (`PlayerViewModel`, `PlayerPlaybackGuards`)**:
+  - `getMedusaCapabilities()` acotado a `8 s` (fail-open; el endpoint responde en ~60 ms).
+  - `getPlaybackInfo()` acotado a `12 s` vía `fetchPlaybackInfoBounded(...)` **solo cuando ya existen `itemDto.mediaSources` de respaldo**: si Jellyfin/`ffprobe` bloquea la petición (como ocurrió con `Dune`, reteniendo `120 s` en `"Cargando..."`), pasa directo a las fuentes de `ItemDetail` sin lanzar un falso re-auth 401 ni una segunda renegociación de audio.
+  - `getItemDetail()`, `getMedusaStatus()` y `Medusa/Prepare` se mantienen sin recortar para no interrumpir torrents fríos.
+
 ## [2.9.15] - 2026-12-26
 
 ### Mejorado
