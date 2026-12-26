@@ -353,4 +353,10 @@ class PlayerPlaybackGuardsTest {
             selectPlayableEpisodeForSeason(emptyList(), listOf(otherSeasonNextUp), seasonNumber = 1)?.id
         )
     }
+
+    @Test
+    fun `resolvePlaybackInfoTimeoutMs solo acota cuando existen fuentes de respaldo`() {
+        assertEquals(PLAYBACK_INFO_FALLBACK_TIMEOUT_MS, resolvePlaybackInfoTimeoutMs(hasFallbackMediaSources = true))
+        assertNull(resolvePlaybackInfoTimeoutMs(hasFallbackMediaSources = false))
+    }
 }

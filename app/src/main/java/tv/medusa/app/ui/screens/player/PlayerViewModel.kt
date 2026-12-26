@@ -778,21 +778,26 @@ class PlayerViewModel @Inject constructor(
 
             val effectivePreferredMediaSourceId = preferredMediaSourceId ?: negotiatedMediaSourceId
 
-            var playbackInfoResult = runCatching {
-                api.getPlaybackInfo(
-                    authHeader = effectiveAuthHeader,
-                    itemId = playableId,
-                    userId = effectiveUserId,
-                    startTimeTicks = resolvedStartTicks,
-                    enableDirectPlay = true,
-                    enableDirectStream = true,
-                    enableTranscoding = false,
-                    request = pbRequest,
-                )
-            }
+            val hasFallbackSources = itemDto?.mediaSources?.isNotEmpty() == true
+            val initialPlaybackFetch = fetchPlaybackInfoBounded(
+                api = api,
+                authHeader = effectiveAuthHeader,
+                itemId = playableId,
+                userId = effectiveUserId,
+                startTimeTicks = resolvedStartTicks,
+                enableDirectPlay = true,
+                enableDirectStream = true,
+                enableTranscoding = false,
+                request = pbRequest,
+                hasFallbackSources = hasFallbackSources
+            )
+            var playbackInfoResult = initialPlaybackFetch.result
+            val playbackInfoTimedOut = initialPlaybackFetch.timedOut
 
-            val isPb401 = (playbackInfoResult.exceptionOrNull() as? retrofit2.HttpException)?.code() == 401 ||
+            val isPb401 = !playbackInfoTimedOut && (
+                (playbackInfoResult.exceptionOrNull() as? retrofit2.HttpException)?.code() == 401 ||
                     (playbackInfoResult.isFailure && prefs.jellyfinPassword.isNotBlank())
+                )
 
             if (isPb401 && prefs.jellyfinUsername.isNotBlank() && prefs.jellyfinPassword.isNotBlank()) {
                 Log.i("PlayerViewModel", "Playback token 401 challenged/revoked. Re-authenticating with Jellyfin credentials...")
@@ -869,7 +874,7 @@ class PlayerViewModel @Inject constructor(
                 }
                 activeAudioStreamIndex = compatibleStream?.index
 
-                if (compatibleStream != null && compatibleStream != defaultOrFirst && !ms.supportsDirectPlay) {
+                if (!playbackInfoTimedOut && compatibleStream != null && compatibleStream != defaultOrFirst && !ms.supportsDirectPlay) {
                     runCatching {
                         Log.i("PlayerViewModel", "Default audio (${defaultOrFirst?.codec}) not supported. Requesting PlaybackInfo with compatible audio track ${compatibleStream.index} (${compatibleStream.codec})")
                         val audioPbReq = pbRequest.copy(
@@ -2207,7 +2212,11 @@ class PlayerViewModel @Inject constructor(
         isMultiVersionStrm: Boolean = false
     ): Pair<Boolean, String?> {
         // 1. Detección del plugin: GET /Medusa/Capabilities
-        val capsRes = runCatching { api.getMedusaCapabilities() }.getOrNull()
+        val capsRes = runCatching {
+            kotlinx.coroutines.withTimeoutOrNull(MEDUSA_CAPABILITIES_TIMEOUT_MS) {
+                api.getMedusaCapabilities()
+            }
+        }.getOrNull()
         val capsBody = capsRes?.body()
         if (capsRes == null || !capsRes.isSuccessful || capsBody?.isSupported != true) {
             Log.i("PlayerViewModel", "Medusa plugin not available or unsupported (code=${capsRes?.code()}). Proceeding normally with Jellyfin.")
@@ -2978,6 +2987,67 @@ class PlayerViewModel @Inject constructor(
         } catch (e: Exception) {
             Log.w("PlayerViewModel", "Failed resolving container $containerType $containerId: ${e.message}")
             containerId to 0L
+        }
+    }
+
+    private data class PlaybackInfoFetchResult(
+        val result: Result<tv.medusa.app.data.remote.jellyfin.JellyfinPlaybackInfoResponse?>,
+        val timedOut: Boolean
+    )
+
+    private suspend fun fetchPlaybackInfoBounded(
+        api: JellyfinApiService,
+        authHeader: String,
+        itemId: String,
+        userId: String,
+        startTimeTicks: Long,
+        enableDirectPlay: Boolean,
+        enableDirectStream: Boolean,
+        enableTranscoding: Boolean,
+        request: JellyfinPlaybackInfoRequest,
+        hasFallbackSources: Boolean
+    ): PlaybackInfoFetchResult {
+        val timeoutMs = resolvePlaybackInfoTimeoutMs(hasFallbackSources)
+        if (timeoutMs == null) {
+            return PlaybackInfoFetchResult(
+                result = runCatching {
+                    api.getPlaybackInfo(
+                        authHeader = authHeader,
+                        itemId = itemId,
+                        userId = userId,
+                        startTimeTicks = startTimeTicks,
+                        enableDirectPlay = enableDirectPlay,
+                        enableDirectStream = enableDirectStream,
+                        enableTranscoding = enableTranscoding,
+                        request = request
+                    )
+                },
+                timedOut = false
+            )
+        }
+        return try {
+            val response = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+                api.getPlaybackInfo(
+                    authHeader = authHeader,
+                    itemId = itemId,
+                    userId = userId,
+                    startTimeTicks = startTimeTicks,
+                    enableDirectPlay = enableDirectPlay,
+                    enableDirectStream = enableDirectStream,
+                    enableTranscoding = enableTranscoding,
+                    request = request
+                )
+            }
+            if (response == null) {
+                Log.w("PlayerViewModel", "PlaybackInfo timed out after ${timeoutMs}ms for $itemId; using ItemDetail fallback")
+                PlaybackInfoFetchResult(Result.success(null), timedOut = true)
+            } else {
+                PlaybackInfoFetchResult(Result.success(response), timedOut = false)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlaybackInfoFetchResult(Result.failure(e), timedOut = false)
         }
     }
 }

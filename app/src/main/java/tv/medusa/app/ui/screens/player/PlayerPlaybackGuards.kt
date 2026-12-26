@@ -318,3 +318,13 @@ internal fun selectPlayableEpisodeForSeason(
         it.userData?.isPlayed != true
     } ?: sortedEpisodes.firstOrNull()
 }
+
+internal const val PLAYBACK_INFO_FALLBACK_TIMEOUT_MS = 12_000L
+internal const val MEDUSA_CAPABILITIES_TIMEOUT_MS = 8_000L
+
+/**
+ * Solo aplica un timeout corto a `PlaybackInfo` cuando ya existen `mediaSources` de respaldo en
+ * `itemDto` (evita quedarse 120 s esperando a `ffprobe` sin riesgo de fallar la reproducción).
+ */
+internal fun resolvePlaybackInfoTimeoutMs(hasFallbackMediaSources: Boolean): Long? =
+    if (hasFallbackMediaSources) PLAYBACK_INFO_FALLBACK_TIMEOUT_MS else null
