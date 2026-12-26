@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000228,
-  "versionName": "2.9.15",
+  "versionCode": 1000229,
+  "versionName": "2.9.16",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Mejorado\n\n- **Scroll calmado y alineado en toda la app (`Theme`, `HomeScreen`)**:\n  - Aplicado `CalmBringIntoViewSpec` de forma global en `MedusaTheme` (antes solo estaba en `SettingsScreen`, `PersonScreen` y `DetailScreen`), eliminando el recentrado continuo al 30 % de `PivotBringIntoViewSpec` en `HomeScreen`, `MediaRow`, `GenreRow`, `BrandTileRow`, `BrandScreen`, `GenreScreen`, `FavoritesScreen`, `SeasonalScreen` y `SearchScreen`.\n  - Suavizado el retorno al hero de `HomeScreen` con `animateScrollToItem(0, 0)`.\n\n### Corregido\n\n- **Limpieza de episodios obsoletos / ya vistos en *Continuar viendo* (`JellyfinApiService`, `ContinueWatchingMerge`, `JellyfinMediaRemoteRepository`, `MediaSyncRepository`)**:\n  - `getNextUpItems` envía ahora `EnableRewatching=false` de forma explícita.\n  - Filtrados los ítems con `isPlayed = true` en `mergeContinueWatching`, `fetchContinueWatching` y `MediaSyncRepository`.\n  - Ampliado `CONTINUE_WATCHING_REMOTE_LIMIT` de `20` a `50` para que `clearStaleContinueWatchingExcept` siga limpiando filas obsoletas de Room aunque haya más de 20 series en `NextUp`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.15/Medusa.apk",
-  "apkSha256": "393bb6634262fe25af12de477676f908752a6cce50716f840f825cda9de88b96",
+  "releaseNotes": "### Mejorado\n\n- **Arranque de reproducción sin bloqueos de 2 minutos (`PlayerViewModel`, `PlayerPlaybackGuards`)**:\n  - `getMedusaCapabilities()` acotado a `8 s` (fail-open; el endpoint responde en ~60 ms).\n  - `getPlaybackInfo()` acotado a `12 s` vía `fetchPlaybackInfoBounded(...)` **solo cuando ya existen `itemDto.mediaSources` de respaldo**: si Jellyfin/`ffprobe` bloquea la petición (como ocurrió con `Dune`, reteniendo `120 s` en `\"Cargando...\"`), pasa directo a las fuentes de `ItemDetail` sin lanzar un falso re-auth 401 ni una segunda renegociación de audio.\n  - `getItemDetail()`, `getMedusaStatus()` y `Medusa/Prepare` se mantienen sin recortar para no interrumpir torrents fríos.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.16/Medusa.apk",
+  "apkSha256": "4b4a9693b72ab3565422ec9e63153dd6e0ea3b063be9660173ed97c44457ab65",
   "signatures": []
 }
