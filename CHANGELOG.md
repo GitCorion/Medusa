@@ -8,6 +8,21 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.15] - 2026-12-26
+
+### Mejorado
+
+- **Scroll calmado y alineado en toda la app (`Theme`, `HomeScreen`)**:
+  - Aplicado `CalmBringIntoViewSpec` de forma global en `MedusaTheme` (antes solo estaba en `SettingsScreen`, `PersonScreen` y `DetailScreen`), eliminando el recentrado continuo al 30 % de `PivotBringIntoViewSpec` en `HomeScreen`, `MediaRow`, `GenreRow`, `BrandTileRow`, `BrandScreen`, `GenreScreen`, `FavoritesScreen`, `SeasonalScreen` y `SearchScreen`.
+  - Suavizado el retorno al hero de `HomeScreen` con `animateScrollToItem(0, 0)`.
+
+### Corregido
+
+- **Limpieza de episodios obsoletos / ya vistos en *Continuar viendo* (`JellyfinApiService`, `ContinueWatchingMerge`, `JellyfinMediaRemoteRepository`, `MediaSyncRepository`)**:
+  - `getNextUpItems` envía ahora `EnableRewatching=false` de forma explícita.
+  - Filtrados los ítems con `isPlayed = true` en `mergeContinueWatching`, `fetchContinueWatching` y `MediaSyncRepository`.
+  - Ampliado `CONTINUE_WATCHING_REMOTE_LIMIT` de `20` a `50` para que `clearStaleContinueWatchingExcept` siga limpiando filas obsoletas de Room aunque haya más de 20 series en `NextUp`.
+
 ## [2.9.14] - 2026-12-24
 
 ### Corregido
