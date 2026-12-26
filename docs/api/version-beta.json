@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000227,
-  "versionName": "2.9.14",
+  "versionCode": 1000228,
+  "versionName": "2.9.15",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Cierre inesperado al abrir el menú de episodio / menú contextual (`SeriesManagementComponents`, `MediaContextMenuDialog`, `TvCinematicSceneOverlay`)**:\n  - Eliminado el `verticalScroll` anidado sin límite de altura en `EpisodeActionDialog` (dentro del `Column(Modifier.verticalScroll)` de `TvCinematicSceneOverlay`), que provocaba `IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints` tanto en `v2.9.12` como en `v2.9.13` en `DIGI_R2A`.\n  - Eliminado el `heightIn(max = 520.dp).verticalScroll(...)` redundante en `MediaContextMenuDialog` y añadido `maxHeight: Dp = 190.dp` por defecto en `TvSceneScrollableSynopsis`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.14/Medusa.apk",
-  "apkSha256": "9bf059e2e08def9a3e35f105f44cc67baf01aaa5e42f1de80836cf70c2706ae7",
+  "releaseNotes": "### Mejorado\n\n- **Scroll calmado y alineado en toda la app (`Theme`, `HomeScreen`)**:\n  - Aplicado `CalmBringIntoViewSpec` de forma global en `MedusaTheme` (antes solo estaba en `SettingsScreen`, `PersonScreen` y `DetailScreen`), eliminando el recentrado continuo al 30 % de `PivotBringIntoViewSpec` en `HomeScreen`, `MediaRow`, `GenreRow`, `BrandTileRow`, `BrandScreen`, `GenreScreen`, `FavoritesScreen`, `SeasonalScreen` y `SearchScreen`.\n  - Suavizado el retorno al hero de `HomeScreen` con `animateScrollToItem(0, 0)`.\n\n### Corregido\n\n- **Limpieza de episodios obsoletos / ya vistos en *Continuar viendo* (`JellyfinApiService`, `ContinueWatchingMerge`, `JellyfinMediaRemoteRepository`, `MediaSyncRepository`)**:\n  - `getNextUpItems` envía ahora `EnableRewatching=false` de forma explícita.\n  - Filtrados los ítems con `isPlayed = true` en `mergeContinueWatching`, `fetchContinueWatching` y `MediaSyncRepository`.\n  - Ampliado `CONTINUE_WATCHING_REMOTE_LIMIT` de `20` a `50` para que `clearStaleContinueWatchingExcept` siga limpiando filas obsoletas de Room aunque haya más de 20 series en `NextUp`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.15/Medusa.apk",
+  "apkSha256": "393bb6634262fe25af12de477676f908752a6cce50716f840f825cda9de88b96",
   "signatures": []
 }
