@@ -125,6 +125,7 @@ interface JellyfinApiService {
         @Query("UserId") userId: String,
         @Query("SeriesId") seriesId: String? = null,
         @Query("Limit") limit: Int = 20,
+        @Query("EnableRewatching") enableRewatching: Boolean = false,
         @Query("Fields") fields: String = "ProviderIds,Overview,PrimaryImageTag,BackdropImageTags,CommunityRating,UserData,SeriesPrimaryImageTag,PremiereDate,DateCreated"
     ): JellyfinItemsResponse
 

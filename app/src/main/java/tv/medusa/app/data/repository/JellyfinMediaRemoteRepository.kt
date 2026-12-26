@@ -177,9 +177,9 @@ class JellyfinMediaRemoteRepository(
                 }
 
                 val resumeEntities = resumeResult.getOrDefault(emptyList())
-                    .filter { it.isContinueWatchingPlayable() }
+                    .filter { it.isContinueWatchingPlayable() && !it.isPlayed }
                 val nextUpEntities = nextUpResult.getOrDefault(emptyList())
-                    .filter { it.isContinueWatchingPlayable() }
+                    .filter { it.isContinueWatchingPlayable() && !it.isPlayed }
 
                 // Fechas reales por serie: las que traen los propios "Continuar viendo" (Resume),
                 // las de los capítulos recién terminados (RecentlyPlayed) y las guardadas en Room.
@@ -1171,7 +1171,7 @@ class JellyfinMediaRemoteRepository(
 const val JELLYFIN_CLIENT_NAME = "Medusa"
 const val JELLYFIN_DEVICE_NAME = "AndroidTV"
 const val JELLYFIN_DEVICE_ID = "MedusaTV"
-private const val CONTINUE_WATCHING_REMOTE_LIMIT = 20
+private const val CONTINUE_WATCHING_REMOTE_LIMIT = 50
 /** Versión real del build; Jellyfin la muestra en la sesión para distinguir la build instalada. */
 val JELLYFIN_VERSION: String = tv.medusa.app.BuildConfig.VERSION_NAME
 

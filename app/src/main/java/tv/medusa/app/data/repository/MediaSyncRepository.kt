@@ -344,9 +344,9 @@ class MediaSyncRepository(
                             }
                         }
                         val resumeEntities = resumeDeferred.await()
-                            .filter { it.isContinueWatchingPlayable() }
+                            .filter { it.isContinueWatchingPlayable() && !it.isPlayed }
                         val nextUpEntities = nextUpDeferred.await()
-                            .filter { it.isContinueWatchingPlayable() }
+                            .filter { it.isContinueWatchingPlayable() && !it.isPlayed }
                         val recentlyPlayedEntities = recentlyPlayedDeferred.await()
                         // Los capítulos de NextUp vienen sin fecha (todavía no se han reproducido): se
                         // hereda la de su serie para que ordenen bien, y nunca se escribe una fecha

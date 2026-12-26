@@ -389,7 +389,7 @@ fun HomeScreen(
                                 }
 
                                 override suspend fun bringChildIntoView(localRect: () -> Rect?) {
-                                    listState.scrollToItem(0, 0)
+                                    listState.animateScrollToItem(0, 0)
                                 }
                             }
                         }
@@ -403,7 +403,7 @@ fun HomeScreen(
                                     if (focusState.hasFocus) {
                                         viewModel.setFocusedItem(null)
                                         coroutineScope.launch {
-                                             listState.scrollToItem(0, 0)
+                                            listState.animateScrollToItem(0, 0)
                                         }
                                     }
                                 }

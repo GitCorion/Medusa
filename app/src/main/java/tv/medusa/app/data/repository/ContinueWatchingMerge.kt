@@ -31,8 +31,8 @@ internal fun mergeContinueWatching(
     nextUp: List<JellyfinMediaEntity>,
     seriesDates: Map<String, Long> = emptyMap()
 ): List<JellyfinMediaEntity> {
-    val playableResume = resume.filter { it.isContinueWatchingPlayable() }
-    val playableNextUp = nextUp.filter { it.isContinueWatchingPlayable() }
+    val playableResume = resume.filter { it.isContinueWatchingPlayable() && !it.isPlayed }
+    val playableNextUp = nextUp.filter { it.isContinueWatchingPlayable() && !it.isPlayed }
     val resumeKeys = HashSet<String>(playableResume.size)
     val nextUpFallbackDates = HashMap<String, Long>(playableNextUp.size)
     playableNextUp.forEach { item ->

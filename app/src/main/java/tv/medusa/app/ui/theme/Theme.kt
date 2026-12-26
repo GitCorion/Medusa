@@ -1,6 +1,9 @@
 package tv.medusa.app.ui.theme
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
@@ -16,7 +19,7 @@ private val SurfaceDark = AbyssSurface
 private val TextWhite = TextPrimary
 private val TextMuted = TextSecondary
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun MedusaTheme(
     accentColorKey: String = ACCENT_CYAN,
@@ -57,8 +60,12 @@ fun MedusaTheme(
     ) {
         M3MaterialTheme(
             colorScheme = m3ColorScheme,
-            typography = M3Typography,
-            content = content
-        )
+            typography = M3Typography
+        ) {
+            CompositionLocalProvider(
+                LocalBringIntoViewSpec provides CalmBringIntoViewSpec,
+                content = content
+            )
+        }
     }
 }

@@ -509,4 +509,18 @@ class ContinueWatchingMergeTest {
 
         assertEquals(listOf("ep-real-s1e2", "peli-1"), merged.map { it.id })
     }
+
+    @Test
+    fun `episodios ya vistos se excluyen de Continuar viendo`() {
+        val playedEp = episode("ep-visto", seriesId = "S1", seasonNumber = 1, episodeNumber = 1).copy(isPlayed = true)
+        val unplayedEp = episode("ep-pendiente", seriesId = "S2", seasonNumber = 1, episodeNumber = 2)
+
+        val merged = mergeContinueWatching(
+            resume = listOf(playedEp),
+            nextUp = listOf(playedEp.copy(seriesId = "S3"), unplayedEp),
+            seriesDates = mapOf("S1" to 900L, "S2" to 500L, "S3" to 800L)
+        )
+
+        assertEquals(listOf("ep-pendiente"), merged.map { it.id })
+    }
 }
