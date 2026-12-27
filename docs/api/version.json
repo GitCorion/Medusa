@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000231,
-  "versionName": "2.9.18",
+  "versionCode": 1000232,
+  "versionName": "2.9.19",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Corregido\n\n- **Insignia de visto y contadores en pósters de series (`JellyfinImageUtils`, `JellyfinDao`, `MediaSyncRepository`)**:\n  - `toOptimizedMediaItem` ya no oculta el `✓` de series vistas cuando `totalItemCount` es `null` y `isPlayed = true` (mantiene `false` para series vacías o con episodios pendientes).\n  - `preserveKnownLastPlayedDates` preserva ahora `totalItemCount` y `unplayedItemCount` de series ante respuestas parciales del servidor (`getKnownSeriesCounts`).\n  - Añadido `ItemCounts` a las consultas de series de `MediaSyncRepository` (delta y full sync).\n\n### Mejorado\n\n- **Escrituras en lote durante la sincronización (`MediaSyncRepository`, `JellyfinMediaRemoteRepository`)**:\n  - Agrupadas las inserciones de series padre (episodios vistos, favoritos y filmografía de persona) en un único `preserveKnownLastPlayedDates` + `insertOrUpdateAll` + `addAllowedIdsIfSeeded` para evitar transacciones individuales y recálculos repetidos de `SELECT COALESCE(SUM(...))`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.18/Medusa.apk",
-  "apkSha256": "37f17c9470a869c15a445ca87d5991a8419bf6ce708433aba68da8bae4e17cf2",
+  "releaseNotes": "### Añadido\n\n- **Deep links locales validados `medusa://` (`MedusaDeepLink`, `AndroidManifest`, `MainActivity`, `MedusaScreen`, `SearchScreen`)**:\n  - `medusa://detail/<itemId>` abre la ficha de la película o serie.\n  - `medusa://discover?format=movies|series|all&tags=...&hideWatched=true|false` aplica filtros **AND** en **Descubrir** manteniendo visible el raíl de etiquetas (`MedusaTagMatrixEngine.resolveTag` con soporte de tildes y sinónimos ES/EN).\n  - `medusa://search?q=...` abre **Buscar** con la consulta precargada.\n  - `medusa://resume` reanuda el ítem más reciente en curso de la sesión local.\n  - Validación estricta (`itemId`, segmento único de ruta, máx. 6 etiquetas de 40 caracteres, `q` máx. 80 caracteres sin caracteres de control) ignorando cualquier parámetro ajeno (`token`, `serverUrl`, `userId`).\n- **Documentación**: guía portable [`docs/HOME-ASSISTANT.md`](docs/HOME-ASSISTANT.md) con validación por expresión regular y comillas seguras para `androidtv.adb_command`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.19/Medusa.apk",
+  "apkSha256": "6bdb964f28359ed496db6bbbaa107dfe3059d36fc34a2964fbcd0a4ef4f974b3",
   "signatures": []
 }
