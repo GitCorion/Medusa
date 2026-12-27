@@ -110,6 +110,8 @@ import tv.medusa.app.ui.components.contextmenu.ContextMenuHost
 import tv.medusa.app.ui.components.contextmenu.MediaActionHandler
 import tv.medusa.app.ui.theme.MedusaTheme
 import tv.medusa.app.util.AppForeground
+import tv.medusa.app.util.MedusaDeepLink
+import tv.medusa.app.data.repository.MediaRepository
 import tv.medusa.app.ui.theme.TextPrimary
 
 @AndroidEntryPoint
@@ -120,7 +122,10 @@ class MainActivity : ComponentActivity() {
     @javax.inject.Inject
     lateinit var mediaActionHandler: MediaActionHandler
 
-    private var pendingPlayItemId by mutableStateOf<String?>(null)
+    @javax.inject.Inject
+    lateinit var mediaRepository: MediaRepository
+
+    private var pendingDeepLink by mutableStateOf<MedusaDeepLink?>(null)
     private var isNavigationSoundEnabled = true
     private var lastNavSoundTimestamp = 0L
     private var isSelectLongPressActive = false
@@ -135,8 +140,8 @@ class MainActivity : ComponentActivity() {
         }
         NetworkClientFactory.initCache(applicationContext)
 
-        extractPlayItemId(intent)?.let {
-            pendingPlayItemId = it
+        extractDeepLink(intent)?.let {
+            pendingDeepLink = it
         }
 
         val isLowResourceTv = tv.medusa.app.util.DeviceUtils.isLowResourceDevice(applicationContext)
@@ -208,8 +213,16 @@ class MainActivity : ComponentActivity() {
                             jellyfinToken = prefs.jellyfinAccessToken
                         ) {
                             MedusaApp(
-                                pendingPlayItemId = pendingPlayItemId,
-                                onPlayItemConsumed = { pendingPlayItemId = null },
+                                pendingDeepLink = pendingDeepLink,
+                                onDeepLinkConsumed = { pendingDeepLink = null },
+                                resolveResumeItemId = {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        runCatching {
+                                            mediaRepository.getContinueWatchingLocal(limit = 1)
+                                                .firstOrNull()?.id
+                                        }.getOrNull()
+                                    }
+                                },
                                 mediaActionHandler = mediaActionHandler
                             )
                         }
@@ -222,8 +235,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        extractPlayItemId(intent)?.let {
-            pendingPlayItemId = it
+        extractDeepLink(intent)?.let {
+            pendingDeepLink = it
         }
     }
 
@@ -291,22 +304,21 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    private fun extractPlayItemId(intent: Intent?): String? {
+    private fun extractDeepLink(intent: Intent?): MedusaDeepLink? {
         if (intent == null) return null
-        intent.getStringExtra("playItemId")?.takeIf { it.isNotBlank() }?.let { return it }
-        val data = intent.data ?: return null
-        if (data.scheme == "medusa" && data.host == "player") {
-            return data.lastPathSegment?.takeIf { it.isNotBlank() }
+        intent.getStringExtra("playItemId")?.takeIf { it.isNotBlank() }?.let { raw ->
+            MedusaDeepLink.validateItemId(raw)?.let { return MedusaDeepLink.Player(it) }
         }
-        return null
+        return MedusaDeepLink.fromUri(intent.data)
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun MedusaApp(
-    pendingPlayItemId: String? = null,
-    onPlayItemConsumed: () -> Unit = {},
+    pendingDeepLink: MedusaDeepLink? = null,
+    onDeepLinkConsumed: () -> Unit = {},
+    resolveResumeItemId: suspend () -> String? = { null },
     mediaActionHandler: MediaActionHandler
 ) {
     val navController = rememberNavController()
@@ -314,15 +326,42 @@ fun MedusaApp(
     val contextMenuController = remember { ContextMenuController() }
     val isMonochrome = tv.medusa.app.ui.theme.LocalIsMonochromeTheme.current
     val accentColor = tv.medusa.app.ui.theme.LocalAccentColor.current
+    var pendingDiscoverFilter by remember { mutableStateOf<MedusaDeepLink.Discover?>(null) }
+    var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(pendingPlayItemId) {
-        val id = pendingPlayItemId
-        if (!id.isNullOrBlank()) {
-            delay(300L)
-            Log.i("MainActivity", "Navigating to player/$id via pendingPlayItemId")
-            navController.navigate("player/$id")
-            onPlayItemConsumed()
+    LaunchedEffect(pendingDeepLink) {
+        val link = pendingDeepLink ?: return@LaunchedEffect
+        delay(300L)
+        when (link) {
+            is MedusaDeepLink.Player -> {
+                Log.i("MainActivity", "DeepLink -> player/${link.itemId}")
+                navController.navigate("player/${link.itemId}")
+            }
+            is MedusaDeepLink.Detail -> {
+                Log.i("MainActivity", "DeepLink -> detail/${link.itemId}")
+                navController.navigate("detail/${link.itemId}")
+            }
+            is MedusaDeepLink.Discover -> {
+                Log.i("MainActivity", "DeepLink -> discover format=${link.format} tags=${link.tags}")
+                pendingDiscoverFilter = link
+                navController.navigate("medusa") { launchSingleTop = true }
+            }
+            is MedusaDeepLink.Search -> {
+                Log.i("MainActivity", "DeepLink -> search q=${link.query}")
+                pendingSearchQuery = link.query
+                navController.navigate("search") { launchSingleTop = true }
+            }
+            MedusaDeepLink.Resume -> {
+                val resumeId = resolveResumeItemId()
+                if (!resumeId.isNullOrBlank()) {
+                    Log.i("MainActivity", "DeepLink -> resume player/$resumeId")
+                    navController.navigate("player/$resumeId")
+                } else {
+                    Log.i("MainActivity", "DeepLink -> resume (nothing in progress)")
+                }
+            }
         }
+        onDeepLinkConsumed()
     }
 
     val context = LocalContext.current
@@ -455,7 +494,9 @@ fun MedusaApp(
                 },
                 onDetailMedia = { itemId ->
                     navController.navigate("detail/$itemId")
-                }
+                },
+                pendingDiscoverFilter = pendingDiscoverFilter,
+                onDiscoverFilterConsumed = { pendingDiscoverFilter = null }
             )
         }
 
@@ -497,7 +538,9 @@ fun MedusaApp(
                 onNavigateHome = { navigateToTopTab("home") },
                 onOpenMedusa = { navigateToTopTab("medusa") },
                 onOpenFavorites = { navigateToTopTab("favorites") },
-                onOpenSettings = { navigateToTopTab("settings") }
+                onOpenSettings = { navigateToTopTab("settings") },
+                pendingSearchQuery = pendingSearchQuery,
+                onSearchQueryConsumed = { pendingSearchQuery = null }
             )
         }
 

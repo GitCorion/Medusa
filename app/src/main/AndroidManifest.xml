@@ -101,6 +101,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="medusa" android:host="player" />
+                <data android:scheme="medusa" android:host="detail" />
+                <data android:scheme="medusa" android:host="discover" />
+                <data android:scheme="medusa" android:host="search" />
+                <data android:scheme="medusa" android:host="resume" />
             </intent-filter>
         </activity>
 

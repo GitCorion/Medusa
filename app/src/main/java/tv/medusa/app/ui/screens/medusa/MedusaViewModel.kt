@@ -66,6 +66,7 @@ class MedusaViewModel @Inject constructor(
     private var accessToken: String = ""
 
     private var filterJob: Job? = null
+    private var pendingExternalFilter: Triple<MediaFormat?, List<String>, Boolean?>? = null
 
     val accentColor: StateFlow<String> = userPreferencesRepository.accentColor
     val buttonStyle: StateFlow<String> = userPreferencesRepository.buttonStyle
@@ -161,6 +162,11 @@ class MedusaViewModel @Inject constructor(
             MedusaCache.matrixEngine = matrixEngine
             MedusaCache.uiState = newState
             MedusaCache.selectedMovie = _selectedMovie.value
+
+            pendingExternalFilter?.let { (extFormat, extTags, extHideWatched) ->
+                pendingExternalFilter = null
+                applyExternalFilter(extFormat, extTags, extHideWatched)
+            }
 
             // Enriquecer en segundo plano con TMDB si hay conexión sin bloquear la UI
             val tmdbKey = prefs.tmdbApiKey.takeIf { it.isNotBlank() } ?: DEFAULT_TMDB_API_KEY
@@ -279,6 +285,39 @@ class MedusaViewModel @Inject constructor(
     fun setFormat(format: MediaFormat) {
         if (_uiState.value.format == format) return
         applyFilter(_uiState.value.activeChain, format)
+    }
+
+    /**
+     * Applies an external filter (e.g. `medusa://discover?format=movies&tags=humor,animales,fantasia`).
+     * Keeps the manual chip rail visible (`showMoviesOverlay = false`). If the catalog matrix is
+     * still initializing, defers application until `loadData()` completes.
+     */
+    fun applyExternalFilter(
+        format: MediaFormat?,
+        tagQueries: List<String>,
+        hideWatched: Boolean?
+    ) {
+        if (!matrixEngine.isInitialized()) {
+            pendingExternalFilter = Triple(format, tagQueries, hideWatched)
+            return
+        }
+        val targetFormat = format ?: _uiState.value.format
+        val targetHideWatched = hideWatched ?: _uiState.value.hideWatched
+        val resolvedChain = ArrayList<MedusaMosaicTag>(tagQueries.size)
+        val seenRaw = HashSet<String>()
+        for (q in tagQueries) {
+            val match = matrixEngine.resolveTag(q) ?: continue
+            if (seenRaw.add(match.rawTag.lowercase())) {
+                resolvedChain.add(match)
+            }
+        }
+        _uiState.update { it.copy(showMoviesOverlay = false) }
+        applyFilter(
+            newChain = resolvedChain,
+            format = targetFormat,
+            updateChainImmediately = true,
+            hideWatched = targetHideWatched
+        )
     }
 
     fun onTagFocused(tag: MedusaMosaicTag) {

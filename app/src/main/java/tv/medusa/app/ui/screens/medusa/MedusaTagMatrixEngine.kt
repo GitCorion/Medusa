@@ -47,6 +47,24 @@ class MedusaTagMatrixEngine {
             "belica", "misterio", "aventura", "suspense", "documental", "historia", "musica", "western"
         )
         const val DEFAULT_MOSAIC_CAPACITY = 32
+
+        private val TAG_QUERY_SYNONYMS: Map<String, List<String>> = mapOf(
+            "humor" to listOf("comedia", "comedy", "amused"),
+            "graciosas" to listOf("comedia", "comedy"),
+            "risa" to listOf("comedia", "comedy"),
+            "miedo" to listOf("terror", "horror"),
+            "sustos" to listOf("terror", "horror"),
+            "infantil" to listOf("familia", "animacion", "kids", "children", "family"),
+            "ninos" to listOf("familia", "animacion", "kids", "children", "family"),
+            "peques" to listOf("familia", "animacion", "kids", "children", "family"),
+            "scifi" to listOf("ciencia ficcion", "science fiction", "sci-fi"),
+            "sci fi" to listOf("ciencia ficcion", "science fiction", "sci-fi"),
+            "animales" to listOf("animales", "animal", "talking animals", "talking animal", "animales parlantes", "anthropomorphic animal"),
+            "animal" to listOf("animales", "animal", "talking animal", "talking animals", "animales parlantes"),
+            "dibujos" to listOf("animacion", "animation", "anime"),
+            "policiaca" to listOf("policial", "crimen", "police", "detective"),
+            "amor" to listOf("romance", "amor", "love", "comedia romantica")
+        )
     }
 
     private data class PrecomputedTag(
@@ -239,6 +257,67 @@ class MedusaTagMatrixEngine {
     }
 
     fun isInitialized(): Boolean = indexedEntities.isNotEmpty()
+
+    /**
+     * Resolves a human-entered tag (Spanish or English, with or without accents)
+     * into a catalog-backed [MedusaMosaicTag], or `null` if no matching tag exists.
+     * Used by `medusa://discover?tags=...` to build a strict AND filter chain.
+     */
+    fun resolveTag(query: String): MedusaMosaicTag? {
+        if (indexedEntities.isEmpty()) return null
+        val cleaned = TagTranslations.stripAccents(query.trim()).lowercase(Locale.ROOT)
+        if (cleaned.isEmpty()) return null
+
+        val direct = tagMetadataMap[cleaned]
+            ?: tagMetadataMap.entries.firstOrNull {
+                TagTranslations.stripAccents(it.key).lowercase(Locale.ROOT) == cleaned
+            }?.value
+        if (direct != null && (tagToEntityIndices[direct.rawTag]?.isNotEmpty() == true)) {
+            return direct.toSelectedMosaicTag()
+        }
+
+        val byLabel = tagMetadataMap.values
+            .filter { it.normalizedSeenName == cleaned && it.globalCount > 0 }
+            .maxByOrNull { it.globalCount }
+        if (byLabel != null) return byLabel.toSelectedMosaicTag()
+
+        val synonymCandidates = TAG_QUERY_SYNONYMS[cleaned]
+        if (synonymCandidates != null) {
+            for (cand in synonymCandidates) {
+                val syn = tagMetadataMap[cand]
+                    ?: tagMetadataMap.values
+                        .filter { it.normalizedSeenName == cand && it.globalCount > 0 }
+                        .maxByOrNull { it.globalCount }
+                if (syn != null && syn.globalCount > 0) {
+                    return syn.toSelectedMosaicTag()
+                }
+            }
+        }
+
+        if (cleaned.length >= 4) {
+            val stem = cleaned.trimEnd('s')
+            val partial = tagMetadataMap.values
+                .filter { meta ->
+                    meta.globalCount > 0 && (
+                        meta.normalizedSeenName.contains(cleaned) ||
+                            (stem.length >= 4 && meta.normalizedSeenName.contains(stem))
+                        )
+                }
+                .maxByOrNull { (if (it.isPillar) 100_000 else 0) + it.globalCount }
+            if (partial != null) return partial.toSelectedMosaicTag()
+        }
+        return null
+    }
+
+    private fun PrecomputedTag.toSelectedMosaicTag(): MedusaMosaicTag = MedusaMosaicTag(
+        id = id,
+        label = label,
+        rawTag = rawTag,
+        movieCount = globalCount,
+        category = category,
+        isCaptain = isPillar,
+        isSelected = true
+    )
 
     /**
      * Elige aleatoriamente una obra no vista con valoración mínima sin copiar ni retener el catálogo.

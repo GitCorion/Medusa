@@ -305,4 +305,20 @@ class MedusaTagMatrixEngineTest {
         assertTrue(tags.isNotEmpty())
         assertTrue(movies.isNotEmpty())
     }
+
+    @Test
+    fun testResolveTagHandlesSynonymsAccentsAndUnknowns() {
+        val catalog = listOf(
+            createMovie("1", "Shrek", "Comedia, Fantasía, Animación", "Animales Parlantes, Reino"),
+            createMovie("2", "The Conjuring", "Terror", "Posesión")
+        )
+        engine.initialize(catalog)
+
+        assertEquals("comedia", engine.resolveTag("humor")?.rawTag)
+        assertEquals("fantasia", engine.resolveTag("Fantasía")?.rawTag)
+        assertEquals("fantasia", engine.resolveTag("fantasia")?.rawTag)
+        assertEquals("terror", engine.resolveTag("miedo")?.rawTag)
+        assertTrue(engine.resolveTag("animales")?.rawTag?.contains("animal") == true)
+        assertEquals(null, engine.resolveTag("xyzinexistente999"))
+    }
 }

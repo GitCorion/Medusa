@@ -101,6 +101,8 @@ fun MedusaScreen(
     onOpenSettings: () -> Unit,
     onPlayMedia: (String) -> Unit,
     onDetailMedia: (String) -> Unit,
+    pendingDiscoverFilter: tv.medusa.app.util.MedusaDeepLink.Discover? = null,
+    onDiscoverFilterConsumed: () -> Unit = {},
     viewModel: MedusaViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -130,6 +132,16 @@ fun MedusaScreen(
 
     LaunchedEffect(Unit) {
         topBarMedusaFocusRequester.requestFocus()
+    }
+
+    LaunchedEffect(pendingDiscoverFilter) {
+        val filter = pendingDiscoverFilter ?: return@LaunchedEffect
+        viewModel.applyExternalFilter(
+            format = filter.format,
+            tagQueries = filter.tags,
+            hideWatched = filter.hideWatched
+        )
+        onDiscoverFilterConsumed()
     }
 
     // Manejo de la tecla ATRÁS (Back) para mando de TV

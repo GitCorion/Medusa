@@ -107,6 +107,8 @@ fun SearchScreen(
     onOpenFavorites: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    pendingSearchQuery: String? = null,
+    onSearchQueryConsumed: () -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -176,6 +178,14 @@ fun SearchScreen(
         try {
             initialKeyFocusRequester.requestFocus()
         } catch (_: Exception) {}
+    }
+
+    LaunchedEffect(pendingSearchQuery) {
+        val q = pendingSearchQuery
+        if (!q.isNullOrBlank()) {
+            viewModel.onQueryChange(q)
+            onSearchQueryConsumed()
+        }
     }
 
     // El botón Atrás del mando limpia la búsqueda actual si tiene texto; si ya está limpia, vuelve a Inicio
