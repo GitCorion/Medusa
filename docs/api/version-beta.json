@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000229,
-  "versionName": "2.9.16",
+  "versionCode": 1000230,
+  "versionName": "2.9.17",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Mejorado\n\n- **Arranque de reproducción sin bloqueos de 2 minutos (`PlayerViewModel`, `PlayerPlaybackGuards`)**:\n  - `getMedusaCapabilities()` acotado a `8 s` (fail-open; el endpoint responde en ~60 ms).\n  - `getPlaybackInfo()` acotado a `12 s` vía `fetchPlaybackInfoBounded(...)` **solo cuando ya existen `itemDto.mediaSources` de respaldo**: si Jellyfin/`ffprobe` bloquea la petición (como ocurrió con `Dune`, reteniendo `120 s` en `\"Cargando...\"`), pasa directo a las fuentes de `ItemDetail` sin lanzar un falso re-auth 401 ni una segunda renegociación de audio.\n  - `getItemDetail()`, `getMedusaStatus()` y `Medusa/Prepare` se mantienen sin recortar para no interrumpir torrents fríos.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.16/Medusa.apk",
-  "apkSha256": "4b4a9693b72ab3565422ec9e63153dd6e0ea3b063be9660173ed97c44457ab65",
+  "releaseNotes": "### Corregido\n\n- **Bucle infinito de BD / CPU 177–397 % / OOM / `\"Cargando...\"` bloqueando el overlay de torrent (`OverviewEnrichmentWorker`, `JellyfinDao`)**:\n  - `getItemsMissingOverview` y `getIdsMissingOverview` pasan a `WHERE overview IS NULL AND type IN ('Movie', 'Series')` (antes incluían `overview = ''`, por lo que al guardar el centinela `\"\"` cuando TMDB no devolvía sinopsis volvían a leer y actualizar los mismos 40 ítems en bucle, disparando `SELECT COALESCE(SUM(...)) FROM jellyfin_media` varias veces por segundo y ahogando Room).\n  - `getItemsMissingPoster` acotado a `type IN ('Movie', 'Series')`.\n  - Añadido control `attemptedPosterIds` / `attemptedOverviewIds` y guarda `AppForeground.isPlaybackActive` en las 3 fases de `OverviewEnrichmentWorker`.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.17/Medusa.apk",
+  "apkSha256": "c6aa53507c1e3915c5e1d09b2a51a199c85343f726c6d1732d46e69f74821458",
   "signatures": []
 }
