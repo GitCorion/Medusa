@@ -99,17 +99,20 @@ class OverviewEnrichmentWorker @AssistedInject constructor(
 
         // FASE 1: Completar pósteres faltantes vía TMDB (Ultra-rápido)
         var totalPostersEnriched = 0
+        val attemptedPosterIds = HashSet<String>()
         while (hasTmdbAccess && totalPostersEnriched < 5000) {
             if (AppForeground.isPlaybackActive) break
             val yielding = AppForeground.isVisible
             val tmdbConcurrency = if (yielding) 4 else 8
             val missingPosters = jellyfinDao.getItemsMissingPoster(limit = 40)
+                .filter { attemptedPosterIds.add(it.id) }
             if (missingPosters.isEmpty()) break
 
             Log.i("OverviewEnrichmentWorker", "FASE 1 (Pósteres TMDB): Procesando lote de ${missingPosters.size} ítems sin póster (Total: $totalPostersEnriched)")
 
             var batchUpdated = 0
             missingPosters.forEachBounded(tmdbConcurrency) { media ->
+                if (AppForeground.isPlaybackActive) return@forEachBounded
                 val tmdbLong = media.tmdbId?.toLongOrNull()
                 val posterPath: String? = if (tmdbLong != null && tmdbLong > 0) {
                     val isTv = media.type.equals("Series", ignoreCase = true)
@@ -134,17 +137,20 @@ class OverviewEnrichmentWorker @AssistedInject constructor(
 
         // FASE 2: Completar descripciones faltantes en español vía TMDB
         var totalOverviewsEnriched = 0
+        val attemptedOverviewIds = HashSet<String>()
         while (hasTmdbAccess && totalOverviewsEnriched < 5000) {
             if (AppForeground.isPlaybackActive) break
             val yielding = AppForeground.isVisible
             val tmdbConcurrency = if (yielding) 4 else 8
             val missingOverviews = jellyfinDao.getItemsMissingOverview(limit = 40)
+                .filter { attemptedOverviewIds.add(it.id) }
             if (missingOverviews.isEmpty()) break
 
             Log.i("OverviewEnrichmentWorker", "FASE 2 (Descripciones TMDB): Procesando lote de ${missingOverviews.size} ítems sin sinopsis (Total: $totalOverviewsEnriched)")
 
             var batchUpdated = 0
             missingOverviews.forEachBounded(tmdbConcurrency) { media ->
+                if (AppForeground.isPlaybackActive) return@forEachBounded
                 val tmdbLong = media.tmdbId?.toLongOrNull()
                 val tmdbOverview: String? = if (tmdbLong != null && tmdbLong > 0) {
                     val isTv = media.type.equals("Series", ignoreCase = true)
@@ -158,8 +164,8 @@ class OverviewEnrichmentWorker @AssistedInject constructor(
                 if (!tmdbOverview.isNullOrBlank()) {
                     jellyfinDao.updateOverview(media.id, tmdbOverview)
                 } else {
-                    // No guardar el texto de relleno como sinopsis: la UI ya tiene su propio
-                    // mensaje de "sin sinopsis" y el hero filtra estos títulos.
+                    // Centinela `""`: marca el ítem como comprobado para no reconsultarlo en bucle
+                    // (`getItemsMissingOverview` solo busca `overview IS NULL`).
                     jellyfinDao.updateOverview(media.id, "")
                 }
                 batchUpdated++
@@ -169,6 +175,8 @@ class OverviewEnrichmentWorker @AssistedInject constructor(
             delay(if (yielding) 200L else 50L)
         }
 
+        if (AppForeground.isPlaybackActive) return
+
         // FASE 3: Obtener descripciones y portadas primarias de Jellyfin (LAN)
         val api = NetworkClientFactory.createJellyfinService(serverUrl, JellyfinApiService::class.java)
         val authHeader = buildJellyfinAuthHeader(token = token)
@@ -177,6 +185,7 @@ class OverviewEnrichmentWorker @AssistedInject constructor(
         if (missingIds.isNotEmpty()) {
             val concurrency = if (AppForeground.isVisible) CONCURRENCY_FOREGROUND else CONCURRENCY_BACKGROUND
             missingIds.chunked(overviewBatchSize).forEachBounded(concurrency) { batch ->
+                if (AppForeground.isPlaybackActive) return@forEachBounded
                 val idsParam = batch.joinToString(",")
                 val response = runCatching {
                     api.getLibraryItems(

@@ -960,16 +960,16 @@ interface JellyfinDao {
     @Query("SELECT id, overview, backdropImageTag FROM jellyfin_media WHERE overview IS NOT NULL")
     suspend fun getCachedOverviews(): List<CachedOverviewDto>
 
-    @Query("SELECT id FROM jellyfin_media WHERE overview IS NULL OR overview = '' LIMIT :limit")
+    @Query("SELECT id FROM jellyfin_media WHERE overview IS NULL AND type IN ('Movie', 'Series') LIMIT :limit")
     suspend fun getIdsMissingOverview(limit: Int = 50): List<String>
 
-    @Query("SELECT * FROM jellyfin_media WHERE (overview IS NULL OR overview = '') LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE overview IS NULL AND type IN ('Movie', 'Series') LIMIT :limit")
     suspend fun getItemsMissingOverview(limit: Int = 50): List<JellyfinMediaEntity>
 
     @Query("UPDATE jellyfin_media SET overview = :overview WHERE id = :id")
     suspend fun updateOverview(id: String, overview: String)
 
-    @Query("SELECT * FROM jellyfin_media WHERE (primaryImageTag IS NULL OR primaryImageTag = '') LIMIT :limit")
+    @Query("SELECT * FROM jellyfin_media WHERE (primaryImageTag IS NULL OR primaryImageTag = '') AND type IN ('Movie', 'Series') LIMIT :limit")
     suspend fun getItemsMissingPoster(limit: Int = 50): List<JellyfinMediaEntity>
 
     @Query("UPDATE jellyfin_media SET primaryImageTag = :posterTag WHERE id = :id")
