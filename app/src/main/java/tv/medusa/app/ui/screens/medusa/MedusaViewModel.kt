@@ -67,6 +67,7 @@ class MedusaViewModel @Inject constructor(
 
     private var filterJob: Job? = null
     private var pendingExternalFilter: Triple<MediaFormat?, List<String>, Boolean?>? = null
+    private var externalHideWatched: Boolean? = null
 
     val accentColor: StateFlow<String> = userPreferencesRepository.accentColor
     val buttonStyle: StateFlow<String> = userPreferencesRepository.buttonStyle
@@ -111,7 +112,7 @@ class MedusaViewModel @Inject constructor(
             val prefs = userPreferencesRepository.userPreferencesFlow.first()
             serverUrl = prefs.jellyfinServerUrl
             accessToken = prefs.jellyfinAccessToken
-            val hideWatched = prefs.hideWatched
+            val hideWatched = externalHideWatched ?: prefs.hideWatched
 
             val (catalog, localTop) = coroutineScope {
                 val catD = async(Dispatchers.IO) {
@@ -246,6 +247,7 @@ class MedusaViewModel @Inject constructor(
     }
 
     fun toggleHideWatched() {
+        externalHideWatched = null
         viewModelScope.launch {
             userPreferencesRepository.toggleHideWatched()
         }
@@ -278,6 +280,7 @@ class MedusaViewModel @Inject constructor(
     }
 
     fun resetChain() {
+        externalHideWatched = null
         _uiState.update { it.copy(showMoviesOverlay = false) }
         applyFilter(emptyList(), _uiState.value.format)
     }
@@ -302,6 +305,7 @@ class MedusaViewModel @Inject constructor(
             return
         }
         val targetFormat = format ?: _uiState.value.format
+        if (hideWatched != null) externalHideWatched = hideWatched
         val targetHideWatched = hideWatched ?: _uiState.value.hideWatched
         val resolvedChain = ArrayList<MedusaMosaicTag>(tagQueries.size)
         val seenRaw = HashSet<String>()

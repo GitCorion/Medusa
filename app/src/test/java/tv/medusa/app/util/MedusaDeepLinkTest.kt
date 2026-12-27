@@ -10,8 +10,8 @@ class MedusaDeepLinkTest {
     @Test
     fun `parses valid player and detail links`() {
         assertEquals(
-            MedusaDeepLink.Player("bdbefb7dedb9f59307e16c240c927ee7"),
-            MedusaDeepLink.parse("medusa", "player", "bdbefb7dedb9f59307e16c240c927ee7")
+            MedusaDeepLink.Player("0123456789abcdef0123456789abcdef"),
+            MedusaDeepLink.parse("medusa", "player", "0123456789abcdef0123456789abcdef")
         )
         assertEquals(
             MedusaDeepLink.Detail("abc-123_DEF"),
@@ -25,7 +25,9 @@ class MedusaDeepLinkTest {
         assertNull(MedusaDeepLink.parse("medusa", "unknown", "abc123"))
         assertNull(MedusaDeepLink.parse("medusa", "player", "abc;rm -rf /"))
         assertNull(MedusaDeepLink.parse("medusa", "detail", "../secret"))
+        assertNull(MedusaDeepLink.parse("medusa", "detail", "a/b"))
         assertNull(MedusaDeepLink.parse("medusa", "detail", ""))
+        assertNull(MedusaDeepLink.parse("medusa", "player", null))
         assertNull(MedusaDeepLink.parse("medusa", "player", "a".repeat(81)))
     }
 

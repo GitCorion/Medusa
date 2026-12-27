@@ -8,6 +8,18 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.19] - 2026-12-28
+
+### Añadido
+
+- **Deep links locales validados `medusa://` (`MedusaDeepLink`, `AndroidManifest`, `MainActivity`, `MedusaScreen`, `SearchScreen`)**:
+  - `medusa://detail/<itemId>` abre la ficha de la película o serie.
+  - `medusa://discover?format=movies|series|all&tags=...&hideWatched=true|false` aplica filtros **AND** en **Descubrir** manteniendo visible el raíl de etiquetas (`MedusaTagMatrixEngine.resolveTag` con soporte de tildes y sinónimos ES/EN).
+  - `medusa://search?q=...` abre **Buscar** con la consulta precargada.
+  - `medusa://resume` reanuda el ítem más reciente en curso de la sesión local.
+  - Validación estricta (`itemId`, segmento único de ruta, máx. 6 etiquetas de 40 caracteres, `q` máx. 80 caracteres sin caracteres de control) ignorando cualquier parámetro ajeno (`token`, `serverUrl`, `userId`).
+- **Documentación**: guía portable [`docs/HOME-ASSISTANT.md`](docs/HOME-ASSISTANT.md) con validación por expresión regular y comillas seguras para `androidtv.adb_command`.
+
 ## [2.9.18] - 2026-12-27
 
 ### Corregido

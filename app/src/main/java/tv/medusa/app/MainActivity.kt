@@ -347,7 +347,7 @@ fun MedusaApp(
                 navController.navigate("medusa") { launchSingleTop = true }
             }
             is MedusaDeepLink.Search -> {
-                Log.i("MainActivity", "DeepLink -> search q=${link.query}")
+                Log.i("MainActivity", "DeepLink -> search (len=${link.query.length})")
                 pendingSearchQuery = link.query
                 navController.navigate("search") { launchSingleTop = true }
             }

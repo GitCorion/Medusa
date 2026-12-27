@@ -105,6 +105,7 @@ Para firmar una release (`assembleRelease`), pasa `KEYSTORE_PATH`,
 | [`docs/ROLLBACK.md`](docs/ROLLBACK.md) | Reversión del sync de credenciales y compilación para probarlo |
 | [`docs/ESTUDIO.md`](docs/ESTUDIO.md) / [`DESIGN.md`](DESIGN.md) | Sistema visual, tokens y decisiones de interfaz |
 | [`docs/CATALOGS.md`](docs/CATALOGS.md) | Catálogos estáticos de descubrimiento por región |
+| [`docs/HOME-ASSISTANT.md`](docs/HOME-ASSISTANT.md) | Deep links `medusa://` para Home Assistant y automatizaciones Android TV |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Guía de contribución y estilo de commits |
 | [`SECURITY.md`](SECURITY.md) | Política de seguridad y reporte de vulnerabilidades |
 | [`CHANGELOG.md`](CHANGELOG.md) | Historial de cambios |

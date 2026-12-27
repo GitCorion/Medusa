@@ -38,10 +38,11 @@ sealed interface MedusaDeepLink {
                     uri.getQueryParameter(name)?.let { put(name, it) }
                 }
             }
+            val singlePathSegment = uri.pathSegments?.takeIf { it.size == 1 }?.firstOrNull()
             return parse(
                 scheme = scheme,
                 host = host,
-                lastPathSegment = uri.lastPathSegment,
+                lastPathSegment = singlePathSegment,
                 queryParams = queryParams
             )
         }

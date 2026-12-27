@@ -27,8 +27,9 @@ Android TV o accesos directos.
 
 ## Ejemplo genérico para Home Assistant
 
-Sustituye `<ANDROID_TV_ENTITY>`, `<JELLYFIN_URL>` y `<JELLYFIN_USER_ID>` por tus
-valores propios (y guarda la cabecera de autorización en `secrets.yaml`):
+Sustituye `<ANDROID_TV_ENTITY>` por la entidad de tu Android TV. La validación
+con expresión regular y las comillas simples evitan inyección de shell al pasar
+la URI por ADB:
 
 ```yaml
 script:
@@ -41,18 +42,23 @@ script:
           text:
     sequence:
       - condition: template
-        value_template: "{{ uri is string and uri.startswith('medusa://') }}"
+        value_template: >-
+          {{ uri is string and uri | regex_match('^medusa://[A-Za-z0-9_./?&=,%+-]+$') }}
       - action: androidtv.adb_command
         target:
           entity_id: <ANDROID_TV_ENTITY>
         data:
           command: >-
-            input keyevent KEYCODE_WAKEUP; am start -a android.intent.action.VIEW -d "{{ uri }}" -p tv.medusa.app
+            input keyevent KEYCODE_WAKEUP; am start -a android.intent.action.VIEW -d '{{ uri }}' -p tv.medusa.app
 ```
+
+> Si además consultas tu biblioteca desde Home Assistant para resolver IDs por
+> voz, sustituye tus valores de `<JELLYFIN_URL>` y `<JELLYFIN_USER_ID>` y
+> guarda la cabecera de autorización en `secrets.yaml`.
 
 ### Ejemplos rápidos
 
-- **Abrir ficha recomendada:** `medusa://detail/bdbefb7dedb9f59307e16c240c927ee7`
+- **Abrir ficha recomendada:** `medusa://detail/<ITEM_ID>`
 - **Explorar películas de humor, animales y fantasía:**
   `medusa://discover?format=movies&tags=humor,animales,fantasia&hideWatched=true`
 - **Buscar en TV:** `medusa://search?q=Dune`
