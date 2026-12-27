@@ -8,6 +8,20 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.18] - 2026-12-27
+
+### Corregido
+
+- **Insignia de visto y contadores en pósters de series (`JellyfinImageUtils`, `JellyfinDao`, `MediaSyncRepository`)**:
+  - `toOptimizedMediaItem` ya no oculta el `✓` de series vistas cuando `totalItemCount` es `null` y `isPlayed = true` (mantiene `false` para series vacías o con episodios pendientes).
+  - `preserveKnownLastPlayedDates` preserva ahora `totalItemCount` y `unplayedItemCount` de series ante respuestas parciales del servidor (`getKnownSeriesCounts`).
+  - Añadido `ItemCounts` a las consultas de series de `MediaSyncRepository` (delta y full sync).
+
+### Mejorado
+
+- **Escrituras en lote durante la sincronización (`MediaSyncRepository`, `JellyfinMediaRemoteRepository`)**:
+  - Agrupadas las inserciones de series padre (episodios vistos, favoritos y filmografía de persona) en un único `preserveKnownLastPlayedDates` + `insertOrUpdateAll` + `addAllowedIdsIfSeeded` para evitar transacciones individuales y recálculos repetidos de `SELECT COALESCE(SUM(...))`.
+
 ## [2.9.17] - 2026-12-27
 
 ### Corregido
