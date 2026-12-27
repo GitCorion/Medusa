@@ -8,6 +8,15 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.9.17] - 2026-12-27
+
+### Corregido
+
+- **Bucle infinito de BD / CPU 177–397 % / OOM / `"Cargando..."` bloqueando el overlay de torrent (`OverviewEnrichmentWorker`, `JellyfinDao`)**:
+  - `getItemsMissingOverview` y `getIdsMissingOverview` pasan a `WHERE overview IS NULL AND type IN ('Movie', 'Series')` (antes incluían `overview = ''`, por lo que al guardar el centinela `""` cuando TMDB no devolvía sinopsis volvían a leer y actualizar los mismos 40 ítems en bucle, disparando `SELECT COALESCE(SUM(...)) FROM jellyfin_media` varias veces por segundo y ahogando Room).
+  - `getItemsMissingPoster` acotado a `type IN ('Movie', 'Series')`.
+  - Añadido control `attemptedPosterIds` / `attemptedOverviewIds` y guarda `AppForeground.isPlaybackActive` en las 3 fases de `OverviewEnrichmentWorker`.
+
 ## [2.9.16] - 2026-12-26
 
 ### Mejorado
