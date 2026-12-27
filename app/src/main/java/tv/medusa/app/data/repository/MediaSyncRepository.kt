@@ -435,6 +435,7 @@ class MediaSyncRepository(
                             jellyfinDao.insertOrUpdateAll(favEntities)
                             accessPolicy.addAllowedIdsIfSeeded(activeUserId, favEntities.map { it.id })
                             val epWithSeries = favEntities.filter { it.type.equals("Episode", ignoreCase = true) && !it.seriesId.isNullOrBlank() }
+                            val fetchedFavSeries = mutableListOf<JellyfinMediaEntity>()
                             for (ep in epWithSeries) {
                                 val sId = ep.seriesId!!
                                 val epFavAt = ep.favoritedAtMs ?: batchNow
@@ -443,14 +444,19 @@ class MediaSyncRepository(
                                 } else {
                                     runCatching {
                                         val seriesDto = api.getItemDetail(authHeader = authHeader, userId = activeUserId, itemId = sId)
-                                        val preservedSeries = jellyfinDao.preserveKnownLastPlayedDate(
-                                            seriesDto.toEntity().copy(isFavorite = true),
-                                            nowMs = epFavAt
+                                        fetchedFavSeries.add(
+                                            seriesDto.toEntity().copy(isFavorite = true, favoritedAtMs = epFavAt)
                                         )
-                                        jellyfinDao.insertOrUpdate(preservedSeries)
-                                        accessPolicy.addAllowedIdsIfSeeded(activeUserId, listOf(preservedSeries.id))
                                     }
                                 }
+                            }
+                            if (fetchedFavSeries.isNotEmpty()) {
+                                val preservedSeries = jellyfinDao.preserveKnownLastPlayedDates(
+                                    fetchedFavSeries.distinctBy { it.id },
+                                    nowMs = batchNow
+                                )
+                                jellyfinDao.insertOrUpdateAll(preservedSeries)
+                                accessPolicy.addAllowedIdsIfSeeded(activeUserId, preservedSeries.map { it.id })
                             }
                         }
                     } catch (e: Exception) {
@@ -476,14 +482,19 @@ class MediaSyncRepository(
                     .filter { it.type.equals("Episode", ignoreCase = true) && !it.seriesId.isNullOrBlank() }
                     .mapNotNull { it.seriesId }
                     .distinct()
-                // En paralelo acotado: antes era un bucle en serie (N series = N peticiones encadenadas)
+                // En paralelo acotado y escritura en lote: evita N transacciones individuales y N
+                // recálculos de `SELECT COALESCE(SUM(...))` sobre toda la tabla durante la sync.
+                val parentSeriesBatch = java.util.Collections.synchronizedList(mutableListOf<JellyfinMediaEntity>())
                 seriesIds.forEachBounded(4) { sId ->
                     try {
                         val seriesDto = api.getItemDetail(authHeader = authHeader, userId = activeUserId, itemId = sId)
-                        val preserved = jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity())
-                        jellyfinDao.insertOrUpdate(preserved)
-                        accessPolicy.addAllowedIdsIfSeeded(activeUserId, listOf(preserved.id))
+                        parentSeriesBatch.add(seriesDto.toEntity())
                     } catch (_: Exception) {}
+                }
+                if (parentSeriesBatch.isNotEmpty()) {
+                    val preservedSeries = jellyfinDao.preserveKnownLastPlayedDates(parentSeriesBatch.distinctBy { it.id })
+                    jellyfinDao.insertOrUpdateAll(preservedSeries)
+                    accessPolicy.addAllowedIdsIfSeeded(activeUserId, preservedSeries.map { it.id })
                 }
             } catch (_: Exception) {}
         }
@@ -667,7 +678,7 @@ class MediaSyncRepository(
                         val isMovies = view?.collectionType.equals("movies", ignoreCase = true) || view?.name.equals("Movies", ignoreCase = true) || view?.name.equals("Películas", ignoreCase = true)
                         val itemType = if (isSeries) "Series" else if (isMovies) "Movie" else "Movie,Series"
                         val viewFields = if (!isMovies) {
-                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,RecursiveItemCount,DateCreated,PremiereDate"
+                            "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,ItemCounts,RecursiveItemCount,DateCreated,PremiereDate"
                         } else {
                             "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,DateCreated,PremiereDate"
                         }
@@ -829,7 +840,7 @@ class MediaSyncRepository(
                     val itemType = if (isSeries) "Series" else if (isMovies) "Movie" else "Movie,Series"
                     val isRecursive = true // En Jellyfin un UserView contiene subcarpetas/colecciones; recursive = true es necesario
                     val viewFields = if (!isMovies) {
-                        "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,RecursiveItemCount,DateCreated,PremiereDate"
+                        "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,ItemCounts,RecursiveItemCount,DateCreated,PremiereDate"
                     } else {
                         "Overview,ProviderIds,PrimaryImageTag,BackdropImageTags,CommunityRating,OfficialRating,Genres,Tags,UserData,DateCreated,PremiereDate"
                     }

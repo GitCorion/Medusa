@@ -432,6 +432,16 @@ class FakeJellyfinDao : JellyfinDao {
         localDb.filter { it.id in ids && it.premiereDateMs != null && it.premiereDateMs != 0L }
             .map { tv.medusa.app.data.local.db.PremiereDateMsRow(id = it.id, premiereDateMs = it.premiereDateMs!!) }
 
+    override suspend fun getKnownSeriesCounts(ids: Collection<String>): List<tv.medusa.app.data.local.db.SeriesCountsRow> =
+        localDb.filter { it.id in ids && it.type.equals("Series", ignoreCase = true) && (it.totalItemCount != null || it.unplayedItemCount != null) }
+            .map {
+                tv.medusa.app.data.local.db.SeriesCountsRow(
+                    id = it.id,
+                    totalItemCount = it.totalItemCount,
+                    unplayedItemCount = it.unplayedItemCount
+                )
+            }
+
     override suspend fun getLatestEpisodeDateCreatedBySeries(seriesIds: Collection<String>): List<tv.medusa.app.data.local.db.DateCreatedMsRow> =
         localDb.asSequence()
             .filter { it.type == "Episode" && it.seriesId in seriesIds && (it.dateCreatedMs ?: 0L) > 0L }

@@ -223,7 +223,12 @@ fun JellyfinMediaEntity.toOptimizedMediaItem(
     val played = if (total != null && unplayed != null) (total - unplayed).coerceAtLeast(0) else null
 
     val effectivePlayed = if (effectiveType.equals("Series", ignoreCase = true)) {
-        if (unplayed != null) unplayed == 0 && (total ?: 0) > 0 else isPlayed
+        when {
+            total != null && total <= 0 -> false
+            unplayed != null && unplayed > 0 -> false
+            unplayed == 0 && (total ?: 0) > 0 -> true
+            else -> isPlayed
+        }
     } else if (isEpisode && source != MediaSource.JELLYFIN) {
         false
     } else {

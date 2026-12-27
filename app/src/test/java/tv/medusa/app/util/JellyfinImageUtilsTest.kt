@@ -108,4 +108,42 @@ class JellyfinImageUtilsTest {
         assertTrue(mediaItem.backdropUrl!!.contains("/Items/series-i-will-find-you/Images/Backdrop/0"))
         assertEquals("I Will Find You — Temporada 1", mediaItem.title)
     }
+
+    @Test
+    fun `toOptimizedMediaItem preserves watched badge on series when totalItemCount is missing`() {
+        val watchedNoTotal = JellyfinMediaEntity(
+            id = "s-watched",
+            title = "Serie vista",
+            type = "Series",
+            isPlayed = true,
+            totalItemCount = null,
+            unplayedItemCount = 0
+        )
+        val emptySeries = JellyfinMediaEntity(
+            id = "s-empty",
+            title = "Serie vacia",
+            type = "Series",
+            isPlayed = true,
+            totalItemCount = 0,
+            unplayedItemCount = 0
+        )
+        val partialSeries = JellyfinMediaEntity(
+            id = "s-partial",
+            title = "From",
+            type = "Series",
+            isPlayed = false,
+            totalItemCount = 40,
+            unplayedItemCount = 10
+        )
+
+        val watchedItem = watchedNoTotal.toOptimizedMediaItem("http://server:8096", "tok", MediaSource.JELLYFIN)
+        val emptyItem = emptySeries.toOptimizedMediaItem("http://server:8096", "tok", MediaSource.JELLYFIN)
+        val partialItem = partialSeries.toOptimizedMediaItem("http://server:8096", "tok", MediaSource.JELLYFIN)
+
+        assertTrue(watchedItem.isPlayed)
+        assertTrue(!emptyItem.isPlayed)
+        assertTrue(!partialItem.isPlayed)
+        assertEquals(30, partialItem.playedEpisodes)
+        assertEquals(40, partialItem.totalEpisodes)
+    }
 }

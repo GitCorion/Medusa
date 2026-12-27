@@ -321,6 +321,9 @@ interface JellyfinDao {
     @Query("SELECT id, isFavorite, favoritedAtMs FROM jellyfin_media WHERE isFavorite = 1 AND id IN (:ids)")
     suspend fun getKnownFavoriteStates(ids: Collection<String>): List<FavoriteStateRow>
 
+    @Query("SELECT id, totalItemCount, unplayedItemCount FROM jellyfin_media WHERE type = 'Series' AND (totalItemCount IS NOT NULL OR unplayedItemCount IS NOT NULL) AND id IN (:ids)")
+    suspend fun getKnownSeriesCounts(ids: Collection<String>): List<SeriesCountsRow>
+
     @Query("SELECT id FROM jellyfin_media WHERE isFavorite = 1")
     suspend fun getAllFavoriteIds(): List<String>
 
@@ -1024,6 +1027,13 @@ data class FavoriteStateRow(
     val favoritedAtMs: Long?
 )
 
+/** Proyección mínima para preservar los contadores de episodios de una serie ante DTOs parciales. */
+data class SeriesCountsRow(
+    val id: String,
+    val totalItemCount: Int?,
+    val unplayedItemCount: Int?
+)
+
 /**
  * Evita que un ítem que llega **sin** fechas (`lastPlayedTicks`, `dateCreatedMs`, `premiereDateMs`),
  * sin duración o sin estado de favorito del servidor borre los datos ya guardados en Room:
@@ -1078,6 +1088,16 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
         }
     }
 
+    val missingSeriesCounts = items.filter {
+        it.type.equals("Series", ignoreCase = true) && (it.totalItemCount == null || it.unplayedItemCount == null)
+    }
+    val knownSeriesCounts = HashMap<String, SeriesCountsRow>()
+    if (missingSeriesCounts.isNotEmpty()) {
+        missingSeriesCounts.map { it.id }.distinct().chunked(MAX_SQL_IDS_PER_QUERY).forEach { batch ->
+            getKnownSeriesCounts(batch).forEach { knownSeriesCounts[it.id] = it }
+        }
+    }
+
     return items.map { item ->
         var updated = item
         val saved = known[item.id]
@@ -1108,6 +1128,17 @@ internal suspend fun JellyfinDao.preserveKnownLastPlayedDates(
         val savedPremiere = knownPremiereDate[item.id]
         if ((item.premiereDateMs == null || item.premiereDateMs == 0L) && savedPremiere != null && savedPremiere != 0L) {
             updated = updated.copy(premiereDateMs = savedPremiere)
+        }
+        val savedCounts = knownSeriesCounts[item.id]
+        if (item.type.equals("Series", ignoreCase = true) && savedCounts != null) {
+            val resolvedTotal = item.totalItemCount ?: savedCounts.totalItemCount
+            val resolvedUnplayed = item.unplayedItemCount ?: savedCounts.unplayedItemCount
+            if (resolvedTotal != updated.totalItemCount || resolvedUnplayed != updated.unplayedItemCount) {
+                updated = updated.copy(
+                    totalItemCount = resolvedTotal,
+                    unplayedItemCount = resolvedUnplayed
+                )
+            }
         }
         updated
     }

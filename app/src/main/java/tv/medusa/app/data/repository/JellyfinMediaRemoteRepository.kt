@@ -1099,17 +1099,24 @@ class JellyfinMediaRemoteRepository(
                 .mapNotNull { it.seriesId?.takeIf { sId -> sId.isNotBlank() } }
                 .distinct()
             val directIds = directEntities.map { it.id }.toHashSet()
-            val resolvedSeries = episodeSeriesIds
+            val existingSeries = mutableListOf<JellyfinMediaEntity>()
+            val fetchedSeries = mutableListOf<JellyfinMediaEntity>()
+            episodeSeriesIds
                 .filter { it !in directIds }
-                .mapNotNull { sId ->
-                    jellyfinDao.getItemById(sId) ?: runCatching {
-                        val seriesDto = api.getItemDetail(authHeader = authHeader, userId = userId, itemId = sId)
-                        val entity = jellyfinDao.preserveKnownLastPlayedDate(seriesDto.toEntity())
-                        jellyfinDao.insertOrUpdate(entity)
-                        accessPolicy.addAllowedIdsIfSeeded(userId, listOf(entity.id))
-                        entity
-                    }.getOrNull()
+                .forEach { sId ->
+                    val localSeries = jellyfinDao.getItemById(sId)
+                    if (localSeries != null) {
+                        existingSeries.add(localSeries)
+                    } else {
+                        runCatching {
+                            api.getItemDetail(authHeader = authHeader, userId = userId, itemId = sId).toEntity()
+                        }.getOrNull()?.let { fetchedSeries.add(it) }
+                    }
                 }
+            val savedFetchedSeries = if (fetchedSeries.isNotEmpty()) {
+                persistWithAccess(userId, fetchedSeries.distinctBy { it.id })
+            } else emptyList()
+            val resolvedSeries = existingSeries + savedFetchedSeries
 
             (directEntities + resolvedSeries)
                 .filterNot { it.type.equals("Series", ignoreCase = true) && it.totalItemCount != null && it.totalItemCount <= 0 }
