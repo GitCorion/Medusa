@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000232,
-  "versionName": "2.9.19",
+  "versionCode": 1000233,
+  "versionName": "2.9.20",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "### Añadido\n\n- **Deep links locales validados `medusa://` (`MedusaDeepLink`, `AndroidManifest`, `MainActivity`, `MedusaScreen`, `SearchScreen`)**:\n  - `medusa://detail/<itemId>` abre la ficha de la película o serie.\n  - `medusa://discover?format=movies|series|all&tags=...&hideWatched=true|false` aplica filtros **AND** en **Descubrir** manteniendo visible el raíl de etiquetas (`MedusaTagMatrixEngine.resolveTag` con soporte de tildes y sinónimos ES/EN).\n  - `medusa://search?q=...` abre **Buscar** con la consulta precargada.\n  - `medusa://resume` reanuda el ítem más reciente en curso de la sesión local.\n  - Validación estricta (`itemId`, segmento único de ruta, máx. 6 etiquetas de 40 caracteres, `q` máx. 80 caracteres sin caracteres de control) ignorando cualquier parámetro ajeno (`token`, `serverUrl`, `userId`).\n- **Documentación**: guía portable [`docs/HOME-ASSISTANT.md`](docs/HOME-ASSISTANT.md) con validación por expresión regular y comillas seguras para `androidtv.adb_command`.",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.19/Medusa.apk",
-  "apkSha256": "6bdb964f28359ed496db6bbbaa107dfe3059d36fc34a2964fbcd0a4ef4f974b3",
+  "releaseNotes": "Medusa 2.9.20",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.20/Medusa.apk",
+  "apkSha256": "3571fd1bf77a2f6df06df0a40b6f7147296de2472be3284b3c21079922097466",
   "signatures": []
 }
