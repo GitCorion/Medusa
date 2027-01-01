@@ -1278,15 +1278,21 @@ class SettingsViewModel @Inject constructor(
 
                     authorized = true
                     val authedHeader = tv.medusa.app.data.repository.buildJellyfinAuthHeader(token = token)
+                    val me = try {
+                        api.getCurrentUser(authedHeader)
+                    } catch (e: Exception) {
+                        authorized = false
+                        authFailure = formatNetworkError(e, cleanUrl)
+                        break
+                    }
+
+                    val info = runCatching { api.getPublicInfo(authedHeader) }.getOrNull()
+                    val serverId = info?.effectiveId ?: ""
+                    val serverVersion = info?.effectiveVersion ?: ""
+
+                    // 1. Si es otro servidor/usuario, borrar catálogo y cachés antes
+                    // de guardar las credenciales nuevas.
                     try {
-                        val me = api.getCurrentUser(authedHeader)
-
-                        val info = runCatching { api.getPublicInfo(authedHeader) }.getOrNull()
-                        val serverId = info?.effectiveId ?: ""
-                        val serverVersion = info?.effectiveVersion ?: ""
-
-                        // 1. Si es otro servidor/usuario, borrar catálogo y cachés antes
-                        // de guardar las credenciales nuevas.
                         clearCatalogIfIdentityChanged(cleanUrl, me.effectiveId)
                         userPreferencesRepository.updateJellyfinConfig(
                             serverUrl = cleanUrl,
@@ -1296,7 +1302,17 @@ class SettingsViewModel @Inject constructor(
                             serverId = serverId,
                             serverVersion = serverVersion
                         )
+                    } catch (e: Exception) {
+                        _uiState.value = _uiState.value.copy(
+                            isWaitingJellyfinQuickConnect = false,
+                            jellyfinQuickConnectCode = null,
+                            jellyfinQrPayload = null,
+                            statusMessage = e.localizedMessage ?: e::class.java.simpleName
+                        )
+                        break
+                    }
 
+                    try {
                         // Registrar capacidades del dispositivo en Jellyfin
                         runCatching {
                             val caps = tv.medusa.app.data.remote.jellyfin.JellyfinDeviceProfileBuilder.createDefaultCapabilities(context)

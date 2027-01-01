@@ -1,5 +1,6 @@
 package tv.medusa.app.util
 
+import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -8,6 +9,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Cifrado de credenciales con AES/GCM usando una clave guardada en el Android Keystore
@@ -24,35 +26,59 @@ object CryptoUtils {
     private const val IV_SIZE_BYTES = 12
     private const val TAG_SIZE_BITS = 128
     private const val PREFIX = "enc:"
+    private const val FALLBACK_PREFIX = "loc:"
+    private const val FALLBACK_PREFS = "medusa_fallback_keystore"
+    private const val FALLBACK_KEY_PREF = "aes_key_b64"
+
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    private var fallbackKeyCache: SecretKey? = null
 
     // Caché en memoria para evitar pérdida de credenciales por fallos transitorios
     // del KeyStore durante suspensión o despertar de Android TV (deep sleep / HDMI switch).
     private val decryptedCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /**
+     * Inicializa el contexto de aplicación para habilitar el almacenamiento de respaldo
+     * cuando AndroidKeyStore no está disponible (p. ej., en entornos Samsung Tizen).
+     */
+    fun init(context: Context) {
+        if (appContext == null) {
+            appContext = context.applicationContext
+        }
+    }
+
+    /**
      * Cifra [plaintext]. Devuelve "" si está vacío.
      *
-     * Fail-closed: si el Keystore falla, se lanza en lugar de guardar la credencial en claro.
-     * Es preferible que la operación falle (y se informe) a dejar un token utilizable en
-     * `medusa_settings` sin que el usuario lo sepa.
+     * Usa AndroidKeyStore (`enc:`) como primera opción. Si el Keystore no está disponible
+     * (p. ej., Samsung Tizen), usa una clave AES-256-GCM local en almacenamiento privado (`loc:`).
      */
     fun encrypt(plaintext: String): String {
         if (plaintext.isBlank()) return ""
         return try {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-            val iv = cipher.iv
-            val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
-            val combined = ByteArray(iv.size + ciphertext.size)
-            System.arraycopy(iv, 0, combined, 0, iv.size)
-            System.arraycopy(ciphertext, 0, combined, iv.size, ciphertext.size)
-            val result = PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
-            decryptedCache[result] = plaintext
-            result
+            encryptWithKey(plaintext, getOrCreateKey(), PREFIX)
         } catch (e: Exception) {
-            android.util.Log.e("CryptoUtils", "Keystore no disponible; no se guarda la credencial en claro", e)
-            throw IllegalStateException("No se pudo cifrar la credencial con Keystore", e)
+            android.util.Log.w("CryptoUtils", "AndroidKeyStore no disponible; usando clave local de respaldo", e)
+            val fallbackKey = getOrCreateFallbackKey()
+                ?: throw IllegalStateException("No se pudo cifrar la credencial con Keystore ni con respaldo local", e)
+            encryptWithKey(plaintext, fallbackKey, FALLBACK_PREFIX)
         }
+    }
+
+    private fun encryptWithKey(plaintext: String, key: SecretKey, prefix: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val iv = cipher.iv
+        val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        val combined = ByteArray(iv.size + ciphertext.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(ciphertext, 0, combined, iv.size, ciphertext.size)
+        val result = prefix + Base64.encodeToString(combined, Base64.NO_WRAP)
+        decryptedCache[result] = plaintext
+        return result
     }
 
     /**
@@ -63,10 +89,21 @@ object CryptoUtils {
      */
     fun decryptStored(stored: String): String {
         if (stored.isBlank()) return ""
-        if (!stored.startsWith(PREFIX)) return stored
+        if (!stored.startsWith(PREFIX) && !stored.startsWith(FALLBACK_PREFIX)) return stored
 
         // 1. Comprobar caché en memoria primero
         decryptedCache[stored]?.let { return it }
+
+        if (stored.startsWith(FALLBACK_PREFIX)) {
+            val key = getExistingFallbackKey() ?: return ""
+            val decrypted = tryDecryptWithKey(stored, FALLBACK_PREFIX, key)
+            if (decrypted != null) {
+                decryptedCache[stored] = decrypted
+                return decrypted
+            }
+            android.util.Log.w("CryptoUtils", "No se pudo descifrar credencial con clave local de respaldo.")
+            return ""
+        }
 
         // 2. Intentar descifrado con Keystore
         val decrypted = tryDecrypt(stored)
@@ -93,22 +130,59 @@ object CryptoUtils {
     }
 
     private fun tryDecrypt(stored: String): String? {
+        // Fail-closed: si la clave no existe (p. ej. Keystore desincronizado tras un
+        // reinicio de TV), NO se genera una nueva. Generarla sobrescribiría la anterior y
+        // dejaría ilegibles todas las credenciales guardadas.
+        val key = getExistingKey() ?: run {
+            android.util.Log.w("CryptoUtils", "Clave del Keystore no disponible; se aborta el descifrado.")
+            return null
+        }
+        return tryDecryptWithKey(stored, PREFIX, key)
+    }
+
+    private fun tryDecryptWithKey(stored: String, prefix: String, key: SecretKey): String? {
         return try {
-            val combined = Base64.decode(stored.removePrefix(PREFIX), Base64.NO_WRAP)
+            val combined = Base64.decode(stored.removePrefix(prefix), Base64.NO_WRAP)
             if (combined.size <= IV_SIZE_BYTES) return null
             val iv = combined.copyOfRange(0, IV_SIZE_BYTES)
             val ciphertext = combined.copyOfRange(IV_SIZE_BYTES, combined.size)
-            // Fail-closed: si la clave no existe (p. ej. Keystore desincronizado tras un
-            // reinicio de TV), NO se genera una nueva. Generarla sobrescribiría la anterior y
-            // dejaría ilegibles todas las credenciales guardadas.
-            val key = getExistingKey() ?: run {
-                android.util.Log.w("CryptoUtils", "Clave del Keystore no disponible; se aborta el descifrado.")
-                return null
-            }
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_SIZE_BITS, iv))
             String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun getExistingFallbackKey(): SecretKey? {
+        fallbackKeyCache?.let { return it }
+        val ctx = appContext ?: return null
+        val b64 = ctx.getSharedPreferences(FALLBACK_PREFS, Context.MODE_PRIVATE)
+            .getString(FALLBACK_KEY_PREF, null) ?: return null
+        return try {
+            val bytes = Base64.decode(b64, Base64.NO_WRAP)
+            SecretKeySpec(bytes, "AES").also { fallbackKeyCache = it }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun getOrCreateFallbackKey(): SecretKey? {
+        getExistingFallbackKey()?.let { return it }
+        val ctx = appContext ?: return null
+        return try {
+            val generator = KeyGenerator.getInstance("AES")
+            generator.init(256)
+            val key = generator.generateKey()
+            val b64 = Base64.encodeToString(key.encoded, Base64.NO_WRAP)
+            ctx.getSharedPreferences(FALLBACK_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(FALLBACK_KEY_PREF, b64)
+                .apply()
+            fallbackKeyCache = key
+            key
+        } catch (e: Exception) {
+            android.util.Log.e("CryptoUtils", "No se pudo generar clave local de respaldo", e)
             null
         }
     }

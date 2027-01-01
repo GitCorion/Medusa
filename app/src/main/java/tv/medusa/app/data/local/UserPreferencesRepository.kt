@@ -356,6 +356,7 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
 
     suspend fun updateJellyfinServerUrl(serverUrl: String) {
         val cleanUrl = serverUrl.trimEnd('/')
+        CryptoUtils.init(appContext)
         appContext.dataStore.edit { prefs ->
             val previous = prefs[Keys.JELLYFIN_SERVER_URL] ?: ""
             // Solo se invalida el pin si ya había un host guardado y cambia. Si no había
@@ -391,6 +392,7 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
         serverVersion: String = ""
     ) {
         val cleanUrl = serverUrl.trimEnd('/')
+        CryptoUtils.init(appContext)
         appContext.dataStore.edit { prefs ->
             val previous = prefs[Keys.JELLYFIN_SERVER_URL] ?: ""
             // Solo se invalida el pin si ya había un host guardado y cambia. Si no había
@@ -689,6 +691,7 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
         watchRegion: String = ApiConfig.TMDB_WATCH_REGION
     ) {
         val cleanUrl = serverUrl.trimEnd('/')
+        CryptoUtils.init(appContext)
         appContext.dataStore.edit { prefs ->
             val previous = prefs[Keys.JELLYFIN_SERVER_URL] ?: ""
             // Solo se invalida el pin si ya había un host guardado y cambia. Si no había
