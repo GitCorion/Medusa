@@ -46,6 +46,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import tv.medusa.app.ui.theme.LocalAccentColor
+import tv.medusa.app.ui.theme.LocalIsAquaTheme
 import tv.medusa.app.ui.theme.LocalIsMonochromeTheme
 import tv.medusa.app.ui.theme.TvAccent
 import tv.medusa.app.ui.theme.TvColors
@@ -63,6 +64,7 @@ fun TvSettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val isAqua = LocalIsAquaTheme.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -73,7 +75,7 @@ fun TvSettingsGroupCard(
                 text = title,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TvColors.TextTertiary,
+                color = if (isAqua) Color(0xFF9AC5D8) else TvColors.TextTertiary,
                 letterSpacing = 0.2.sp,
                 modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
             )
@@ -82,8 +84,25 @@ fun TvSettingsGroupCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0x0CFFFFFF))
+                .clip(RoundedCornerShape(if (isAqua) 16.dp else 14.dp))
+                .background(
+                    if (isAqua) {
+                        Brush.verticalGradient(listOf(Color(0x5A0A283E), Color(0x46051624)))
+                    } else {
+                        Brush.verticalGradient(listOf(Color(0x0CFFFFFF), Color(0x0CFFFFFF)))
+                    }
+                )
+                .then(
+                    if (isAqua) {
+                        Modifier.border(
+                            0.85.dp,
+                            Brush.linearGradient(
+                                listOf(Color(0x488BFFFF), Color(0x1400D2FF), Color(0x208BFFFF))
+                            ),
+                            RoundedCornerShape(16.dp)
+                        )
+                    } else Modifier
+                )
                 .padding(horizontal = 14.dp, vertical = 6.dp)
         ) {
             content()
@@ -107,6 +126,7 @@ fun TvSettingSwitchRow(
     focusContent: Color,
     modifier: Modifier = Modifier
 ) {
+    val isAqua = LocalIsAquaTheme.current
     var isFocused by remember { mutableStateOf(false) }
 
     Surface(
@@ -116,14 +136,17 @@ fun TvSettingSwitchRow(
             .onFocusChanged { isFocused = it.isFocused }
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
+        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(if (isAqua) 12.dp else 10.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
-            focusedContainerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised
+            focusedContainerColor = if (isAqua) Color(0x4000A8CC) else tv.medusa.app.ui.theme.TvPalette.GlassRaised
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border.None,
-            focusedBorder = Border(border = BorderStroke(1.5.dp, focusColor))
+            focusedBorder = Border(
+                border = if (isAqua) BorderStroke(1.dp, Color(0x998BFFFF)) else BorderStroke(1.5.dp, focusColor),
+                shape = RoundedCornerShape(if (isAqua) 12.dp else 10.dp)
+            )
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f)
     ) {
@@ -203,6 +226,7 @@ fun TvSettingActionRow(
     focusContent: Color,
     modifier: Modifier = Modifier
 ) {
+    val isAqua = LocalIsAquaTheme.current
     if (onClick != null) {
         var isFocused by remember { mutableStateOf(false) }
 
@@ -213,14 +237,17 @@ fun TvSettingActionRow(
                 .onFocusChanged { isFocused = it.isFocused }
                 .fillMaxWidth()
                 .padding(vertical = 4.dp),
-            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
+            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(if (isAqua) 12.dp else 10.dp)),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
-                focusedContainerColor = tv.medusa.app.ui.theme.TvPalette.GlassRaised
+                focusedContainerColor = if (isAqua) Color(0x4000A8CC) else tv.medusa.app.ui.theme.TvPalette.GlassRaised
             ),
             border = ClickableSurfaceDefaults.border(
                 border = Border.None,
-                focusedBorder = Border(border = BorderStroke(1.5.dp, focusColor))
+                focusedBorder = Border(
+                    border = if (isAqua) BorderStroke(1.dp, Color(0x998BFFFF)) else BorderStroke(1.5.dp, focusColor),
+                    shape = RoundedCornerShape(if (isAqua) 12.dp else 10.dp)
+                )
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f)
         ) {
@@ -340,6 +367,7 @@ fun <T> TvSettingsSegmentedRow(
     modifier: Modifier = Modifier
 ) {
     val isMonochrome = LocalIsMonochromeTheme.current
+    val isAqua = LocalIsAquaTheme.current
 
     Column(
         modifier = modifier
@@ -357,25 +385,40 @@ fun <T> TvSettingsSegmentedRow(
             Text(
                 text = description,
                 fontSize = 12.sp,
-                color = tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool,
+                color = if (isAqua) Color(0xFF9AC5D8) else tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool,
                 lineHeight = 16.sp
             )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Contenedor bandeja
+        // Contenedor bandeja (pelagic glass ribbon in Aqua, classic flat track otherwise)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x0EFFFFFF))
-                .padding(3.dp),
+                .clip(RoundedCornerShape(if (isAqua) 50 else 10))
+                .background(
+                    if (isAqua) Brush.verticalGradient(listOf(Color(0x66062033), Color(0x66041422)))
+                    else Brush.verticalGradient(listOf(Color(0x0EFFFFFF), Color(0x0EFFFFFF)))
+                )
+                .then(
+                    if (isAqua) {
+                        Modifier.border(
+                            0.8.dp,
+                            Brush.linearGradient(
+                                listOf(Color(0x528BFFFF), Color(0x1400D2FF), Color(0x288BFFFF))
+                            ),
+                            RoundedCornerShape(50)
+                        )
+                    } else Modifier
+                )
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             options.forEach { (option, label) ->
                 val isSelected = option == selectedOption
                 var isFocused by remember { mutableStateOf(false) }
+                val segShape = RoundedCornerShape(if (isAqua) 50 else 8)
 
                 Surface(
                     onClick = { onOptionSelected(option) },
@@ -383,16 +426,37 @@ fun <T> TvSettingsSegmentedRow(
                         .handleTouchClick { onOptionSelected(option) }
                         .onFocusChanged { isFocused = it.isFocused }
                         .weight(1f),
-                    shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(8.dp)),
+                    shape = ClickableSurfaceDefaults.shape(shape = segShape),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isSelected) (if (isMonochrome) Color(0x30FFFFFF) else focusColor.copy(alpha = 0.20f)) else Color.Transparent,
-                        focusedContainerColor = focusColor,
-                        contentColor = if (isSelected) (if (isMonochrome) TextPrimary else focusColor) else tv.medusa.app.ui.theme.TvPalette.TextMuted,
-                        focusedContentColor = focusContent
+                        containerColor = when {
+                            isAqua && isSelected -> Color(0x5200B8DC)
+                            isSelected -> if (isMonochrome) Color(0x30FFFFFF) else focusColor.copy(alpha = 0.20f)
+                            else -> Color.Transparent
+                        },
+                        focusedContainerColor = if (isAqua) Color(0x9900B4D8) else focusColor,
+                        contentColor = when {
+                            isAqua && isSelected -> Color.White
+                            isAqua -> Color(0xFFCDEBF5)
+                            isSelected -> if (isMonochrome) TextPrimary else focusColor
+                            else -> tv.medusa.app.ui.theme.TvPalette.TextMuted
+                        },
+                        focusedContentColor = if (isAqua) Color.White else focusContent
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = Border.None,
-                        focusedBorder = Border.None
+                        border = if (isAqua && isSelected) {
+                            Border(
+                                BorderStroke(
+                                    0.9.dp,
+                                    Brush.linearGradient(
+                                        listOf(Color(0xB8E0FFFF), Color(0x2400D2FF), Color(0x488BFFFF))
+                                    )
+                                ),
+                                shape = segShape
+                            )
+                        } else Border.None,
+                        focusedBorder = if (isAqua) {
+                            Border(BorderStroke(1.1.dp, Color(0xE6FFFFFF)), shape = segShape)
+                        } else Border.None
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f)
                 ) {
@@ -407,7 +471,12 @@ fun <T> TvSettingsSegmentedRow(
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
-                                tint = if (isFocused) focusContent else (if (isMonochrome) TextPrimary else focusColor),
+                                tint = when {
+                                    isAqua -> Color.White
+                                    isFocused -> focusContent
+                                    isMonochrome -> TextPrimary
+                                    else -> focusColor
+                                },
                                 modifier = Modifier
                                     .size(14.dp)
                                     .padding(end = 4.dp)
@@ -417,7 +486,13 @@ fun <T> TvSettingsSegmentedRow(
                             text = label,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected || isFocused) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isFocused) focusContent else (if (isSelected) (if (isMonochrome) TextPrimary else focusColor) else tv.medusa.app.ui.theme.TvPalette.TextMuted),
+                            color = when {
+                                isAqua && (isFocused || isSelected) -> Color.White
+                                isAqua -> Color(0xFFCDEBF5)
+                                isFocused -> focusContent
+                                isSelected -> if (isMonochrome) TextPrimary else focusColor
+                                else -> tv.medusa.app.ui.theme.TvPalette.TextMuted
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

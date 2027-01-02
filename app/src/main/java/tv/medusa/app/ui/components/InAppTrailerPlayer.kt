@@ -11,6 +11,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -160,34 +161,34 @@ fun InAppTrailerPlayer(
                 }
             }
 
-            // Top Floating Close Button for TV remote
-            Button(
+            // Top Floating Close Button for TV remote (single declaration for all themes)
+            MedusaThemedButton(
                 onClick = onClose,
+                aquaHeight = 40.dp,
+                aquaPadding = PaddingValues(horizontal = 16.dp),
+                classicContainerColor = Color(0xD91E1E2C),
+                classicContentColor = TextPrimary,
+                classicFocusedContainerColor = Color(0xFFDC2626),
+                classicFocusedContentColor = TextPrimary,
+                classicShape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                classicPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(24.dp),
-                colors = ButtonDefaults.colors(
-                    containerColor = Color(0xD91E1E2C),
-                    contentColor = TextPrimary,
-                    focusedContainerColor = Color(0xFFDC2626),
-                    focusedContentColor = TextPrimary
+                    .padding(24.dp)
+            ) { tint, _, _ ->
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.common_close),
+                    tint = tint,
+                    modifier = Modifier.size(16.dp)
                 )
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.common_close),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.trailer_close_back),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = stringResource(R.string.trailer_close_back),
+                    color = tint,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
             }
         }
     }

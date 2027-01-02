@@ -71,47 +71,78 @@ fun TvBackButton(
 
     var isFocused by remember { mutableStateOf(false) }
 
-    Button(
-        onClick = onClick,
-        scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-        contentPadding = if (effectiveShowLabel) {
-            tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding
-        } else {
-            PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-        },
-        colors = ButtonDefaults.colors(
-            containerColor = tv.medusa.app.ui.theme.TvPalette.GlassIdle,
-            contentColor = tv.medusa.app.ui.theme.TvPalette.TextMuted,
-            focusedContainerColor = focusColor,
-            focusedContentColor = focusContent
-        ),
-        shape = ButtonDefaults.shape(tv.medusa.app.ui.theme.TvChipDefaults.Shape),
-        border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-        modifier = modifier
-            .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-            .onFocusChanged { isFocused = it.isFocused }
-            .handleTouchClick { onClick() }
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+    if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+        Button(
+            onClick = onClick,
+            scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
+            contentPadding = if (effectiveShowLabel) {
+                tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding
+            } else {
+                PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            },
+            colors = ButtonDefaults.colors(
+                containerColor = tv.medusa.app.ui.theme.TvPalette.GlassIdle,
+                contentColor = tv.medusa.app.ui.theme.TvPalette.TextMuted,
+                focusedContainerColor = focusColor,
+                focusedContentColor = focusContent
+            ),
+            shape = ButtonDefaults.shape(tv.medusa.app.ui.theme.TvChipDefaults.Shape),
+            border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
+            modifier = modifier
+                .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
+                .onFocusChanged { isFocused = it.isFocused }
+                .handleTouchClick { onClick() }
         ) {
-            if (showIcons) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.common_back),
-                    tint = if (isFocused) focusContent else tv.medusa.app.ui.theme.TvPalette.TextMuted,
-                    modifier = Modifier.size(15.dp)
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (showIcons) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.common_back),
+                        tint = if (isFocused) focusContent else tv.medusa.app.ui.theme.TvPalette.TextMuted,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                if (effectiveShowLabel) {
+                    if (showIcons) Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.common_back),
+                        color = if (isFocused) focusContent else TextPrimary,
+                        style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle
+                    )
+                }
             }
-            if (effectiveShowLabel) {
-                if (showIcons) Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.common_back),
-                    color = if (isFocused) focusContent else TextPrimary,
-                    style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle
-                )
-            }
+        }
+        return
+    }
+
+    LiquidLensSurface(
+        onClick = onClick,
+        activeColor = focusColor,
+        height = tv.medusa.app.ui.theme.TvChipDefaults.Height,
+        width = if (!effectiveShowLabel) 40.dp else null,
+        contentPadding = if (effectiveShowLabel) PaddingValues(horizontal = 14.dp) else PaddingValues(0.dp),
+        onFocusChange = { isFocused = it },
+        modifier = modifier.handleTouchClick { onClick() }
+    ) { tint, focused ->
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.common_back),
+            tint = tint,
+            modifier = Modifier.size(15.dp)
+        )
+        if (effectiveShowLabel) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.common_back),
+                color = tint,
+                style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
+                fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

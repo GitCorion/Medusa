@@ -28,6 +28,8 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.runtime.Composable
+import tv.medusa.app.ui.components.LiquidLensSurface
+import tv.medusa.app.ui.components.medusaWaterPanel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,62 +108,61 @@ fun CatalogSortButton(
         else -> tv.medusa.app.ui.theme.TvPalette.TextSoft
     }
 
-    Button(
-        onClick = {
-            shouldRefocusOnDismiss = true
-            showDialog = true
-        },
-        contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
-        scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-        colors = ButtonDefaults.colors(
-            containerColor = if (isCustomSort) {
-                if (isMonochrome) Color(0x30FFFFFF) else focusColor.copy(alpha = 0.22f)
-            } else tv.medusa.app.ui.theme.TvPalette.GlassIdle,
-            contentColor = contentColor,
-            focusedContainerColor = focusColor,
-            focusedContentColor = focusContent
-        ),
-        shape = ButtonDefaults.shape(tv.medusa.app.ui.theme.TvChipDefaults.Shape),
-        border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-        modifier = modifier
-            .focusRequester(effectiveFocusRequester)
-            .handleTouchClick {
-                shouldRefocusOnDismiss = true
-                showDialog = true
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
-    ) {
-        val showIcons = buttonStyleKey != BUTTON_STYLE_TEXT_ONLY
-        val showText = buttonStyleKey != BUTTON_STYLE_ICONS_ONLY
+    val showIcons = buttonStyleKey != BUTTON_STYLE_TEXT_ONLY
+    val showText = buttonStyleKey != BUTTON_STYLE_ICONS_ONLY
+    val effectiveShowIcons = if (!showIcons && !showText) true else showIcons
+    val iconOnly = effectiveShowIcons && !showText
+    val openSortDialog: () -> Unit = {
+        shouldRefocusOnDismiss = true
+        showDialog = true
+    }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (showIcons) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Sort,
-                    contentDescription = stringResource(R.string.sort_dialog_title),
-                    tint = contentColor,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-            if (showText) {
-                if (showIcons) Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(currentSort.shortLabelRes),
-                    color = contentColor,
-                    style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = contentColor.copy(alpha = if (isFocused) 1f else 0.75f),
-                    modifier = Modifier.size(14.dp)
-                )
-            }
+    tv.medusa.app.ui.components.MedusaThemedButton(
+        onClick = openSortDialog,
+        isActive = isCustomSort,
+        activeColor = focusColor,
+        aquaHeight = tv.medusa.app.ui.theme.TvChipDefaults.Height,
+        aquaWidth = if (iconOnly) 40.dp else null,
+        aquaPadding = if (iconOnly) PaddingValues(0.dp) else PaddingValues(horizontal = 14.dp),
+        classicContainerColor = if (isCustomSort) {
+            if (isMonochrome) Color(0x30FFFFFF) else focusColor.copy(alpha = 0.22f)
+        } else tv.medusa.app.ui.theme.TvPalette.GlassIdle,
+        classicContentColor = if (isCustomSort) (if (isMonochrome) TextPrimary else focusColor) else tv.medusa.app.ui.theme.TvPalette.TextSoft,
+        classicFocusedContainerColor = focusColor,
+        classicFocusedContentColor = focusContent,
+        classicShape = tv.medusa.app.ui.theme.TvChipDefaults.Shape,
+        classicPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
+        classicButtonBorder = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
+        classicHeight = tv.medusa.app.ui.theme.TvChipDefaults.Height,
+        focusRequester = effectiveFocusRequester,
+        onFocusChange = { isFocused = it },
+        modifier = modifier.handleTouchClick(onClick = openSortDialog)
+    ) { tint, focused, isAqua ->
+        if (if (isAqua) effectiveShowIcons else showIcons) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.Sort,
+                contentDescription = stringResource(R.string.sort_dialog_title),
+                tint = tint,
+                modifier = Modifier.size(if (isAqua) 15.dp else 14.dp)
+            )
+        }
+        if (showText) {
+            if (if (isAqua) effectiveShowIcons else showIcons) Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(currentSort.shortLabelRes),
+                color = tint,
+                style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
+                fontWeight = if (isAqua && (focused || isCustomSort)) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = tint.copy(alpha = if (focused) 1f else if (isAqua) 0.78f else 0.75f),
+                modifier = Modifier.size(14.dp)
+            )
         }
     }
 
@@ -227,7 +228,7 @@ fun CatalogSortDialog(
                     }
                     false
                 }
-                .background(Color(0xCC06080E))
+                .background(if (tv.medusa.app.ui.theme.LocalIsAquaTheme.current) Color(0xB8020A14) else Color(0xCC06080E))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -237,12 +238,7 @@ fun CatalogSortDialog(
             Box(
                 modifier = Modifier
                     .width(420.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(tv.medusa.app.ui.theme.AbyssVoid.copy(alpha = 0.95f))
-                    .border(
-                        border = BorderStroke(0.5.dp, tv.medusa.app.ui.theme.BorderSubtle),
-                        shape = RoundedCornerShape(18.dp)
-                    )
+                    .medusaWaterPanel(RoundedCornerShape(20.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -289,60 +285,46 @@ fun CatalogSortDialog(
                     ) {
                         options.forEach { option ->
                             val isSelected = option == currentSort
-                            var isItemFocused by remember { mutableStateOf(false) }
-
-                            val itemContentColor = when {
-                                isItemFocused -> focusContent
-                                isSelected -> if (isMonochrome) TextPrimary else focusColor
-                                else -> tv.medusa.app.ui.theme.TvPalette.TextSoft
+                            val itemContentColor = if (isSelected) (if (isMonochrome) TextPrimary else focusColor) else tv.medusa.app.ui.theme.TvPalette.TextSoft
+                            val onSelectOption: () -> Unit = {
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                                onSortSelected(option)
                             }
 
-                            Button(
-                                onClick = {
-                                    view.playSoundEffect(SoundEffectConstants.CLICK)
-                                    onSortSelected(option)
-                                },
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                                colors = ButtonDefaults.colors(
-                                    containerColor = if (isSelected) (if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassSelected else focusColor.copy(alpha = 0.18f)) else Color(0x10FFFFFF),
-                                    contentColor = itemContentColor,
-                                    focusedContainerColor = focusColor,
-                                    focusedContentColor = focusContent
-                                ),
-                                border = ButtonDefaults.border(
-                                    border = androidx.tv.material3.Border.None,
-                                    focusedBorder = androidx.tv.material3.Border.None
-                                ),
-                                shape = ButtonDefaults.shape(RoundedCornerShape(10.dp)),
+                            tv.medusa.app.ui.components.MedusaThemedButton(
+                                onClick = onSelectOption,
+                                isActive = isSelected,
+                                activeColor = if (isMonochrome) TextPrimary else focusColor,
+                                aquaShape = RoundedCornerShape(12.dp),
+                                aquaHeight = 42.dp,
+                                aquaPadding = PaddingValues(horizontal = 14.dp),
+                                aquaArrangement = Arrangement.SpaceBetween,
+                                classicContainerColor = if (isSelected) (if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassSelected else focusColor.copy(alpha = 0.18f)) else Color(0x10FFFFFF),
+                                classicContentColor = itemContentColor,
+                                classicFocusedContainerColor = focusColor,
+                                classicFocusedContentColor = focusContent,
+                                classicShape = RoundedCornerShape(10.dp),
+                                classicPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                classicFillMaxWidth = true,
+                                classicHorizontalArrangement = Arrangement.SpaceBetween,
+                                focusRequester = if (isSelected) selectedFocusRequester else null,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .onFocusChanged { isItemFocused = it.isFocused }
-                                    .handleTouchClick {
-                                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                                        onSortSelected(option)
-                                    }
-                                    .then(if (isSelected) Modifier.focusRequester(selectedFocusRequester) else Modifier)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = stringResource(option.labelRes),
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected || isItemFocused) FontWeight.Bold else FontWeight.Medium,
-                                        color = itemContentColor
+                                    .handleTouchClick(onClick = onSelectOption)
+                            ) { tint, focused, isAqua ->
+                                Text(
+                                    text = stringResource(option.labelRes),
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected || focused) FontWeight.Bold else FontWeight.Medium,
+                                    color = tint
+                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = if (isAqua && focused) Color.White else if (focused) focusContent else (if (isMonochrome) TextPrimary else focusColor),
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    if (isSelected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            tint = if (isItemFocused) focusContent else (if (isMonochrome) TextPrimary else focusColor),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
                                 }
                             }
                         }

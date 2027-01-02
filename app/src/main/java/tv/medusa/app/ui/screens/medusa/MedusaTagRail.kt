@@ -195,46 +195,77 @@ fun MedusaTagPill(
     accentColor: Color = CyanBioluminescent,
     onFocusChange: (Boolean) -> Unit = {}
 ) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(shape = TvChipDefaults.Shape),
-        scale = TvChipDefaults.scale(),
-        colors = TvChipDefaults.colors(
-            isSelected = tag.isSelected,
-            isMonochrome = isMonochrome,
-            focusColor = accentColor,
-            focusContent = tv.medusa.app.ui.theme.TvPalette.FocusInk
-        ),
-        border = TvChipDefaults.border(),
-        modifier = modifier
-            .onFocusChanged { onFocusChange(it.isFocused) }
-    ) {
-        Box(
-            modifier = Modifier
-                .height(TvChipDefaults.Height)
-                .padding(horizontal = TvChipDefaults.HorizontalPadding),
-            contentAlignment = Alignment.Center
+    if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(shape = TvChipDefaults.Shape),
+            scale = TvChipDefaults.scale(),
+            colors = TvChipDefaults.colors(
+                isSelected = tag.isSelected,
+                isMonochrome = isMonochrome,
+                focusColor = accentColor,
+                focusContent = tv.medusa.app.ui.theme.TvPalette.FocusInk
+            ),
+            border = TvChipDefaults.border(),
+            modifier = modifier.onFocusChanged { onFocusChange(it.isFocused) }
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+            Box(
+                modifier = Modifier
+                    .height(TvChipDefaults.Height)
+                    .padding(horizontal = TvChipDefaults.HorizontalPadding),
+                contentAlignment = Alignment.Center
             ) {
-                if (tag.isSelected) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(13.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (tag.isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = tag.label,
+                        style = TvChipDefaults.textStyle,
+                        fontWeight = if (tag.isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
                 }
-                Text(
-                    text = tag.label,
-                    style = TvChipDefaults.textStyle,
-                    fontWeight = if (tag.isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
+        return
+    }
+
+    tv.medusa.app.ui.components.LiquidLensSurface(
+        onClick = onClick,
+        isActive = tag.isSelected,
+        activeColor = accentColor,
+        height = TvChipDefaults.Height,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        onFocusChange = onFocusChange,
+        modifier = modifier
+    ) { tint, focused ->
+        if (tag.isSelected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Text(
+            text = tag.label,
+            color = tint,
+            style = TvChipDefaults.textStyle,
+            fontWeight = if (tag.isSelected || focused) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

@@ -149,51 +149,55 @@ fun BrandScreen(
 
         is BrandUiState.Success -> {
             val brand = current.brand
-            val gradientColors = if (isMonochrome) {
-                listOf(Color(0xFF141622), Color(0xFF07070B))
+            val isAquaBrand = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+            val gradientColors = if (isAquaBrand) {
+                if (isMonochrome) listOf(Color(0xFF0A2438), Color(0xFF020913))
+                else listOf(brand.gradientStart.copy(alpha = 0.70f), Color(0xFF020913))
             } else {
-                listOf(brand.gradientStart, Color(0xFF07070B))
+                if (isMonochrome) listOf(Color(0xFF141622), Color(0xFF07070B))
+                else listOf(brand.gradientStart, Color(0xFF07070B))
             }
 
             val focusedBackdrop = current.focusedItem?.backdropUrl
 
-            Box(
+            tv.medusa.app.ui.components.LiquidLensBackdropHost(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(colors = gradientColors))
-            ) {
-                // Global ambient backdrop crossfade
-                Crossfade(
-                    targetState = focusedBackdrop,
-                    animationSpec = tween(durationMillis = 400),
-                    label = "brandGlobalBackdrop"
-                ) { backdropUrl ->
-                    if (!backdropUrl.isNullOrBlank()) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            AsyncImage(
-                                model = backdropUrl,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .alpha(0.25f)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color(0xD007070B),
-                                                Color(0xE007070B),
-                                                Color(0xFF07070B)
-                                            )
+                    .background(Brush.verticalGradient(colors = gradientColors)),
+                backdrop = {
+                    // Global ambient backdrop crossfade
+                    Crossfade(
+                        targetState = focusedBackdrop,
+                        animationSpec = tween(durationMillis = 400),
+                        label = "brandGlobalBackdrop"
+                    ) { backdropUrl ->
+                        if (!backdropUrl.isNullOrBlank()) {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                AsyncImage(
+                                    model = backdropUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .alpha(if (isAquaBrand) 0.28f else 0.25f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            tv.medusa.app.ui.components.medusaHeroScrimBrush()
                                         )
-                                    )
-                            )
+                                )
+                            }
                         }
                     }
+                    tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                        intensity = 0.80f,
+                        showBubbles = true,
+                        showBaseGradient = false
+                    )
                 }
+            ) {
 
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Universal Persistent TV TopBar

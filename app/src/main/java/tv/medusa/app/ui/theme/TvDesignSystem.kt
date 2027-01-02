@@ -307,6 +307,10 @@ val LocalIsMonochromeTheme = compositionLocalOf {
     false
 }
 
+val LocalIsAquaTheme = compositionLocalOf {
+    false
+}
+
 val LocalAccentColor = compositionLocalOf {
     ACCENT_CYAN
 }

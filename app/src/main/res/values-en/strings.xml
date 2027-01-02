@@ -293,6 +293,7 @@
     <string name="settings_theme_neon">Medusa Cyan</string>
     <string name="settings_theme_amber">Cinema Amber</string>
     <string name="settings_theme_monochrome">Monochrome</string>
+    <string name="settings_theme_aqua">Aqua</string>
     <string name="settings_section_buttons">Buttons on cards</string>
     <string name="settings_btn_style_icons">Icons only</string>
     <string name="settings_btn_style_text">Text only</string>
@@ -355,7 +356,7 @@
     <string name="settings_subtitles_preview_sample">Winter is coming. — House Stark</string>
 
     <!-- 5. Interface & Display -->
-    <string name="settings_theme_desc">Choose between Medusa Cyan, Cinema Amber or high-contrast Monochrome for OLED displays.</string>
+    <string name="settings_theme_desc">Choose between Medusa Cyan, Cinema Amber, Monochrome or the immersive Aqua theme.</string>
     <string name="settings_buttons_desc">Choose button presentation style (Play, Trailer, Favorites, Watched) on media detail screens.</string>
     <string name="settings_perf_desc">Control background particles and effects. Choose Low for low-power HDMI sticks.</string>
 

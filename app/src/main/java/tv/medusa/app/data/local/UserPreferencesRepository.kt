@@ -55,6 +55,7 @@ const val PLATFORM_LOGO_MONOCHROME = "MONOCHROME"
 
 const val APP_THEME_ORIGINAL = "ORIGINAL"
 const val APP_THEME_MONOCHROME = "MONOCHROME"
+const val APP_THEME_AQUA = "AQUA"
 
 const val PERFORMANCE_MODE_AUTO = "AUTO"
 const val PERFORMANCE_MODE_HIGH = "HIGH"
@@ -98,6 +99,7 @@ data class UserPreferences(
     val accentColor: String = ACCENT_CYAN,
     val indicatorTheme: String = INDICATOR_THEME_COLOR,
     val platformLogoStyle: String = PLATFORM_LOGO_COLOR,
+    val appTheme: String = APP_THEME_ORIGINAL,
     val performanceMode: String = PERFORMANCE_MODE_AUTO,
     val jellyfinLastSync: String = "",
     val selectedPlatforms: Set<String> = emptySet(),
@@ -121,6 +123,9 @@ data class UserPreferences(
 ) {
     val isMonochrome: Boolean
         get() = indicatorTheme == INDICATOR_THEME_MONOCHROME || accentColor == ACCENT_WHITE
+
+    val isAqua: Boolean
+        get() = appTheme == APP_THEME_AQUA
 
     /** True si el proxy TMDB del servidor está activo y configurado para la sesión actual. */
     val hasServerTmdbProxy: Boolean
@@ -194,6 +199,7 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val INDICATOR_THEME = stringPreferencesKey("indicator_theme")
         val PLATFORM_LOGO_STYLE = stringPreferencesKey("platform_logo_style")
+        val APP_THEME = stringPreferencesKey("app_theme")
         val PERFORMANCE_MODE = stringPreferencesKey("performance_mode")
         val JELLYFIN_LAST_SYNC = stringPreferencesKey("jellyfin_last_sync")
         val JELLYFIN_SYNC_CHECKPOINT_VIEW_INDEX = intPreferencesKey("jellyfin_sync_checkpoint_view_index")
@@ -610,14 +616,31 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
 
     suspend fun setAppTheme(theme: String) {
         appContext.dataStore.edit { prefs ->
-            if (theme == APP_THEME_MONOCHROME) {
-                prefs[Keys.ACCENT_COLOR] = ACCENT_WHITE
-                prefs[Keys.INDICATOR_THEME] = INDICATOR_THEME_MONOCHROME
-                prefs[Keys.PLATFORM_LOGO_STYLE] = PLATFORM_LOGO_MONOCHROME
-            } else {
-                prefs[Keys.ACCENT_COLOR] = ACCENT_CYAN
-                prefs[Keys.INDICATOR_THEME] = INDICATOR_THEME_COLOR
-                prefs[Keys.PLATFORM_LOGO_STYLE] = PLATFORM_LOGO_COLOR
+            when (theme) {
+                APP_THEME_MONOCHROME -> {
+                    prefs[Keys.APP_THEME] = APP_THEME_MONOCHROME
+                    prefs[Keys.ACCENT_COLOR] = ACCENT_WHITE
+                    prefs[Keys.INDICATOR_THEME] = INDICATOR_THEME_MONOCHROME
+                    prefs[Keys.PLATFORM_LOGO_STYLE] = PLATFORM_LOGO_MONOCHROME
+                }
+                APP_THEME_AQUA -> {
+                    prefs[Keys.APP_THEME] = APP_THEME_AQUA
+                    prefs[Keys.ACCENT_COLOR] = ACCENT_CYAN
+                    prefs[Keys.INDICATOR_THEME] = INDICATOR_THEME_COLOR
+                    prefs[Keys.PLATFORM_LOGO_STYLE] = PLATFORM_LOGO_COLOR
+                }
+                ACCENT_AMBER -> {
+                    prefs[Keys.APP_THEME] = APP_THEME_ORIGINAL
+                    prefs[Keys.ACCENT_COLOR] = ACCENT_AMBER
+                    prefs[Keys.INDICATOR_THEME] = INDICATOR_THEME_COLOR
+                    prefs[Keys.PLATFORM_LOGO_STYLE] = PLATFORM_LOGO_COLOR
+                }
+                else -> {
+                    prefs[Keys.APP_THEME] = APP_THEME_ORIGINAL
+                    prefs[Keys.ACCENT_COLOR] = ACCENT_CYAN
+                    prefs[Keys.INDICATOR_THEME] = INDICATOR_THEME_COLOR
+                    prefs[Keys.PLATFORM_LOGO_STYLE] = PLATFORM_LOGO_COLOR
+                }
             }
         }
     }
@@ -823,6 +846,7 @@ class UserPreferencesRepository(context: Context) : ServerSyncPreferencesStore {
                 accentColor = this[Keys.ACCENT_COLOR] ?: ACCENT_CYAN,
                 indicatorTheme = this[Keys.INDICATOR_THEME] ?: INDICATOR_THEME_COLOR,
                 platformLogoStyle = this[Keys.PLATFORM_LOGO_STYLE] ?: PLATFORM_LOGO_COLOR,
+                appTheme = this[Keys.APP_THEME] ?: APP_THEME_ORIGINAL,
                 performanceMode = this[Keys.PERFORMANCE_MODE] ?: PERFORMANCE_MODE_AUTO,
                 jellyfinLastSync = this[Keys.JELLYFIN_LAST_SYNC] ?: "",
                 selectedPlatforms = (this[Keys.SELECTED_PLATFORMS] ?: "")

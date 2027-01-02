@@ -14,6 +14,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,24 +111,61 @@ fun GenreRow(
             )
         }
 
-        LazyRow(
-            state = rowListState,
-            contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.focusRestorer()
-        ) {
-            itemsIndexed(
-                items = genres,
-                key = { _, it -> it },
-                contentType = { _, _ -> "genre_chip" }
-            ) { index, genre ->
-                GenreChip(
-                    genreName = genre,
-                    onClick = { onSelectGenre(genre) },
-                    modifier = Modifier
-                        .onFocusChanged { if (it.isFocused) focusedIndex = index }
-                        .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
-                )
+        if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+            LazyRow(
+                state = rowListState,
+                contentPadding = PaddingValues(horizontal = TvSpacing.ScreenSafeHorizontal, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.focusRestorer()
+            ) {
+                itemsIndexed(
+                    items = genres,
+                    key = { _, it -> it },
+                    contentType = { _, _ -> "genre_chip" }
+                ) { index, genre ->
+                    GenreChip(
+                        genreName = genre,
+                        onClick = { onSelectGenre(genre) },
+                        modifier = Modifier
+                            .onFocusChanged { if (it.isFocused) focusedIndex = index }
+                            .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = TvSpacing.ScreenSafeHorizontal, vertical = 6.dp)
+            ) {
+                LiquidLensBar(
+                    contentPadding = PaddingValues(4.dp),
+                    horizontalSpacing = 3.dp
+                ) {
+                    genres.forEach { genre ->
+                        LiquidLensItem(
+                            key = genre,
+                            activeColor = focusColor,
+                            height = TvChipDefaults.Height,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier.handleTouchClick { onSelectGenre(genre) },
+                            onClick = { onSelectGenre(genre) }
+                        ) { tint, focused ->
+                            Text(
+                                text = genre,
+                                color = tint,
+                                style = TvChipDefaults.textStyle.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                                    letterSpacing = 0.2.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
             }
         }
     }

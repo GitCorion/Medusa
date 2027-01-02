@@ -174,82 +174,92 @@ fun CompactFocusedHeader(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Right Column: Quick Action Buttons
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = { onPlayClick(item) },
-                    contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
-                    scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-                    shape = ButtonDefaults.shape(tv.medusa.app.ui.theme.TvChipDefaults.Shape),
-                    border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-                    colors = ButtonDefaults.colors(
-                        containerColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassSelected else focusColor.copy(alpha = 0.20f),
-                        contentColor = if (isMonochrome) TextPrimary else Color(0xFFE0F2FE),
-                        focusedContainerColor = focusColor,
-                        focusedContentColor = focusContent
-                    ),
-                    modifier = Modifier.height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
+            // Single source of truth for compact header actions
+            val actions = listOf(
+                Triple("compact_play", Icons.Rounded.PlayArrow to stringResource(R.string.common_play), onPlayClick),
+                Triple("compact_details", Icons.Rounded.Info to stringResource(R.string.common_details), onDetailClick)
+            )
+            if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        if (showIcons) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = stringResource(R.string.common_play),
-                                modifier = Modifier
-                                    .size(15.dp)
-                                    .offset(x = if (!showText) 1.dp else 0.5.dp) // Compensación óptica del centro visual
-                            )
-                        }
-                        if (showText) {
-                            if (showIcons) Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.common_play),
-                                style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                    actions.forEachIndexed { idx, (_, iconLabel, callback) ->
+                        val (icon, label) = iconLabel
+                        Button(
+                            onClick = { callback(item) },
+                            contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
+                            scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
+                            shape = ButtonDefaults.shape(tv.medusa.app.ui.theme.TvChipDefaults.Shape),
+                            border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
+                            colors = ButtonDefaults.colors(
+                                containerColor = if (idx == 0) {
+                                    if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassSelected else focusColor.copy(alpha = 0.20f)
+                                } else {
+                                    if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassSubtle else focusColor.copy(alpha = 0.10f)
+                                },
+                                contentColor = if (idx == 0) {
+                                    if (isMonochrome) TextPrimary else Color(0xFFE0F2FE)
+                                } else {
+                                    if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.TextSoft else Color(0xFFBAE6FD)
+                                },
+                                focusedContainerColor = focusColor,
+                                focusedContentColor = focusContent
+                            ),
+                            modifier = Modifier.height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                if (showIcons) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        modifier = Modifier.size(15.dp).offset(x = if (idx == 0) (if (!showText) 1.dp else 0.5.dp) else 0.dp)
+                                    )
+                                }
+                                if (showText) {
+                                    if (showIcons) Spacer(modifier = Modifier.width(6.dp))
+                                    Text(text = label, style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle, maxLines = 1, softWrap = false)
+                                }
+                            }
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Button(
-                    onClick = { onDetailClick(item) },
-                    contentPadding = tv.medusa.app.ui.theme.TvChipDefaults.ContentPadding,
-                    scale = tv.medusa.app.ui.theme.TvChipDefaults.buttonScale(),
-                    shape = ButtonDefaults.shape(tv.medusa.app.ui.theme.TvChipDefaults.Shape),
-                    border = tv.medusa.app.ui.theme.TvChipDefaults.buttonBorder(),
-                    colors = ButtonDefaults.colors(
-                        containerColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassSubtle else focusColor.copy(alpha = 0.10f),
-                        contentColor = if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.TextSoft else Color(0xFFBAE6FD),
-                        focusedContainerColor = focusColor,
-                        focusedContentColor = focusContent
-                    ),
-                    modifier = Modifier.height(tv.medusa.app.ui.theme.TvChipDefaults.Height)
+            } else {
+                val effectiveIcons = if (!showIcons && !showText) true else showIcons
+                val iconOnly = effectiveIcons && !showText
+                LiquidLensBar(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+                    horizontalSpacing = 3.dp
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        if (showIcons) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = stringResource(R.string.common_details),
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        if (showText) {
-                            if (showIcons) Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.common_details),
-                                style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                    actions.forEachIndexed { idx, (key, iconLabel, callback) ->
+                        val (icon, label) = iconLabel
+                        LiquidLensItem(
+                            key = key,
+                            activeColor = focusColor,
+                            height = tv.medusa.app.ui.theme.TvChipDefaults.Height,
+                            width = if (iconOnly) 40.dp else null,
+                            contentPadding = if (iconOnly) androidx.compose.foundation.layout.PaddingValues(0.dp) else androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
+                            onClick = { callback(item) }
+                        ) { tint, focused ->
+                            if (effectiveIcons) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = tint,
+                                    modifier = Modifier.size(if (idx == 0) 16.dp else 15.dp)
+                                )
+                            }
+                            if (showText) {
+                                if (effectiveIcons) Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    color = tint,
+                                    style = tv.medusa.app.ui.theme.TvChipDefaults.textStyle,
+                                    fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }

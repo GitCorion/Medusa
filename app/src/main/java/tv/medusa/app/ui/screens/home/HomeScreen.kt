@@ -9,7 +9,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Calendar
 import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import tv.medusa.app.ui.components.JellyLoadingIndicator
+import tv.medusa.app.ui.components.LiquidLensBackdrop
+import tv.medusa.app.ui.components.LocalLiquidLensBackdrop
 import tv.medusa.app.ui.components.TvNavTab
 import tv.medusa.app.ui.components.TvTopBar
 import androidx.compose.foundation.Image
@@ -212,10 +219,13 @@ fun HomeScreen(
     val focusedItem by viewModel.focusedItem.collectAsStateWithLifecycle()
     val isBackdropEnabled by viewModel.isBackdropEnabled.collectAsStateWithLifecycle()
 
+    val topBarBackdropLayer = rememberGraphicsLayer()
+    val topBarBackdropState = remember(topBarBackdropLayer) { LiquidLensBackdrop(topBarBackdropLayer) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF06080D))
+            .background(tv.medusa.app.ui.components.medusaScreenBackgroundBrush())
     ) {
         // Global ambient backdrop crossfade (aislado en su propio composable)
         HomeGlobalBackdrop(
@@ -227,6 +237,13 @@ fun HomeScreen(
         )
 
         val rowScrollStates = remember { mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>() }
+
+        // Subtle living underwater rays & rising bioluminescent micro-bubbles
+        tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+            intensity = 0.85f,
+            showBubbles = true,
+            showBaseGradient = false
+        )
 
         when (val state = uiState) {
             is HomeUiState.Loading -> {
@@ -252,12 +269,10 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_jelly_symbol),
+                        tv.medusa.app.ui.components.MedusaJellySymbol(
+                            size = 68.dp,
                             contentDescription = null,
-                            modifier = Modifier
-                                .size(64.dp)
-                                .alpha(0.85f)
+                            modifier = Modifier.alpha(0.90f)
                         )
                         Spacer(modifier = Modifier.height(18.dp))
                         Text(
@@ -293,12 +308,10 @@ fun HomeScreen(
             is HomeUiState.EmptyLibrary -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_jelly_symbol),
+                        tv.medusa.app.ui.components.MedusaJellySymbol(
+                            size = 68.dp,
                             contentDescription = null,
-                            modifier = Modifier
-                                .size(64.dp)
-                                .alpha(0.85f)
+                            modifier = Modifier.alpha(0.90f)
                         )
                         Spacer(modifier = Modifier.height(18.dp))
                         Text(
@@ -333,12 +346,10 @@ fun HomeScreen(
             is HomeUiState.Error -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_jelly_symbol),
+                        tv.medusa.app.ui.components.MedusaJellySymbol(
+                            size = 68.dp,
                             contentDescription = null,
-                            modifier = Modifier
-                                .size(64.dp)
-                                .alpha(0.55f)
+                            modifier = Modifier.alpha(0.60f)
                         )
                         Spacer(modifier = Modifier.height(18.dp))
                         Text(
@@ -372,11 +383,23 @@ fun HomeScreen(
             }
 
             is HomeUiState.Success -> {
+                val isAquaHome = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .dpadVerticalFastScroll(listState)
+                        .then(
+                            if (isAquaHome) {
+                                Modifier
+                                    .onGloballyPositioned { topBarBackdropState.rootOffset = it.positionInRoot() }
+                                    .drawWithContent {
+                                        topBarBackdropLayer.record { this@drawWithContent.drawContent() }
+                                        topBarBackdropState.hasContent = true
+                                        drawLayer(topBarBackdropLayer)
+                                    }
+                            } else Modifier
+                        )
                 ) {
                     item(key = "home_hero_banner", contentType = "hero_banner") {
                         @OptIn(ExperimentalFoundationApi::class)
@@ -508,15 +531,7 @@ fun HomeScreen(
         }
 
         // Universal Persistent TV TopBar flotando directamente sobre el HeroBanner (se oculta al hacer scroll)
-        val topBarGradient = remember {
-            Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xD906080D),
-                    Color(0x6006080D),
-                    Color.Transparent
-                )
-            )
-        }
+        val topBarGradient = tv.medusa.app.ui.components.medusaTopBarScrimBrush()
 
         val isTopBarVisible by remember(listState) {
             derivedStateOf {
@@ -537,7 +552,8 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .background(topBarGradient)
             ) {
-                TvTopBar(
+                androidx.compose.runtime.CompositionLocalProvider(LocalLiquidLensBackdrop provides topBarBackdropState) {
+                    TvTopBar(
                     selectedTab = TvNavTab.HOME,
                     onNavigateHome = {
                         coroutineScope.launch {
@@ -579,6 +595,7 @@ fun HomeScreen(
                         }
                     }
                 )
+                }
             }
         }
 
@@ -643,16 +660,7 @@ private fun HomeGlobalBackdrop(
         imageUrl = ambientPosterUrl,
         fallbackColor = Color(0xFF07070B)
     )
-
-    val backdropBrush = remember {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xD007070B),
-                Color(0xE007070B),
-                Color(0xFF07070B)
-            )
-        )
-    }
+    val backdropBrush = tv.medusa.app.ui.components.medusaHeroScrimBrush()
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (!focusedBackdrop.isNullOrBlank()) {

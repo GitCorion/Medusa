@@ -65,6 +65,7 @@ import tv.medusa.app.R
 import tv.medusa.app.domain.model.MediaItem
 import tv.medusa.app.ui.components.FormatFilterBar
 import tv.medusa.app.ui.components.JellyLoadingIndicator
+import tv.medusa.app.ui.components.LiquidLensBackdropHost
 import tv.medusa.app.ui.components.MediaCard
 import tv.medusa.app.ui.components.MediaRow
 import tv.medusa.app.ui.components.TvBackButton
@@ -145,34 +146,48 @@ fun SeasonalScreen(
                     .getOrDefault(Color(0xFFEA580C))
             }
 
-            Box(modifier = Modifier.fillMaxSize().background(Color(0xFF090A0F))) {
-                Image(
-                    painter = painterResource(id = event.backdropResId),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth().height(420.dp),
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(420.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0x99090A0F), Color(0xFF090A0F))
+            val isAquaSeasonal = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+            val seasonalBase = if (isAquaSeasonal) Color(0xFF031220) else Color(0xFF090A0F)
+            val seasonalDeep = if (isAquaSeasonal) Color(0xFF020913) else Color(0xFF090A0F)
+            LiquidLensBackdropHost(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (isAquaSeasonal) tv.medusa.app.ui.components.MedusaWaterPalette.oceanBackgroundBrush else Brush.verticalGradient(listOf(Color(0xFF090A0F), Color(0xFF090A0F)))),
+                backdrop = {
+                    Image(
+                        painter = painterResource(id = event.backdropResId),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxWidth().height(420.dp),
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(420.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, seasonalBase.copy(alpha = 0.58f), seasonalDeep)
+                                )
                             )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(420.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xDD090A0F), Color(0x88090A0F), Color.Transparent)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(420.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(seasonalBase.copy(alpha = 0.86f), seasonalBase.copy(alpha = 0.52f), Color.Transparent)
+                                )
                             )
-                        )
-                )
+                    )
+                    tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                        intensity = 0.72f,
+                        showBubbles = true,
+                        showBaseGradient = false
+                    )
+                }
+            ) {
 
                 Column(modifier = Modifier.fillMaxSize()) {
                     TvTopBar(

@@ -78,200 +78,202 @@ fun FormatFilterBar(
     val showIcons = buttonStyleKey != BUTTON_STYLE_TEXT_ONLY
     val showText = buttonStyleKey != BUTTON_STYLE_ICONS_ONLY
 
-    Row(
-        modifier = modifier.padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    // Single source of truth for format filter chips.
+    // Add, remove, or reorder a filter ONCE here and all 4 themes stay in sync.
+    val specs = buildList {
         if (onToggleHideWatched != null) {
-            val hideWatchedLabel = stringResource(R.string.filter_hide_watched)
-            Surface(
-                onClick = { onToggleHideWatched() },
-                shape = ClickableSurfaceDefaults.shape(shape = TvChipDefaults.Shape),
-                scale = TvChipDefaults.scale(),
-                colors = TvChipDefaults.colors(
+            add(
+                FormatFilterSpec(
+                    key = "hide_watched",
+                    label = stringResource(R.string.filter_hide_watched),
+                    icon = if (hideWatched) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                     isSelected = hideWatched,
-                    isMonochrome = isMonochrome,
-                    focusColor = focusColor,
-                    focusContent = focusContent
-                ),
-                border = TvChipDefaults.border(),
-                modifier = Modifier
-                    .then(
-                        if (firstFilterFocusRequester != null) {
-                            Modifier.focusRequester(firstFilterFocusRequester)
-                        } else Modifier
-                    )
-                    .then(
-                        if (upFocusRequester != null) {
-                            Modifier.focusProperties { up = upFocusRequester }
-                        } else Modifier
-                    )
-                    .handleTouchClick { onToggleHideWatched() }
-                    .semantics {
-                        role = Role.Switch
-                        toggleableState = ToggleableState(hideWatched)
-                    }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .height(TvChipDefaults.Height)
-                        .padding(horizontal = if (!showText) 12.dp else TvChipDefaults.HorizontalPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        if (showIcons) {
-                            val icon = if (hideWatched) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = hideWatchedLabel,
-                                modifier = Modifier.size(TvChipDefaults.IconSize)
-                            )
-                        }
-
-                        if (showText) {
-                            if (showIcons) Spacer(modifier = Modifier.width(TvChipDefaults.IconSpacing))
-                            Text(
-                                text = hideWatchedLabel,
-                                style = TvChipDefaults.textStyle,
-                                fontWeight = if (hideWatched) FontWeight.Bold else FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            }
+                    isFirst = firstFilterFocusRequester != null,
+                    isSwitch = true,
+                    onClick = onToggleHideWatched
+                )
+            )
         }
-
         MediaFormatFilter.entries.forEach { format ->
-            val isSelected = !isPeopleSelected && selected == format
-            val formatLabel = when (format) {
-                MediaFormatFilter.ALL -> stringResource(R.string.format_all)
-                MediaFormatFilter.MOVIES -> stringResource(R.string.format_movies)
-                MediaFormatFilter.SERIES -> stringResource(R.string.format_series)
-            }
-            Surface(
-                onClick = { onSelect(format) },
-                shape = ClickableSurfaceDefaults.shape(shape = TvChipDefaults.Shape),
-                scale = TvChipDefaults.scale(),
-                colors = TvChipDefaults.colors(
-                    isSelected = isSelected,
-                    isMonochrome = isMonochrome,
-                    focusColor = focusColor,
-                    focusContent = focusContent
-                ),
-                border = TvChipDefaults.border(),
-                modifier = Modifier
-                    .then(
-                        if (firstFilterFocusRequester != null &&
-                            onToggleHideWatched == null &&
-                            format == MediaFormatFilter.ALL
-                        ) {
-                            Modifier.focusRequester(firstFilterFocusRequester)
-                        } else Modifier
-                    )
-                    .then(
-                        if (upFocusRequester != null) {
-                            Modifier.focusProperties { up = upFocusRequester }
-                        } else Modifier
-                    )
-                    .handleTouchClick { onSelect(format) }
-                    .semantics {
-                        role = Role.Tab
-                        this.selected = isSelected
-                    }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .height(TvChipDefaults.Height)
-                        .padding(horizontal = if (!showText) 12.dp else TvChipDefaults.HorizontalPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        if (showIcons) {
-                            val icon = when (format) {
-                                MediaFormatFilter.ALL -> Icons.Rounded.Apps
-                                MediaFormatFilter.MOVIES -> Icons.Rounded.Movie
-                                MediaFormatFilter.SERIES -> Icons.Rounded.Tv
-                            }
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = formatLabel,
-                                modifier = Modifier.size(TvChipDefaults.IconSize)
-                            )
-                        }
-
-                        if (showText) {
-                            if (showIcons) Spacer(modifier = Modifier.width(TvChipDefaults.IconSpacing))
-                            Text(
-                                text = formatLabel,
-                                style = TvChipDefaults.textStyle,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            }
+            add(
+                FormatFilterSpec(
+                    key = format,
+                    label = when (format) {
+                        MediaFormatFilter.ALL -> stringResource(R.string.format_all)
+                        MediaFormatFilter.MOVIES -> stringResource(R.string.format_movies)
+                        MediaFormatFilter.SERIES -> stringResource(R.string.format_series)
+                    },
+                    icon = when (format) {
+                        MediaFormatFilter.ALL -> Icons.Rounded.Apps
+                        MediaFormatFilter.MOVIES -> Icons.Rounded.Movie
+                        MediaFormatFilter.SERIES -> Icons.Rounded.Tv
+                    },
+                    isSelected = !isPeopleSelected && selected == format,
+                    isFirst = firstFilterFocusRequester != null && onToggleHideWatched == null && format == MediaFormatFilter.ALL,
+                    isSwitch = false,
+                    onClick = { onSelect(format) }
+                )
+            )
         }
-
         if (onSelectPeople != null) {
-            val peopleLabel = stringResource(R.string.format_people)
-            Surface(
-                onClick = { onSelectPeople() },
-                shape = ClickableSurfaceDefaults.shape(shape = TvChipDefaults.Shape),
-                scale = TvChipDefaults.scale(),
-                colors = TvChipDefaults.colors(
+            add(
+                FormatFilterSpec(
+                    key = "people",
+                    label = stringResource(R.string.format_people),
+                    icon = Icons.Rounded.Person,
                     isSelected = isPeopleSelected,
-                    isMonochrome = isMonochrome,
-                    focusColor = focusColor,
-                    focusContent = focusContent
-                ),
-                border = TvChipDefaults.border(),
-                modifier = Modifier
-                    .then(
-                        if (upFocusRequester != null) {
-                            Modifier.focusProperties { up = upFocusRequester }
-                        } else Modifier
-                    )
-                    .handleTouchClick { onSelectPeople() }
-                    .semantics {
-                        role = Role.Tab
-                        this.selected = isPeopleSelected
-                    }
-            ) {
-                Box(
+                    isFirst = false,
+                    isSwitch = false,
+                    onClick = onSelectPeople
+                )
+            )
+        }
+    }
+
+    if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+        // Exact classic row from deb439b
+        Row(
+            modifier = modifier.padding(contentPadding),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            specs.forEach { spec ->
+                Surface(
+                    onClick = spec.onClick,
+                    shape = ClickableSurfaceDefaults.shape(shape = TvChipDefaults.Shape),
+                    scale = TvChipDefaults.scale(),
+                    colors = TvChipDefaults.colors(
+                        isSelected = spec.isSelected,
+                        isMonochrome = isMonochrome,
+                        focusColor = focusColor,
+                        focusContent = focusContent
+                    ),
+                    border = TvChipDefaults.border(),
                     modifier = Modifier
-                        .height(TvChipDefaults.Height)
-                        .padding(horizontal = if (!showText) 12.dp else TvChipDefaults.HorizontalPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        if (showIcons) {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = peopleLabel,
-                                modifier = Modifier.size(TvChipDefaults.IconSize)
-                            )
+                        .then(if (spec.isFirst && firstFilterFocusRequester != null) Modifier.focusRequester(firstFilterFocusRequester) else Modifier)
+                        .then(if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester } else Modifier)
+                        .handleTouchClick { spec.onClick() }
+                        .semantics {
+                            if (spec.isSwitch) {
+                                role = Role.Switch
+                                toggleableState = ToggleableState(spec.isSelected)
+                            } else {
+                                role = Role.Tab
+                                this.selected = spec.isSelected
+                            }
                         }
-                        if (showText) {
-                            if (showIcons) Spacer(modifier = Modifier.width(TvChipDefaults.IconSpacing))
-                            Text(
-                                text = peopleLabel,
-                                style = TvChipDefaults.textStyle,
-                                fontWeight = if (isPeopleSelected) FontWeight.Bold else FontWeight.SemiBold
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(TvChipDefaults.Height)
+                            .padding(horizontal = if (!showText) 12.dp else TvChipDefaults.HorizontalPadding),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            FormatFilterItemContent(
+                                spec = spec,
+                                showIcons = showIcons,
+                                showText = showText,
+                                isFocused = false,
+                                tint = null
                             )
                         }
                     }
                 }
             }
         }
+        return
+    }
+
+    val effectiveShowIcons = if (!showIcons && !showText) true else showIcons
+    val iconOnly = effectiveShowIcons && !showText
+
+    Box(modifier = modifier.padding(contentPadding)) {
+        LiquidLensBar(
+            contentPadding = PaddingValues(4.dp),
+            horizontalSpacing = 3.dp,
+            lensFollowsActive = true
+        ) {
+            specs.forEach { spec ->
+                LiquidLensItem(
+                    key = spec.key,
+                    isActive = spec.isSelected,
+                    activeColor = focusColor,
+                    height = TvChipDefaults.Height,
+                    width = if (iconOnly) 40.dp else null,
+                    contentPadding = if (iconOnly) PaddingValues(0.dp) else PaddingValues(horizontal = TvChipDefaults.HorizontalPadding),
+                    modifier = Modifier
+                        .then(if (spec.isFirst && firstFilterFocusRequester != null) Modifier.focusRequester(firstFilterFocusRequester) else Modifier)
+                        .then(if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester } else Modifier)
+                        .handleTouchClick { spec.onClick() }
+                        .semantics {
+                            if (spec.isSwitch) {
+                                role = Role.Switch
+                                toggleableState = ToggleableState(spec.isSelected)
+                            } else {
+                                role = Role.Tab
+                                this.selected = spec.isSelected
+                            }
+                        },
+                    onClick = spec.onClick
+                ) { tint, focused ->
+                    FormatFilterItemContent(
+                        spec = spec,
+                        showIcons = effectiveShowIcons,
+                        showText = showText,
+                        isFocused = focused,
+                        tint = tint
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class FormatFilterSpec(
+    val key: Any,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val isSelected: Boolean,
+    val isFirst: Boolean,
+    val isSwitch: Boolean,
+    val onClick: () -> Unit
+)
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun FormatFilterItemContent(
+    spec: FormatFilterSpec,
+    showIcons: Boolean,
+    showText: Boolean,
+    isFocused: Boolean,
+    tint: Color?
+) {
+    if (showIcons) {
+        if (tint != null) {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = spec.label,
+                tint = tint,
+                modifier = Modifier.size(TvChipDefaults.IconSize)
+            )
+        } else {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = spec.label,
+                modifier = Modifier.size(TvChipDefaults.IconSize)
+            )
+        }
+    }
+    if (showText) {
+        if (showIcons) Spacer(modifier = Modifier.width(TvChipDefaults.IconSpacing))
+        Text(
+            text = spec.label,
+            color = tint ?: Color.Unspecified,
+            style = TvChipDefaults.textStyle,
+            fontWeight = if (spec.isSelected || isFocused) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

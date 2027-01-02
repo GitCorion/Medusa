@@ -137,14 +137,17 @@ fun GenreScreen(
         }
 
         is GenreUiState.Success -> {
-            Box(
+            tv.medusa.app.ui.components.LiquidLensBackdropHost(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xFF111224), Color(0xFF07070B))
-                        )
+                    .background(tv.medusa.app.ui.components.medusaScreenBackgroundBrush()),
+                backdrop = {
+                    tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                        intensity = 0.95f,
+                        showBubbles = true,
+                        showBaseGradient = true
                     )
+                }
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Universal Persistent TV TopBar

@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -143,18 +144,14 @@ fun TvTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Sección izquierda: Logo Medusa
+        // Sección izquierda: Logo Medusa (cristal-agua adaptativo al tema activo)
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val headerLogo = if (isMonochrome) {
-                R.drawable.ic_medusa_header_mono
-            } else {
-                R.drawable.ic_medusa_header
-            }
-            Image(
-                painter = painterResource(id = headerLogo),
+            MedusaHeaderLogo(
                 contentDescription = stringResource(R.string.app_name),
+                isMonochrome = isMonochrome,
+                accentColorKey = accentColorKey,
                 modifier = Modifier.height(52.dp)
             )
         }
@@ -241,257 +238,229 @@ fun TvTopBar(
             }
         }
 
-        // Sección derecha: Pestañas de navegación en Lens Carriage Dock
-        var isDockFocused by remember { mutableStateOf(false) }
-        val dockBgColor by animateColorAsState(
-            // Un velo translúcido al 6 % desaparecía sobre arte claro (damasco, cielos, pósters
-            // blancos). El dock se mantiene translúcido pero garantiza contraste a 3 m.
-            targetValue = if (isDockFocused) Color(0xA60A0F1D) else Color(0x8C0A0F1D),
-            animationSpec = tween(300),
-            label = "dockBg"
+        // Single source of truth for top-bar navigation tabs.
+        // Add, remove, or reorder a tab ONCE here and all 4 themes stay in sync.
+        val tabs = listOf(
+            TopBarTabSpec(
+                tab = TvNavTab.HOME,
+                label = stringResource(R.string.nav_home),
+                icon = Icons.Rounded.Home,
+                onClick = onNavigateHome,
+                focusRequester = homeFocusRequester
+            ),
+            TopBarTabSpec(
+                tab = TvNavTab.MEDUSA,
+                label = stringResource(R.string.nav_discover),
+                icon = Icons.Rounded.Explore,
+                onClick = onOpenMedusa,
+                focusRequester = medusaFocusRequester,
+                onDownKey = onDownFromMedusa
+            ),
+            TopBarTabSpec(
+                tab = TvNavTab.FAVORITES,
+                label = stringResource(R.string.nav_favorites),
+                icon = Icons.Rounded.Favorite,
+                onClick = onOpenFavorites,
+                focusRequester = favoritesFocusRequester
+            ),
+            TopBarTabSpec(
+                tab = TvNavTab.SEARCH,
+                label = stringResource(R.string.nav_search),
+                icon = Icons.Rounded.Search,
+                onClick = onOpenSearch,
+                focusRequester = searchFocusRequester
+            ),
+            TopBarTabSpec(
+                tab = TvNavTab.SETTINGS,
+                label = stringResource(R.string.nav_settings),
+                icon = Icons.Rounded.Tune,
+                onClick = onOpenSettings,
+                focusRequester = settingsFocusRequester,
+                showUpdateBadge = hasAvailableUpdate
+            )
         )
 
-        Box(
-            modifier = Modifier
-                .onFocusChanged { isDockFocused = it.hasFocus }
-                .background(dockBgColor, RoundedCornerShape(22.dp))
-                .padding(horizontal = 4.dp, vertical = 3.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+        if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+            // Exact classic Lens Carriage Dock from deb439b + focusRestorer() from origin/main
+            var isDockFocused by remember { mutableStateOf(false) }
+            val dockBgColor by animateColorAsState(
+                targetValue = if (isDockFocused) Color(0xA60A0F1D) else Color(0x8C0A0F1D),
+                animationSpec = tween(300),
+                label = "dockBg"
+            )
+            Box(
                 modifier = Modifier
-                    .wrapContentWidth()
-                    .focusRestorer()
-            ) {
-            // 1. Botón Inicio
-            val isHomeActive = selectedTab == TvNavTab.HOME
-            Button(
-                onClick = onNavigateHome,
-                scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                modifier = Modifier
-                    .then(if (homeFocusRequester != null) Modifier.focusRequester(homeFocusRequester) else Modifier)
-                    .then(navDownModifier)
-                    .handleTouchClick { onNavigateHome() },
-                colors = topBarButtonColors(isHomeActive, isMonochrome, focusColor, focusContent, isDockFocused),
-                shape = ButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
-                border = topBarButtonBorder(isHomeActive, isMonochrome, focusColor, isDockFocused)
+                    .onFocusChanged { isDockFocused = it.hasFocus }
+                    .background(dockBgColor, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 4.dp, vertical = 3.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .wrapContentWidth()
+                        .focusRestorer()
                 ) {
-                    if (showTopIcons) {
-                        Icon(
-                            imageVector = Icons.Rounded.Home,
-                            contentDescription = stringResource(R.string.nav_home),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    if (showTopText) {
-                        if (showTopIcons) Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.nav_home),
-                            fontWeight = if (isHomeActive) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            lineHeight = 14.sp,
-                            fontFamily = DmSansFamily,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            // 2. Botón Descubrir
-            val isDiscoverActive = selectedTab == TvNavTab.MEDUSA
-            var isDiscoverFocused by remember { mutableStateOf(false) }
-            Button(
-                onClick = onOpenMedusa,
-                scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                modifier = Modifier
-                    .then(if (medusaFocusRequester != null) Modifier.focusRequester(medusaFocusRequester) else Modifier)
-                    .then(navDownModifier)
-                    .handleTouchClick { onOpenMedusa() }
-                    .onFocusChanged { isDiscoverFocused = it.isFocused }
-                    .onKeyEvent { keyEvent ->
-                        if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.DirectionDown) {
-                            if (onDownFromMedusa != null) {
-                                onDownFromMedusa()
-                                true
-                            } else false
-                        } else false
-                    },
-                colors = topBarButtonColors(isDiscoverActive, isMonochrome, focusColor, focusContent, isDockFocused),
-                shape = ButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
-                border = topBarButtonBorder(isDiscoverActive, isMonochrome, focusColor, isDockFocused)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    if (showTopIcons) {
-                        Icon(
-                            imageVector = Icons.Rounded.Explore,
-                            contentDescription = stringResource(R.string.nav_discover),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    if (showTopText) {
-                        if (showTopIcons) Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.nav_discover),
-                            fontWeight = if (isDiscoverActive) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            lineHeight = 14.sp,
-                            fontFamily = DmSansFamily,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            // 3. Botón Favoritos
-            val isFavoritesActive = selectedTab == TvNavTab.FAVORITES
-            Button(
-                onClick = onOpenFavorites,
-                scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                modifier = Modifier
-                    .then(if (favoritesFocusRequester != null) Modifier.focusRequester(favoritesFocusRequester) else Modifier)
-                    .then(navDownModifier)
-                    .handleTouchClick { onOpenFavorites() },
-                colors = topBarButtonColors(isFavoritesActive, isMonochrome, focusColor, focusContent, isDockFocused),
-                shape = ButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
-                border = topBarButtonBorder(isFavoritesActive, isMonochrome, focusColor, isDockFocused)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    if (showTopIcons) {
-                        Icon(
-                            imageVector = Icons.Rounded.Favorite,
-                            contentDescription = stringResource(R.string.nav_favorites),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    if (showTopText) {
-                        if (showTopIcons) Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.nav_favorites),
-                            fontWeight = if (isFavoritesActive) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            lineHeight = 14.sp,
-                            fontFamily = DmSansFamily,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            // 4. Botón Buscar
-            val isSearchActive = selectedTab == TvNavTab.SEARCH
-            Button(
-                onClick = onOpenSearch,
-                scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                modifier = Modifier
-                    .then(if (searchFocusRequester != null) Modifier.focusRequester(searchFocusRequester) else Modifier)
-                    .then(navDownModifier)
-                    .handleTouchClick { onOpenSearch() },
-                colors = topBarButtonColors(isSearchActive, isMonochrome, focusColor, focusContent, isDockFocused),
-                shape = ButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
-                border = topBarButtonBorder(isSearchActive, isMonochrome, focusColor, isDockFocused)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    if (showTopIcons) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = stringResource(R.string.nav_search),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    if (showTopText) {
-                        if (showTopIcons) Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.nav_search),
-                            fontWeight = if (isSearchActive) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            lineHeight = 14.sp,
-                            fontFamily = DmSansFamily,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            // 5. Botón Ajustes
-            val isSettingsActive = selectedTab == TvNavTab.SETTINGS
-            Button(
-                onClick = onOpenSettings,
-                scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                modifier = Modifier
-                    .then(if (settingsFocusRequester != null) Modifier.focusRequester(settingsFocusRequester) else Modifier)
-                    .then(navDownModifier)
-                    .handleTouchClick { onOpenSettings() },
-                colors = topBarButtonColors(isSettingsActive, isMonochrome, focusColor, focusContent, isDockFocused),
-                shape = ButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
-                border = topBarButtonBorder(isSettingsActive, isMonochrome, focusColor, isDockFocused)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    if (showTopIcons) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = stringResource(R.string.nav_settings),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    if (showTopText) {
-                        if (showTopIcons) Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.nav_settings),
-                            fontWeight = if (isSettingsActive) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            lineHeight = 14.sp,
-                            fontFamily = DmSansFamily,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        if (hasAvailableUpdate) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowCircleUp,
-                                contentDescription = stringResource(R.string.update_badge_content_description),
-                                tint = AmberCinema,
-                                modifier = Modifier.size(14.dp)
-                            )
+                    tabs.forEach { spec ->
+                        val isActive = selectedTab == spec.tab
+                        Button(
+                            onClick = spec.onClick,
+                            scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+                            modifier = Modifier
+                                .then(if (spec.focusRequester != null) Modifier.focusRequester(spec.focusRequester) else Modifier)
+                                .then(navDownModifier)
+                                .handleTouchClick { spec.onClick() }
+                                .then(
+                                    if (spec.onDownKey != null) {
+                                        Modifier.onKeyEvent { keyEvent ->
+                                            if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.DirectionDown) {
+                                                spec.onDownKey.invoke()
+                                                true
+                                            } else false
+                                        }
+                                    } else Modifier
+                                ),
+                            colors = topBarButtonColors(isActive, isMonochrome, focusColor, focusContent, isDockFocused),
+                            shape = ButtonDefaults.shape(shape = RoundedCornerShape(18.dp)),
+                            border = topBarButtonBorder(isActive, isMonochrome, focusColor, isDockFocused)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                TopBarTabContent(
+                                    spec = spec,
+                                    isActive = isActive,
+                                    isFocused = false,
+                                    showIcons = showTopIcons,
+                                    showText = showTopText,
+                                    tint = null
+                                )
+                            }
                         }
-                    } else if (hasAvailableUpdate) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowCircleUp,
-                            contentDescription = stringResource(R.string.update_badge_content_description),
-                            tint = AmberCinema,
-                            modifier = Modifier.size(14.dp)
+                    }
+                }
+            }
+        } else {
+            val iconOnly = showTopIcons && !showTopText
+            LiquidLensBar(
+                contentPadding = PaddingValues(4.dp),
+                horizontalSpacing = 3.dp,
+                lensFollowsActive = true
+            ) {
+                tabs.forEach { spec ->
+                    val isActive = selectedTab == spec.tab
+                    val hasBadge = spec.showUpdateBadge
+                    val itemWidth = if (iconOnly && !hasBadge) 42.dp else null
+                    val itemPadding = if (iconOnly) {
+                        PaddingValues(horizontal = if (hasBadge) 10.dp else 0.dp)
+                    } else {
+                        PaddingValues(horizontal = 15.dp)
+                    }
+                    LiquidLensItem(
+                        key = spec.tab,
+                        isActive = isActive,
+                        activeColor = focusColor,
+                        height = 40.dp,
+                        width = itemWidth,
+                        contentPadding = itemPadding,
+                        modifier = Modifier
+                            .then(if (spec.focusRequester != null) Modifier.focusRequester(spec.focusRequester) else Modifier)
+                            .then(navDownModifier)
+                            .handleTouchClick { spec.onClick() }
+                            .then(
+                                if (spec.onDownKey != null) {
+                                    Modifier.onKeyEvent { keyEvent ->
+                                        if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.DirectionDown) {
+                                            spec.onDownKey.invoke()
+                                            true
+                                        } else false
+                                    }
+                                } else Modifier
+                            ),
+                        onClick = spec.onClick
+                    ) { tint, focused ->
+                        TopBarTabContent(
+                            spec = spec,
+                            isActive = isActive,
+                            isFocused = focused,
+                            showIcons = showTopIcons,
+                            showText = showTopText,
+                            tint = tint
                         )
                     }
                 }
             }
         }
+    }
+}
+
+private data class TopBarTabSpec(
+    val tab: TvNavTab,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val onClick: () -> Unit,
+    val focusRequester: FocusRequester? = null,
+    val onDownKey: (() -> Unit)? = null,
+    val showUpdateBadge: Boolean = false
+)
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TopBarTabContent(
+    spec: TopBarTabSpec,
+    isActive: Boolean,
+    isFocused: Boolean,
+    showIcons: Boolean,
+    showText: Boolean,
+    tint: Color?
+) {
+    if (showIcons) {
+        if (tint != null) {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = spec.label,
+                tint = tint,
+                modifier = Modifier.size(18.dp)
+            )
+        } else {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = spec.label,
+                modifier = Modifier.size(18.dp)
+            )
         }
+    }
+    if (showText) {
+        if (showIcons) Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = spec.label,
+            color = tint ?: Color.Unspecified,
+            fontWeight = if (isActive || isFocused) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 12.sp,
+            lineHeight = 14.sp,
+            fontFamily = DmSansFamily,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            maxLines = 1,
+            softWrap = false
+        )
+        if (spec.showUpdateBadge) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Rounded.ArrowCircleUp,
+                contentDescription = stringResource(R.string.update_badge_content_description),
+                tint = AmberCinema,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    } else if (spec.showUpdateBadge) {
+        Spacer(modifier = Modifier.width(4.dp))
+        Icon(
+            imageVector = Icons.Rounded.ArrowCircleUp,
+            contentDescription = stringResource(R.string.update_badge_content_description),
+            tint = AmberCinema,
+            modifier = Modifier.size(14.dp)
+        )
     }
 }
 

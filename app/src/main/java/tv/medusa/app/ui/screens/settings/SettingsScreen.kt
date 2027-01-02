@@ -13,6 +13,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,6 +110,7 @@ import tv.medusa.app.ui.util.handleTouchClick
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import tv.medusa.app.R
+import tv.medusa.app.data.local.APP_THEME_AQUA
 import tv.medusa.app.data.local.APP_THEME_MONOCHROME
 import tv.medusa.app.data.local.ACCENT_AMBER
 import tv.medusa.app.data.local.ACCENT_CYAN
@@ -167,10 +169,18 @@ fun SettingsScreen(
         }
     }
 
-    Box(
+    val isAqua = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+    tv.medusa.app.ui.components.LiquidLensBackdropHost(
         modifier = Modifier
             .fillMaxSize()
-            .background(TvColors.Background)
+            .background(if (isAqua) tv.medusa.app.ui.components.MedusaWaterPalette.oceanBackgroundBrush else Brush.verticalGradient(listOf(TvColors.Background, TvColors.Background))),
+        backdrop = {
+            tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                intensity = 0.92f,
+                showBubbles = true,
+                showBaseGradient = true
+            )
+        }
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             TvTopBar(
@@ -199,8 +209,25 @@ fun SettingsScreen(
                     modifier = Modifier
                         .width(236.dp)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0x06FFFFFF))
+                        .clip(RoundedCornerShape(if (isAqua) 16.dp else 14.dp))
+                        .background(
+                            if (isAqua) {
+                                Brush.verticalGradient(listOf(Color(0x660B2940), Color(0x52061826)))
+                            } else {
+                                Brush.verticalGradient(listOf(Color(0x06FFFFFF), Color(0x06FFFFFF)))
+                            }
+                        )
+                        .then(
+                            if (isAqua) {
+                                Modifier.border(
+                                    0.85.dp,
+                                    Brush.linearGradient(
+                                        listOf(Color(0x488BFFFF), Color(0x1400D2FF), Color(0x248BFFFF))
+                                    ),
+                                    RoundedCornerShape(16.dp)
+                                )
+                            } else Modifier
+                        )
                         .verticalScroll(rememberScrollState())
                         .focusRestorer()
                         .padding(6.dp)
@@ -481,66 +508,71 @@ private fun JellyfinCategory(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(vertical = 4.dp)
             ) {
-            Button(
+            tv.medusa.app.ui.components.MedusaThemedButton(
                 onClick = { viewModel.forceSyncCatalog() },
-                modifier = Modifier.handleTouchClick(enabled = !uiState.isSyncingCatalog) { viewModel.forceSyncCatalog() },
-                colors = ButtonDefaults.colors(
-                    containerColor = tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
-                    contentColor = TextPrimary,
-                    focusedContainerColor = focusColor,
-                    focusedContentColor = focusContent
-                ),
-                enabled = !uiState.isSyncingCatalog
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (uiState.isSyncingCatalog) {
-                        CircularProgressIndicator(
-                            color = TextPrimary,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.settings_btn_syncing), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    } else {
-                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.settings_btn_sync_library), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                enabled = !uiState.isSyncingCatalog,
+                activeColor = focusColor,
+                aquaHeight = 40.dp,
+                aquaPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                classicContainerColor = tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
+                classicContentColor = TextPrimary,
+                classicFocusedContainerColor = focusColor,
+                classicFocusedContentColor = focusContent,
+                classicShape = RoundedCornerShape(50),
+                classicPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                modifier = Modifier.handleTouchClick(enabled = !uiState.isSyncingCatalog) { viewModel.forceSyncCatalog() }
+            ) { tint, _, _ ->
+                if (uiState.isSyncingCatalog) {
+                    CircularProgressIndicator(
+                        color = tint,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.settings_btn_syncing), color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                } else {
+                    Icon(Icons.Rounded.Sync, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.settings_btn_sync_library), color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
-            Button(
+            tv.medusa.app.ui.components.MedusaThemedButton(
                 onClick = { viewModel.testServerConnection() },
-                modifier = Modifier.handleTouchClick { viewModel.testServerConnection() },
-                colors = ButtonDefaults.colors(
-                    containerColor = tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
-                    contentColor = TextPrimary,
-                    focusedContainerColor = focusColor,
-                    focusedContentColor = focusContent
-                )
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_btn_check_connection), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
+                activeColor = focusColor,
+                aquaHeight = 40.dp,
+                aquaPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                classicContainerColor = tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
+                classicContentColor = TextPrimary,
+                classicFocusedContainerColor = focusColor,
+                classicFocusedContentColor = focusContent,
+                classicShape = RoundedCornerShape(50),
+                classicPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                modifier = Modifier.handleTouchClick { viewModel.testServerConnection() }
+            ) { tint, _, _ ->
+                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.settings_btn_check_connection), color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
 
-            Button(
+            tv.medusa.app.ui.components.MedusaThemedButton(
                 onClick = { showLogoutConfirm = true },
-                modifier = Modifier.handleTouchClick { showLogoutConfirm = true },
-                colors = ButtonDefaults.colors(
-                    containerColor = tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
-                    contentColor = Color(0xFFEF4444),
-                    focusedContainerColor = Color(0xFFEF4444),
-                    focusedContentColor = TextPrimary
-                )
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_btn_logout), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
+                isActive = true,
+                activeColor = Color(0xFFFF6B6B),
+                aquaHeight = 40.dp,
+                aquaPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                classicContainerColor = tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
+                classicContentColor = Color(0xFFEF4444),
+                classicFocusedContainerColor = Color(0xFFEF4444),
+                classicFocusedContentColor = TextPrimary,
+                classicShape = RoundedCornerShape(50),
+                classicPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                modifier = Modifier.handleTouchClick { showLogoutConfirm = true }
+            ) { tint, focused, isAqua ->
+                val ink = if (isAqua && focused) Color.White else if (isAqua) Color(0xFFF87171) else tint
+                Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = ink, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.settings_btn_logout), color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -1349,9 +1381,11 @@ private fun AppearanceCategory(
             options = listOf(
                 ACCENT_CYAN to stringResource(R.string.settings_theme_neon),
                 ACCENT_AMBER to stringResource(R.string.settings_theme_amber),
-                APP_THEME_MONOCHROME to stringResource(R.string.settings_theme_monochrome)
+                APP_THEME_MONOCHROME to stringResource(R.string.settings_theme_monochrome),
+                APP_THEME_AQUA to stringResource(R.string.settings_theme_aqua)
             ),
             selectedOption = when {
+                uiState.isAqua -> APP_THEME_AQUA
                 uiState.isMonochrome -> APP_THEME_MONOCHROME
                 uiState.accentColor == ACCENT_AMBER -> ACCENT_AMBER
                 else -> ACCENT_CYAN
@@ -1697,7 +1731,9 @@ private fun TvSettingsNavRailItem(
     modifier: Modifier = Modifier,
     upRequester: androidx.compose.ui.focus.FocusRequester? = null
 ) {
+    val isAqua = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
     var isFocused by remember { mutableStateOf(false) }
+    val itemShape = RoundedCornerShape(if (isAqua) 50 else 10)
 
     Surface(
         onClick = onClick,
@@ -1711,21 +1747,43 @@ private fun TvSettingsNavRailItem(
             .onFocusChanged { isFocused = it.isFocused }
             .fillMaxWidth()
             .padding(vertical = 2.dp),
-        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
+        shape = ClickableSurfaceDefaults.shape(shape = itemShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isSelected) tv.medusa.app.ui.theme.TvPalette.GlassIdle else Color.Transparent,
-            focusedContainerColor = focusColor,
-            contentColor = if (isSelected) focusColor else tv.medusa.app.ui.theme.TvPalette.TextMuted,
-            focusedContentColor = focusContent
+            containerColor = when {
+                isAqua && isSelected -> Color(0x3D00B8DC)
+                isSelected -> tv.medusa.app.ui.theme.TvPalette.GlassIdle
+                else -> Color.Transparent
+            },
+            focusedContainerColor = if (isAqua) Color(0x8C00B4D8) else focusColor,
+            contentColor = when {
+                isAqua && isSelected -> Color.White
+                isAqua -> Color(0xFFCDEBF5)
+                isSelected -> focusColor
+                else -> tv.medusa.app.ui.theme.TvPalette.TextMuted
+            },
+            focusedContentColor = if (isAqua) Color.White else focusContent
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(
+            border = if (isAqua && isSelected) {
+                Border(
+                    border = BorderStroke(
+                        0.9.dp,
+                        Brush.linearGradient(
+                            listOf(Color(0xB8E0FFFF), Color(0x2000D2FF), Color(0x408BFFFF))
+                        )
+                    ),
+                    shape = itemShape
+                )
+            } else Border(
                 border = BorderStroke(
                     0.5.dp,
                     if (isSelected) tv.medusa.app.ui.theme.TvPalette.GlassSelected else Color.Transparent
-                )
+                ),
+                shape = itemShape
             ),
-            focusedBorder = Border.None
+            focusedBorder = if (isAqua) {
+                Border(border = BorderStroke(1.1.dp, Color(0xE6FFFFFF)), shape = itemShape)
+            } else Border.None
         ),
         scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f)
     ) {
@@ -1738,7 +1796,13 @@ private fun TvSettingsNavRailItem(
             Icon(
                 imageVector = icon,
                 contentDescription = title,
-                tint = if (isFocused) focusContent else (if (isSelected) focusColor else tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool),
+                tint = when {
+                    isAqua && (isFocused || isSelected) -> Color.White
+                    isAqua -> Color(0xFFA2CEE0)
+                    isFocused -> focusContent
+                    isSelected -> focusColor
+                    else -> tv.medusa.app.ui.theme.TvPalette.TextSecondaryCool
+                },
                 modifier = Modifier.size(18.dp)
             )
 
@@ -1746,7 +1810,13 @@ private fun TvSettingsNavRailItem(
 
             Text(
                 text = title,
-                color = if (isFocused) focusContent else (if (isSelected) focusColor else tv.medusa.app.ui.theme.TvPalette.TextMuted),
+                color = when {
+                    isAqua && (isFocused || isSelected) -> Color.White
+                    isAqua -> Color(0xFFCDEBF5)
+                    isFocused -> focusContent
+                    isSelected -> focusColor
+                    else -> tv.medusa.app.ui.theme.TvPalette.TextMuted
+                },
                 fontWeight = if (isSelected || isFocused) FontWeight.SemiBold else FontWeight.Normal,
                 fontSize = 14.sp,
                 maxLines = 1,
@@ -1767,6 +1837,7 @@ private fun TvSettingRow(
     modifier: Modifier = Modifier
 ) {
     val isMonochrome = LocalIsMonochromeTheme.current
+    val isAqua = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
     val accentKey = LocalAccentColor.current
     val focusColor = if (isMonochrome) TextPrimary else TvAccent.getColor(accentKey)
 
@@ -1777,14 +1848,17 @@ private fun TvSettingRow(
                 .handleTouchClick { onClick() }
                 .fillMaxWidth()
                 .padding(vertical = 2.dp),
-            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
+            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(if (isAqua) 12.dp else 10.dp)),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color(0x0CFFFFFF),
-                focusedContainerColor = tv.medusa.app.ui.theme.TvPalette.GlassSelected
+                containerColor = if (isAqua) Color(0x280B2C42) else Color(0x0CFFFFFF),
+                focusedContainerColor = if (isAqua) Color(0x4000A8CC) else tv.medusa.app.ui.theme.TvPalette.GlassSelected
             ),
             border = ClickableSurfaceDefaults.border(
                 border = Border.None,
-                focusedBorder = Border(border = BorderStroke(1.5.dp, focusColor))
+                focusedBorder = Border(
+                    border = if (isAqua) BorderStroke(1.dp, Color(0x998BFFFF)) else BorderStroke(1.5.dp, focusColor),
+                    shape = RoundedCornerShape(if (isAqua) 12.dp else 10.dp)
+                )
             ),
             scale = ClickableSurfaceDefaults.scale(scale = 1.0f, focusedScale = 1.0f)
         ) {

@@ -8,7 +8,9 @@ import java.net.UnknownHostException
 import tv.medusa.app.data.local.ACCENT_AMBER
 import tv.medusa.app.data.local.ACCENT_CYAN
 import tv.medusa.app.data.local.ACCENT_WHITE
+import tv.medusa.app.data.local.APP_THEME_AQUA
 import tv.medusa.app.data.local.APP_THEME_MONOCHROME
+import tv.medusa.app.data.local.APP_THEME_ORIGINAL
 import tv.medusa.app.data.local.AUDIO_PASSTHROUGH_OFF
 import tv.medusa.app.data.local.INDICATOR_THEME_COLOR
 import tv.medusa.app.data.local.INDICATOR_THEME_MONOCHROME
@@ -123,6 +125,7 @@ data class SettingsUiState(
     val accentColor: String = ACCENT_CYAN,
     val indicatorTheme: String = INDICATOR_THEME_COLOR,
     val platformLogoStyle: String = PLATFORM_LOGO_COLOR,
+    val appTheme: String = APP_THEME_ORIGINAL,
     val performanceMode: String = PERFORMANCE_MODE_AUTO,
     val isLoading: Boolean = false,
     val statusMessage: String? = null,
@@ -185,6 +188,9 @@ data class SettingsUiState(
 ) {
     val isMonochrome: Boolean
         get() = indicatorTheme == INDICATOR_THEME_MONOCHROME || accentColor == ACCENT_WHITE
+
+    val isAqua: Boolean
+        get() = appTheme == APP_THEME_AQUA
 }
 
 @HiltViewModel
@@ -279,6 +285,7 @@ class SettingsViewModel @Inject constructor(
                 accentColor = prefs.accentColor,
                 indicatorTheme = prefs.indicatorTheme,
                 platformLogoStyle = prefs.platformLogoStyle,
+                appTheme = prefs.appTheme,
                 performanceMode = prefs.performanceMode,
                 selectedPlatforms = prefs.selectedPlatforms,
                 hiddenTraktLists = prefs.hiddenTraktLists,
@@ -575,8 +582,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.setAppTheme(theme)
             val isMono = theme == APP_THEME_MONOCHROME
-            // Respetar el acento elegido (Cian / Ámbar Cine) al volver de Monocromático,
-            // en lugar de forzar siempre Cian. Monocromático sigue bloqueando a Blanco.
+            val nextAppTheme = when (theme) {
+                APP_THEME_AQUA -> APP_THEME_AQUA
+                APP_THEME_MONOCHROME -> APP_THEME_MONOCHROME
+                else -> APP_THEME_ORIGINAL
+            }
             val nextAccent = when {
                 isMono -> ACCENT_WHITE
                 theme == ACCENT_AMBER -> ACCENT_AMBER
@@ -585,7 +595,8 @@ class SettingsViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(
                 accentColor = nextAccent,
                 indicatorTheme = if (isMono) INDICATOR_THEME_MONOCHROME else INDICATOR_THEME_COLOR,
-                platformLogoStyle = if (isMono) PLATFORM_LOGO_MONOCHROME else PLATFORM_LOGO_COLOR
+                platformLogoStyle = if (isMono) PLATFORM_LOGO_MONOCHROME else PLATFORM_LOGO_COLOR,
+                appTheme = nextAppTheme
             )
         }
     }

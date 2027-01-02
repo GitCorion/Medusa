@@ -99,51 +99,157 @@ fun MasterFilmTrigger(
         effectiveShowIcon to effectiveShowText
     }
 
-    val cornerRadius = 10.dp
-    val shape = RoundedCornerShape(cornerRadius)
+    if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+        val cornerRadius = 10.dp
+        val shape = RoundedCornerShape(cornerRadius)
+        Box(modifier = modifier) {
+            Button(
+                onClick = onClick,
+                contentPadding = PaddingValues(0.dp),
+                scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+                colors = ButtonDefaults.colors(
+                    containerColor = if (isActive) focusColor.copy(alpha = 0.22f) else tv.medusa.app.ui.theme.AbyssSurface,
+                    contentColor = if (isActive) focusColor else TextPrimary,
+                    focusedContainerColor = focusColor,
+                    focusedContentColor = focusContentColor
+                ),
+                shape = ButtonDefaults.shape(shape = shape),
+                border = ButtonDefaults.border(
+                    border = androidx.tv.material3.Border.None,
+                    focusedBorder = androidx.tv.material3.Border.None
+                ),
+                modifier = Modifier
+                    .height(if (compact) 42.dp else 46.dp)
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .handleTouchClick { onClick() }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .height(IntrinsicSize.Min),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(
+                                horizontal = when {
+                                    !finalShowText -> 14.dp
+                                    compact -> 14.dp
+                                    else -> 18.dp
+                                }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (finalShowIcon) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = if (!finalShowText) label else null,
+                                modifier = Modifier
+                                    .size(if (compact) 17.dp else 19.dp)
+                                    .offset(x = if (icon == Icons.Rounded.PlayArrow && finalShowText) 1.dp else 0.dp)
+                            )
+                        }
+                        if (finalShowText) {
+                            if (finalShowIcon) {
+                                Spacer(modifier = Modifier.width(if (compact) 6.dp else 8.dp))
+                            }
+                            Text(
+                                text = label,
+                                style = CinematicTypography.TriggerButton,
+                                fontSize = if (compact) 12.sp else 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                color = when {
+                                    isFocused -> focusContentColor
+                                    isActive -> focusColor
+                                    else -> TextPrimary
+                                }
+                            )
+                        }
+                    }
 
-    Box(
-        modifier = modifier
-    ) {
-        Button(
-            onClick = onClick,
-            contentPadding = PaddingValues(0.dp),
-            scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-            colors = ButtonDefaults.colors(
-                // En reposo, neutro como el resto de acciones; el acento queda para activo o foco.
-                containerColor = if (isActive) focusColor.copy(alpha = 0.22f) else tv.medusa.app.ui.theme.AbyssSurface,
-                contentColor = if (isActive) focusColor else TextPrimary,
-                focusedContainerColor = focusColor,
-                focusedContentColor = focusContentColor
-            ),
-            shape = ButtonDefaults.shape(shape = shape),
-            border = ButtonDefaults.border(
-                border = androidx.tv.material3.Border.None,
-                focusedBorder = androidx.tv.material3.Border.None
-            ),
-            modifier = Modifier
-                .height(if (compact) 42.dp else 46.dp)
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                .onFocusChanged { isFocused = it.isFocused }
-                .handleTouchClick { onClick() }
-        ) {
+                    if (!technicalSpec.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .width(1.dp)
+                                .background(if (isFocused) focusContentColor.copy(alpha = 0.25f) else Color(0x30FFFFFF))
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .background(if (isFocused) focusColor.copy(alpha = 0.90f) else Color(0x24000000))
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = technicalSpec.uppercase(),
+                                style = CinematicTypography.FilmCodecBadge,
+                                color = if (isFocused) focusContentColor.copy(alpha = 0.90f) else TextSecondary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val targetHeight = if (compact) 42.dp else 46.dp
+    val iconOnly = !finalShowText && technicalSpec.isNullOrBlank()
+
+    tv.medusa.app.ui.components.LiquidLensSurface(
+        onClick = onClick,
+        isActive = isActive,
+        activeColor = focusColor,
+        height = targetHeight,
+        width = if (iconOnly) targetHeight else null,
+        contentPadding = if (iconOnly || !technicalSpec.isNullOrBlank()) PaddingValues(0.dp) else PaddingValues(horizontal = if (compact) 14.dp else 18.dp),
+        focusRequester = focusRequester,
+        onFocusChange = { isFocused = it },
+        modifier = modifier.handleTouchClick { onClick() }
+    ) { tint, focused ->
+        if (technicalSpec.isNullOrBlank()) {
+            if (finalShowIcon) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = if (!finalShowText) label else null,
+                    tint = tint,
+                    modifier = Modifier.size(if (compact) 17.dp else 19.dp)
+                )
+            }
+            if (finalShowText) {
+                if (finalShowIcon) {
+                    Spacer(modifier = Modifier.width(if (compact) 6.dp else 8.dp))
+                }
+                Text(
+                    text = label,
+                    style = CinematicTypography.TriggerButton,
+                    fontSize = if (compact) 12.sp else 13.sp,
+                    fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    color = tint
+                )
+            }
+        } else {
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
                     .height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Cámara 1: Acción de Reproducción
                 Row(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .padding(
-                            horizontal = when {
-                                !finalShowText -> 14.dp
-                                compact -> 14.dp
-                                else -> 18.dp
-                            }
-                        ),
+                        .padding(horizontal = if (compact) 14.dp else 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -151,57 +257,42 @@ fun MasterFilmTrigger(
                         Icon(
                             imageVector = icon,
                             contentDescription = if (!finalShowText) label else null,
-                            modifier = Modifier
-                                .size(if (compact) 17.dp else 19.dp)
-                                .offset(x = if (icon == Icons.Rounded.PlayArrow && finalShowText) 1.dp else 0.dp)
+                            tint = tint,
+                            modifier = Modifier.size(if (compact) 17.dp else 19.dp)
                         )
                     }
                     if (finalShowText) {
-                        if (finalShowIcon) {
-                            Spacer(modifier = Modifier.width(if (compact) 6.dp else 8.dp))
-                        }
+                        if (finalShowIcon) Spacer(modifier = Modifier.width(if (compact) 6.dp else 8.dp))
                         Text(
                             text = label,
                             style = CinematicTypography.TriggerButton,
                             fontSize = if (compact) 12.sp else 13.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            color = when {
-                                isFocused -> focusContentColor
-                                isActive -> focusColor
-                                else -> TextPrimary
-                            }
+                            color = tint
                         )
                     }
                 }
-
-                // Separador de cámara y Cámara 2 (Especificación técnica)
-                if (!technicalSpec.isNullOrBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(1.dp)
-                            .background(if (isFocused) focusContentColor.copy(alpha = 0.25f) else Color(0x30FFFFFF))
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(1.dp)
+                        .background(Color(0x28FFFFFF))
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = technicalSpec.uppercase(),
+                        style = CinematicTypography.FilmCodecBadge,
+                        color = tint.copy(alpha = 0.85f),
+                        maxLines = 1
                     )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .background(
-                                if (isFocused) focusColor.copy(alpha = 0.90f) else Color(0x24000000)
-                            )
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = technicalSpec.uppercase(),
-                            style = CinematicTypography.FilmCodecBadge,
-                            color = if (isFocused) focusContentColor.copy(alpha = 0.90f) else TextSecondary,
-                            maxLines = 1
-                        )
-                    }
                 }
             }
         }

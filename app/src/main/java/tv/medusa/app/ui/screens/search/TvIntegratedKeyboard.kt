@@ -229,6 +229,21 @@ fun TvIntegratedKeyboard(
         }
 
         // Fila de Acciones: Espacio, Borrar, Limpiar
+        val isAquaKb = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+        val kbActionShape = RoundedCornerShape(if (isAquaKb) 10.dp else 8.dp)
+        val kbActionColors = ButtonDefaults.colors(
+            containerColor = if (isAquaKb) Color(0x88082236) else Color(0xFF141B26),
+            contentColor = if (isAquaKb) Color(0xFFD6F7FF) else tv.medusa.app.ui.theme.TvPalette.TextSoft,
+            focusedContainerColor = if (isAquaKb) Color(0xAA00B4D8) else focusColor,
+            focusedContentColor = if (isAquaKb) Color.White else focusContentColor,
+            disabledContainerColor = if (isAquaKb) Color(0x3D081D2E) else Color(0xFF10121A).copy(alpha = 0.35f),
+            disabledContentColor = if (isAquaKb) Color(0x998BB2C4) else Color(0xFFA39E93)
+        )
+        val kbActionBorder = ButtonDefaults.border(
+            border = if (isAquaKb) Border(BorderStroke(0.85.dp, Color(0x368BFFFF)), shape = kbActionShape) else Border.None,
+            focusedBorder = if (isAquaKb) Border(BorderStroke(1.2.dp, Color(0xE6FFFFFF)), shape = kbActionShape) else Border.None,
+            disabledBorder = if (isAquaKb) Border(BorderStroke(0.6.dp, Color(0x208BFFFF)), shape = kbActionShape) else Border.None
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -240,21 +255,10 @@ fun TvIntegratedKeyboard(
                 onClick = { onKeyClick(' ') },
                 enabled = isSpaceEnabled,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                shape = ButtonDefaults.shape(RoundedCornerShape(8.dp)),
-                scale = ButtonDefaults.scale(focusedScale = 1.08f),
-                colors = ButtonDefaults.colors(
-                    containerColor = Color(0xFF141B26),
-                    contentColor = tv.medusa.app.ui.theme.TvPalette.TextSoft,
-                    focusedContainerColor = focusColor,
-                    focusedContentColor = focusContentColor,
-                    disabledContainerColor = Color(0xFF10121A).copy(alpha = 0.35f),
-                    disabledContentColor = Color(0xFFA39E93)
-                ),
-                border = ButtonDefaults.border(
-                    border = Border.None,
-                    focusedBorder = Border.None,
-                    disabledBorder = Border.None
-                ),
+                shape = ButtonDefaults.shape(kbActionShape),
+                scale = ButtonDefaults.scale(focusedScale = 1.06f),
+                colors = kbActionColors,
+                border = kbActionBorder,
                 modifier = Modifier
                     .handleTouchClick(enabled = isSpaceEnabled) { onKeyClick(' ') }
                     .weight(1.2f)
@@ -271,7 +275,7 @@ fun TvIntegratedKeyboard(
                         }
                         down = FocusRequester.Cancel
                     }
-                    .alpha(if (isSpaceEnabled) 1f else 0.22f)
+                    .alpha(if (isSpaceEnabled) 1f else 0.72f)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -297,21 +301,10 @@ fun TvIntegratedKeyboard(
                 onClick = onBackspace,
                 enabled = isBackspaceEnabled,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                shape = ButtonDefaults.shape(RoundedCornerShape(8.dp)),
-                scale = ButtonDefaults.scale(focusedScale = 1.08f),
-                colors = ButtonDefaults.colors(
-                    containerColor = Color(0xFF141B26),
-                    contentColor = tv.medusa.app.ui.theme.TvPalette.TextSoft,
-                    focusedContainerColor = focusColor,
-                    focusedContentColor = focusContentColor,
-                    disabledContainerColor = Color(0xFF10121A).copy(alpha = 0.35f),
-                    disabledContentColor = Color(0xFFA39E93)
-                ),
-                border = ButtonDefaults.border(
-                    border = Border.None,
-                    focusedBorder = Border.None,
-                    disabledBorder = Border.None
-                ),
+                shape = ButtonDefaults.shape(kbActionShape),
+                scale = ButtonDefaults.scale(focusedScale = 1.06f),
+                colors = kbActionColors,
+                border = kbActionBorder,
                 modifier = Modifier
                     .handleTouchClick(enabled = isBackspaceEnabled) { onBackspace() }
                     .weight(1.0f)
@@ -324,7 +317,7 @@ fun TvIntegratedKeyboard(
                         right = if (isClearEnabled) clearFocusRequester else FocusRequester.Default
                         down = FocusRequester.Cancel
                     }
-                    .alpha(if (isBackspaceEnabled) 1f else 0.22f)
+                    .alpha(if (isBackspaceEnabled) 1f else 0.72f)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -350,21 +343,10 @@ fun TvIntegratedKeyboard(
                 onClick = onClear,
                 enabled = isClearEnabled,
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                shape = ButtonDefaults.shape(RoundedCornerShape(8.dp)),
-                scale = ButtonDefaults.scale(focusedScale = 1.08f),
-                colors = ButtonDefaults.colors(
-                    containerColor = Color(0xFF141B26),
-                    contentColor = tv.medusa.app.ui.theme.TvPalette.TextSoft,
-                    focusedContainerColor = focusColor,
-                    focusedContentColor = focusContentColor,
-                    disabledContainerColor = Color(0xFF10121A).copy(alpha = 0.35f),
-                    disabledContentColor = Color(0xFFA39E93)
-                ),
-                border = ButtonDefaults.border(
-                    border = Border.None,
-                    focusedBorder = Border.None,
-                    disabledBorder = Border.None
-                ),
+                shape = ButtonDefaults.shape(kbActionShape),
+                scale = ButtonDefaults.scale(focusedScale = 1.06f),
+                colors = kbActionColors,
+                border = kbActionBorder,
                 modifier = Modifier
                     .handleTouchClick(enabled = isClearEnabled) { onClear() }
                     .weight(0.9f)
@@ -381,7 +363,7 @@ fun TvIntegratedKeyboard(
                         right = FocusRequester.Default
                         down = FocusRequester.Cancel
                     }
-                    .alpha(if (isClearEnabled) 1f else 0.22f)
+                    .alpha(if (isClearEnabled) 1f else 0.72f)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -420,29 +402,34 @@ private fun TvKeyButton(
     onFocused: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val keyShape = RoundedCornerShape(7.dp)
+    val isAqua = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+    val keyShape = RoundedCornerShape(if (isAqua) 10.dp else 7.dp)
 
     Button(
         onClick = onClick,
         enabled = isEnabled,
         contentPadding = PaddingValues(0.dp),
         shape = ButtonDefaults.shape(keyShape),
-        scale = ButtonDefaults.scale(focusedScale = 1.14f),
+        scale = ButtonDefaults.scale(focusedScale = 1.12f),
         colors = ButtonDefaults.colors(
-            containerColor = Color(0xFF10131B),
-            contentColor = Color(0xFFF1EDE6),
-            focusedContainerColor = focusColor,
-            focusedContentColor = focusContentColor,
-            disabledContainerColor = Color(0xFF0F111A).copy(alpha = 0.35f),
-            disabledContentColor = Color(0xFFA1A1AA)
+            containerColor = if (isAqua) Color(0x78092338) else Color(0xFF10131B),
+            contentColor = if (isAqua) Color(0xFFE6FAFF) else Color(0xFFF1EDE6),
+            focusedContainerColor = if (isAqua) Color(0xAA00B4D8) else focusColor,
+            focusedContentColor = if (isAqua) Color.White else focusContentColor,
+            disabledContainerColor = if (isAqua) Color(0x38081C2C) else Color(0xFF0F111A).copy(alpha = 0.35f),
+            disabledContentColor = if (isAqua) Color(0x888BB2C4) else Color(0xFFA1A1AA)
         ),
         border = ButtonDefaults.border(
             border = Border(
-                border = BorderStroke(0.75.dp, Color(0x1CFFFFFF)),
+                border = BorderStroke(if (isAqua) 0.85.dp else 0.75.dp, if (isAqua) Color(0x308BFFFF) else Color(0x1CFFFFFF)),
                 shape = keyShape
             ),
-            focusedBorder = Border.None,
-            disabledBorder = Border.None
+            focusedBorder = if (isAqua) {
+                Border(border = BorderStroke(1.25.dp, Color(0xE6FFFFFF)), shape = keyShape)
+            } else Border.None,
+            disabledBorder = if (isAqua) {
+                Border(border = BorderStroke(0.55.dp, Color(0x188BFFFF)), shape = keyShape)
+            } else Border.None
         ),
         modifier = modifier
             .handleTouchClick(enabled = isEnabled) { onClick() }

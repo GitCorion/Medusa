@@ -121,6 +121,9 @@ import tv.medusa.app.ui.components.RecommendMediaDialog
 import tv.medusa.app.ui.components.SeasonActionDialog
 import tv.medusa.app.ui.components.InAppTrailerPlayer
 import tv.medusa.app.ui.components.MediaCard
+import tv.medusa.app.ui.components.LiquidLensBackdropHost
+import tv.medusa.app.ui.components.LiquidLensBar
+import tv.medusa.app.ui.components.LiquidLensItem
 import tv.medusa.app.ui.components.TvBackButton
 import tv.medusa.app.ui.components.cinema.MasterFilmTrigger
 import tv.medusa.app.ui.components.cinema.CinemaOrbitDial
@@ -300,84 +303,93 @@ fun DetailScreen(
                 val isTvSeries = entity.type.equals("Series", ignoreCase = true)
                 val isEpisode = entity.type.equals("Episode", ignoreCase = true)
 
-                // Backdrop Image Background
-                if (state.backdropUrl != null) {
-                    AsyncImage(
-                        model = state.backdropUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else if (state.posterUrl != null) {
-                    // Sin backdrop: el propio póster ocupa el lateral derecho para que la ficha
-                    // no quede como texto sobre un vacío negro. El degradado horizontal existente
-                    // lo funde con la columna de texto.
-                    AsyncImage(
-                        model = state.posterUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.CenterEnd,
-                        alpha = 0.55f,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(0.55f)
-                            .align(Alignment.CenterEnd)
-                    )
-                } else {
-                    // Ni backdrop ni póster: placa de marca con gradiente estático.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(0.55f)
-                            .align(Alignment.CenterEnd)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color.Transparent, Color(0xFF10162A), Color(0xFF0A0F1D))
-                                )
+                LiquidLensBackdropHost(
+                    modifier = Modifier.fillMaxSize(),
+                    backdrop = {
+                        // Backdrop Image Background
+                        if (state.backdropUrl != null) {
+                            AsyncImage(
+                                model = state.backdropUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
-                    ) {
+                        } else if (state.posterUrl != null) {
+                            AsyncImage(
+                                model = state.posterUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.CenterEnd,
+                                alpha = 0.55f,
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(0.55f)
+                                    .align(Alignment.CenterEnd)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(0.55f)
+                                    .align(Alignment.CenterEnd)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color.Transparent, Color(0xFF10162A), Color(0xFF0A0F1D))
+                                        )
+                                    )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(Color(0x380B5EFF), Color.Transparent)
+                                            )
+                                        )
+                                )
+                            }
+                        }
+
+                        // Gradient Overlays (pelagic ocean in Aqua, neutral dark OLED otherwise)
+                        val isAquaOverlay = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+                        val scrimColor = if (isAquaOverlay) Color(0xFF031220) else Color(0xFF06080D)
+                        val bottomColor = if (isAquaOverlay) Color(0xFA020913) else Color(0xFF06080D)
                         Box(
                             modifier = Modifier
-                                .matchParentSize()
+                                .fillMaxSize()
                                 .background(
-                                    Brush.radialGradient(
-                                        listOf(Color(0x380B5EFF), Color.Transparent)
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            scrimColor.copy(alpha = if (isAquaOverlay) 0.94f else 0.96f),
+                                            scrimColor.copy(alpha = if (isAquaOverlay) 0.80f else 0.85f),
+                                            scrimColor.copy(alpha = 0.48f),
+                                            Color.Transparent
+                                        ),
+                                        startX = 0f,
+                                        endX = 1400f
                                     )
                                 )
                         )
-                    }
-                }
-
-                // Dark Gradient Overlays
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xF506080D),
-                                    Color(0xD806080D),
-                                    Color(0x8806080D),
-                                    Color.Transparent
-                                ),
-                                startX = 0f,
-                                endX = 1400f
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color(0x5506080D),
-                                    Color(0xFF06080D)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            scrimColor.copy(alpha = 0.34f),
+                                            bottomColor
+                                        )
+                                    )
                                 )
-                            )
                         )
-                )
+                        tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                            intensity = 0.80f,
+                            showBubbles = true,
+                            showBaseGradient = false
+                        )
+                    }
+                ) {
 
                 val context = LocalContext.current
                 val isTouchDevice = remember(context) { DeviceUtils.isTouchDevice(context) }
@@ -664,134 +676,213 @@ fun DetailScreen(
                                 }
                                 val playIcon = Icons.Rounded.PlayArrow
 
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    // 1. Master Film Trigger (Gatillo Principal de Proyección)
-                                    val canPlaySeries = !isTvSeries || state.episodes.isNotEmpty()
-                                    MasterFilmTrigger(
-                                        label = playLabel,
-                                        technicalSpec = null,
-                                        icon = playIcon,
-                                        focusColor = focusColor,
-                                        focusContentColor = focusContent,
-                                        focusRequester = playButtonFocusRequester,
-                                        buttonStyle = state.buttonStyle,
-                                        modifier = Modifier
-                                            .onGloballyPositioned { isPlayButtonAttached = true }
-                                            .tvMenuShortcut(
-                                                enabled = !isTvSeries && state.availableVersions.size > 1,
-                                                onMenu = { showVersionsDialog = true }
-                                            ),
-                                        onClick = {
-                                            if (!canPlaySeries) {
-                                                Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.detail_no_episodes),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                                return@MasterFilmTrigger
-                                            }
-                                            isLaunchingPlayer = true
-                                            returnedFromPlayer = true
-                                            if (isTvSeries && state.nextUpEpisode != null) {
-                                                lastPlayedEpisodeId = state.nextUpEpisode.id
-                                            }
-                                            val versionForPlay = if (isTvSeries) {
-                                                state.selectedEpisodeVersions[playTargetId]
-                                            } else {
-                                                state.selectedVersionId
-                                            }
-                                            onPlay(playTargetId, versionForPlay)
-                                        }
-                                    )
+                                val showActionIcons = state.buttonStyle != BUTTON_STYLE_TEXT_ONLY
+                                val showActionText = state.buttonStyle != BUTTON_STYLE_ICONS_ONLY
+                                val effectiveShowIcons = if (!showActionIcons && !showActionText) true else showActionIcons
+                                val iconOnly = effectiveShowIcons && !showActionText
+                                val canPlaySeries = !isTvSeries || state.episodes.isNotEmpty()
 
-                                    // 2. Botón Ir a Serie (si es episodio)
+                                // Single source of truth for Detail hero actions.
+                                // Add, remove, or reorder an action ONCE here and all 4 themes stay in sync.
+                                val onPlayAction: () -> Unit = {
+                                    if (!canPlaySeries) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.detail_no_episodes),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        isLaunchingPlayer = true
+                                        returnedFromPlayer = true
+                                        if (isTvSeries && state.nextUpEpisode != null) {
+                                            lastPlayedEpisodeId = state.nextUpEpisode.id
+                                        }
+                                        val versionForPlay = if (isTvSeries) {
+                                            state.selectedEpisodeVersions[playTargetId]
+                                        } else {
+                                            state.selectedVersionId
+                                        }
+                                        onPlay(playTargetId, versionForPlay)
+                                    }
+                                }
+                                val secondaryActions = buildList {
                                     if (isEpisode && !entity.seriesId.isNullOrBlank()) {
                                         val goToSeriesLabel = if (sName.isNotBlank()) {
                                             stringResource(R.string.detail_go_to_series_name, sName)
                                         } else {
                                             stringResource(R.string.detail_go_to_series)
                                         }
-                                        DetailHeroSecondaryAction(
-                                            label = goToSeriesLabel,
-                                            icon = Icons.Rounded.Tv,
-                                            buttonStyle = state.buttonStyle,
-                                            isActive = false,
-                                            focusColor = focusColor,
-                                            focusContentColor = focusContent,
-                                            onClick = { onNavigateToDetail(entity.seriesId) }
+                                        add(
+                                            DetailActionSpec(
+                                                key = "series",
+                                                label = goToSeriesLabel,
+                                                icon = Icons.Rounded.Tv,
+                                                isActive = false,
+                                                classicColor = focusColor,
+                                                aquaActiveColor = focusColor,
+                                                onClick = { onNavigateToDetail(entity.seriesId) }
+                                            )
                                         )
                                     }
-
-                                    // 3. Favorito
-                                    val favLabel = if (state.isFavorite) stringResource(R.string.detail_in_favorites) else stringResource(R.string.detail_add_favorites)
-                                    DetailHeroSecondaryAction(
-                                        label = favLabel,
-                                        icon = if (state.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        buttonStyle = state.buttonStyle,
-                                        isActive = state.isFavorite,
-                                        focusColor = focusColor,
-                                        focusContentColor = focusContent,
-                                        onClick = { viewModel.toggleFavorite() }
+                                    add(
+                                        DetailActionSpec(
+                                            key = "fav",
+                                            label = if (state.isFavorite) stringResource(R.string.detail_in_favorites) else stringResource(R.string.detail_add_favorites),
+                                            icon = if (state.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                            isActive = state.isFavorite,
+                                            classicColor = focusColor,
+                                            aquaActiveColor = AmberCinema,
+                                            onClick = { viewModel.toggleFavorite() }
+                                        )
                                     )
-
-                                    // 4. Tráiler
                                     if (state.trailerUrl != null) {
-                                        DetailHeroSecondaryAction(
-                                            label = stringResource(R.string.detail_watch_trailer),
-                                            icon = Icons.Rounded.Movie,
-                                            buttonStyle = state.buttonStyle,
-                                            isActive = false,
-                                            focusColor = focusColor,
-                                            focusContentColor = focusContent,
-                                            onClick = { isShowingTrailer = true }
+                                        add(
+                                            DetailActionSpec(
+                                                key = "trailer",
+                                                label = stringResource(R.string.detail_watch_trailer),
+                                                icon = Icons.Rounded.Movie,
+                                                isActive = false,
+                                                classicColor = focusColor,
+                                                aquaActiveColor = focusColor,
+                                                onClick = { isShowingTrailer = true }
+                                            )
                                         )
                                     }
-
-                                    // 5. Visto / Marcar Visto
                                     val watchedLabel = when {
                                         isTvSeries && state.isPlayed -> stringResource(R.string.detail_series_watched)
                                         isTvSeries -> stringResource(R.string.detail_mark_series_watched)
                                         state.isPlayed -> stringResource(R.string.detail_watched)
                                         else -> stringResource(R.string.detail_mark_watched)
                                     }
-                                    DetailHeroSecondaryAction(
-                                        label = watchedLabel,
-                                        icon = if (state.isPlayed) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
-                                        buttonStyle = state.buttonStyle,
-                                        isActive = state.isPlayed,
-                                        focusColor = focusColor,
-                                        focusContentColor = focusContent,
-                                        onClick = { viewModel.togglePlayed() }
+                                    add(
+                                        DetailActionSpec(
+                                            key = "watched",
+                                            label = watchedLabel,
+                                            icon = if (state.isPlayed) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
+                                            isActive = state.isPlayed,
+                                            classicColor = focusColor,
+                                            aquaActiveColor = tv.medusa.app.ui.theme.GoldNitrate,
+                                            onClick = { viewModel.togglePlayed() }
+                                        )
                                     )
-
-                                    // 6. Recomendar a otro usuario
                                     if (state.canRecommend) {
-                                        DetailHeroSecondaryAction(
-                                            label = stringResource(R.string.detail_recommend),
-                                            icon = Icons.AutoMirrored.Rounded.Send,
-                                            buttonStyle = state.buttonStyle,
-                                            isActive = false,
-                                            focusColor = focusColor,
-                                            focusContentColor = focusContent,
-                                            onClick = { showRecommendDialog = true }
+                                        add(
+                                            DetailActionSpec(
+                                                key = "recommend",
+                                                label = stringResource(R.string.detail_recommend),
+                                                icon = Icons.AutoMirrored.Rounded.Send,
+                                                isActive = false,
+                                                classicColor = focusColor,
+                                                aquaActiveColor = focusColor,
+                                                onClick = { showRecommendDialog = true }
+                                            )
                                         )
                                     }
-
-                                    // 7. Selector de versiones (en modal dedicado para TV y táctil)
                                     if (!isTvSeries && state.availableVersions.size > 1) {
-                                        DetailHeroSecondaryAction(
-                                            label = stringResource(R.string.detail_episode_versions_short),
-                                            icon = Icons.Rounded.Layers,
-                                            buttonStyle = state.buttonStyle,
-                                            isActive = false,
+                                        val hasCustomVersion = !state.selectedVersionId.isNullOrBlank() &&
+                                            state.selectedVersionId != state.recommendedVersionId
+                                        add(
+                                            DetailActionSpec(
+                                                key = "versions",
+                                                label = stringResource(R.string.detail_episode_versions_short),
+                                                icon = Icons.Rounded.Layers,
+                                                isActive = hasCustomVersion,
+                                                classicColor = focusColor,
+                                                aquaActiveColor = focusColor,
+                                                onClick = { showVersionsDialog = true }
+                                            )
+                                        )
+                                    }
+                                }
+
+                                if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+                                    // Exact classic FlowRow + tvMenuShortcut from origin/main
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        MasterFilmTrigger(
+                                            label = playLabel,
+                                            technicalSpec = null,
+                                            icon = playIcon,
                                             focusColor = focusColor,
                                             focusContentColor = focusContent,
-                                            onClick = { showVersionsDialog = true }
+                                            focusRequester = playButtonFocusRequester,
+                                            buttonStyle = state.buttonStyle,
+                                            modifier = Modifier
+                                                .onGloballyPositioned { isPlayButtonAttached = true }
+                                                .tvMenuShortcut(
+                                                    enabled = !isTvSeries && state.availableVersions.size > 1,
+                                                    onMenu = { showVersionsDialog = true }
+                                                ),
+                                            onClick = onPlayAction
                                         )
+                                        secondaryActions.forEach { action ->
+                                            DetailHeroSecondaryAction(
+                                                label = action.label,
+                                                icon = action.icon,
+                                                buttonStyle = state.buttonStyle,
+                                                isActive = action.isActive,
+                                                focusColor = action.classicColor,
+                                                focusContentColor = focusContent,
+                                                onClick = action.onClick
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    LiquidLensBar(
+                                        contentPadding = PaddingValues(5.dp),
+                                        horizontalSpacing = 4.dp
+                                    ) {
+                                        LiquidLensItem(
+                                            key = "play",
+                                            activeColor = focusColor,
+                                            height = 44.dp,
+                                            width = if (iconOnly) 44.dp else null,
+                                            contentPadding = if (iconOnly) PaddingValues(0.dp) else PaddingValues(horizontal = 18.dp),
+                                            modifier = Modifier
+                                                .focusRequester(playButtonFocusRequester)
+                                                .onGloballyPositioned { isPlayButtonAttached = true }
+                                                .tvMenuShortcut(
+                                                    enabled = !isTvSeries && state.availableVersions.size > 1,
+                                                    onMenu = { showVersionsDialog = true }
+                                                ),
+                                            onClick = onPlayAction
+                                        ) { tint, focused ->
+                                            if (effectiveShowIcons) {
+                                                Icon(
+                                                    imageVector = playIcon,
+                                                    contentDescription = if (!showActionText) playLabel else null,
+                                                    tint = tint,
+                                                    modifier = Modifier.size(21.dp)
+                                                )
+                                            }
+                                            if (showActionText) {
+                                                if (effectiveShowIcons) Spacer(modifier = Modifier.width(7.dp))
+                                                Text(
+                                                    text = playLabel,
+                                                    color = tint,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        secondaryActions.forEach { action ->
+                                            DetailLensAction(
+                                                key = action.key,
+                                                label = action.label,
+                                                icon = action.icon,
+                                                showIcon = effectiveShowIcons,
+                                                showText = showActionText,
+                                                isActive = action.isActive,
+                                                activeColor = action.aquaActiveColor,
+                                                onClick = action.onClick
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1324,6 +1415,7 @@ fun DetailScreen(
                         seriesBackdropUrl = state.backdropUrl
                     )
                 }
+                } // LiquidLensBackdropHost
             }
         }
 
@@ -1352,6 +1444,62 @@ fun DetailScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+private data class DetailActionSpec(
+    val key: String,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val isActive: Boolean,
+    val classicColor: Color,
+    val aquaActiveColor: Color,
+    val onClick: () -> Unit
+)
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun DetailLensAction(
+    key: Any,
+    label: String,
+    icon: ImageVector,
+    showIcon: Boolean,
+    showText: Boolean,
+    isActive: Boolean,
+    activeColor: Color,
+    onClick: () -> Unit
+) {
+    val iconOnly = showIcon && !showText
+    LiquidLensItem(
+        key = key,
+        isActive = isActive,
+        activeColor = activeColor,
+        height = 44.dp,
+        width = if (iconOnly) 44.dp else null,
+        contentPadding = if (iconOnly) PaddingValues(0.dp) else PaddingValues(horizontal = 15.dp),
+        modifier = if (showText) Modifier.widthIn(max = 200.dp) else Modifier,
+        onClick = onClick
+    ) { tint, focused ->
+        if (showIcon) {
+            Icon(
+                imageVector = icon,
+                contentDescription = if (!showText) label else null,
+                tint = tint,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+        if (showText) {
+            if (showIcon) Spacer(modifier = Modifier.width(7.dp))
+            Text(
+                text = label,
+                color = tint,
+                fontSize = 13.sp,
+                fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

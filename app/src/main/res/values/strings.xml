@@ -292,6 +292,7 @@
     <string name="settings_theme_neon">Cian Medusa</string>
     <string name="settings_theme_amber">Ámbar Cine</string>
     <string name="settings_theme_monochrome">Monocromático</string>
+    <string name="settings_theme_aqua">Aqua</string>
     <string name="settings_section_buttons">Botones en fichas</string>
     <string name="settings_btn_style_icons">Solo iconos</string>
     <string name="settings_btn_style_text">Solo texto</string>
@@ -354,7 +355,7 @@
     <string name="settings_subtitles_preview_sample">El invierno se acerca. — Casa Stark</string>
 
     <!-- 5. Interfaz y Pantalla -->
-    <string name="settings_theme_desc">Elige entre Cian Medusa, Ámbar Cine o Monocromático para paneles OLED.</string>
+    <string name="settings_theme_desc">Elige entre Cian Medusa, Ámbar Cine, Monocromático o el tema inmersivo Aqua.</string>
     <string name="settings_buttons_desc">Formato visual de los botones de acción (Reproducir, Tráiler, Favoritos, Visto) en las fichas de detalle.</string>
     <string name="settings_perf_desc">Controla las partículas y efectos de GPU. Elige ahorro si usas un stick HDMI o TV de baja potencia.</string>
 

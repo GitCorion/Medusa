@@ -168,35 +168,49 @@ fun MedusaScreen(
         uiState.mosaicTags.filterNot { it.isSelected }
     }
 
-    Box(
+    val isAqua = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+    tv.medusa.app.ui.components.LiquidLensBackdropHost(
         modifier = Modifier
             .fillMaxSize()
-            .background(AbyssVoid)
-    ) {
-        // Fondo: Solo proyectar backdrop si el usuario ha seleccionado alguna temática.
-        // La selección se lee en su propio composable para no recomponer la pantalla al
-        // mover el foco entre tarjetas.
-        if (uiState.matchingMovies.isNotEmpty()) {
-            MedusaBackdrop(
-                selectedMovieFlow = viewModel.selectedMovie,
-                fallbackBackdropUrl = uiState.matchingMovies.firstOrNull()?.backdropUrl
+            .background(tv.medusa.app.ui.components.medusaScreenBackgroundBrush()),
+        backdrop = {
+            if (uiState.matchingMovies.isNotEmpty()) {
+                MedusaBackdrop(
+                    selectedMovieFlow = viewModel.selectedMovie,
+                    fallbackBackdropUrl = uiState.matchingMovies.firstOrNull()?.backdropUrl
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = if (isAqua) {
+                                listOf(
+                                    if (isMonochrome) Color(0x14FFFFFF) else accentColor.copy(alpha = 0.14f),
+                                    Color(0xDC041423),
+                                    Color(0xF5020913)
+                                )
+                            } else {
+                                listOf(
+                                    if (isMonochrome) Color(0x10FFFFFF) else accentColor.copy(alpha = 0.08f),
+                                    AbyssVoid.copy(alpha = 0.93f),
+                                    AbyssVoid
+                                )
+                            },
+                            radius = 1250f
+                        )
+                    )
+            )
+
+            tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                intensity = 1.0f,
+                showBubbles = true,
+                showBaseGradient = false
             )
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            if (isMonochrome) Color(0x10FFFFFF) else accentColor.copy(alpha = 0.08f),
-                            AbyssVoid.copy(alpha = 0.93f),
-                            AbyssVoid
-                        ),
-                        radius = 1200f
-                    )
-                )
-        )
+    ) {
 
         Column(modifier = Modifier.fillMaxSize()) {
             // =========================================================================

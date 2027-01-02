@@ -136,10 +136,17 @@ fun FavoritesScreen(
         try { gridState.scrollToItem(0) } catch (_: Exception) {}
     }
 
-    Box(
+    tv.medusa.app.ui.components.LiquidLensBackdropHost(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF06080D))
+            .background(tv.medusa.app.ui.components.medusaScreenBackgroundBrush()),
+        backdrop = {
+            tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                intensity = 1.0f,
+                showBubbles = true,
+                showBaseGradient = true
+            )
+        }
     ) {
         when (val state = uiState) {
             is FavoritesUiState.Loading -> {

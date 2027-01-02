@@ -186,6 +186,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val isMonochrome = prefs.isMonochrome
+            val isAqua = prefs.isAqua
             val indicatorTheme = if (isMonochrome) INDICATOR_THEME_MONOCHROME else prefs.indicatorTheme
             val platformLogoStyle = if (isMonochrome) PLATFORM_LOGO_MONOCHROME else prefs.platformLogoStyle
 
@@ -196,11 +197,12 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     shape = RectangleShape,
                     colors = NonInteractiveSurfaceDefaults.colors(
-                        containerColor = AbyssVoid
+                        containerColor = if (isAqua) tv.medusa.app.ui.components.MedusaWaterPalette.DeepestAbyss else AbyssVoid
                     )
                 ) {
                     CompositionLocalProvider(
                         LocalIsMonochromeTheme provides isMonochrome,
+                        tv.medusa.app.ui.theme.LocalIsAquaTheme provides isAqua,
                         LocalIndicatorTheme provides indicatorTheme,
                         LocalPlatformLogoStyle provides platformLogoStyle,
                         LocalAccentColor provides accentColor,
@@ -733,11 +735,26 @@ fun MedusaApp(
                     .padding(48.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val isAquaDialog = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
                 Box(
                     modifier = Modifier
                         .width(560.dp)
-                        .clip(RoundedCornerShape(TvCornerRadius.Dialog))
-                        .background(AbyssSurface.copy(alpha = 0.96f))
+                        .then(
+                            if (isAquaDialog) {
+                                Modifier
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(tv.medusa.app.ui.components.MedusaWaterPalette.panelBrush)
+                                    .border(
+                                        1.dp,
+                                        tv.medusa.app.ui.components.MedusaWaterPalette.panelBorderBrush,
+                                        RoundedCornerShape(22.dp)
+                                    )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(TvCornerRadius.Dialog))
+                                    .background(AbyssSurface.copy(alpha = 0.96f))
+                            }
+                        )
                         .padding(32.dp)
                 ) {
                     val coroutineScope = rememberCoroutineScope()
@@ -786,7 +803,15 @@ fun MedusaApp(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 140.dp)
-                                    .background(TvPalette.GlassSubtle, RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(if (isAquaDialog) 12.dp else 10.dp))
+                                    .background(
+                                        if (isAquaDialog) tv.medusa.app.ui.components.MedusaWaterPalette.innerWellBrush
+                                        else Brush.verticalGradient(listOf(TvPalette.GlassSubtle, TvPalette.GlassSubtle))
+                                    )
+                                    .then(
+                                        if (isAquaDialog) Modifier.border(0.75.dp, Color(0x308BFFFF), RoundedCornerShape(12.dp))
+                                        else Modifier
+                                    )
                                     .padding(12.dp)
                                     .verticalScroll(rememberScrollState())
                             ) {
@@ -862,37 +887,36 @@ fun MedusaApp(
                                         )
                                     }
                                 } else {
-                                    Button(
+                                    tv.medusa.app.ui.components.MedusaThemedButton(
                                         onClick = triggerDownload,
                                         enabled = !isDownloading,
-                                        modifier = Modifier
-                                            .focusRequester(updateButtonFocusRequester)
-                                            .handleTouchClick(enabled = !isDownloading, onClick = triggerDownload),
-                                        scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                                        border = ButtonDefaults.border(
-                                            border = Border.None,
-                                            focusedBorder = Border.None
-                                        ),
-                                        colors = ButtonDefaults.colors(
-                                            containerColor = if (isForce) TvPalette.SemanticError.copy(alpha = 0.22f) else TvPalette.GlassRaised,
-                                            contentColor = TextPrimary,
-                                            focusedContainerColor = if (isForce) TvPalette.SemanticError else themeFocusColor,
-                                            focusedContentColor = if (isForce) TextPrimary else themeFocusContent
-                                        ),
-                                        shape = ButtonDefaults.shape(TvChipDefaults.Shape)
-                                    ) {
+                                        isActive = true,
+                                        activeColor = if (isForce) TvPalette.SemanticError else themeFocusColor,
+                                        aquaHeight = 42.dp,
+                                        aquaPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                                        classicContainerColor = if (isForce) TvPalette.SemanticError.copy(alpha = 0.22f) else TvPalette.GlassRaised,
+                                        classicContentColor = TextPrimary,
+                                        classicFocusedContainerColor = if (isForce) TvPalette.SemanticError else themeFocusColor,
+                                        classicFocusedContentColor = if (isForce) TextPrimary else themeFocusContent,
+                                        classicShape = TvChipDefaults.Shape,
+                                        classicPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                                        classicButtonBorder = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
+                                        focusRequester = updateButtonFocusRequester,
+                                        modifier = Modifier.handleTouchClick(enabled = !isDownloading, onClick = triggerDownload)
+                                    ) { tint, focused, isAqua ->
                                         Text(
                                             text = if (isDownloading) stringResource(R.string.update_downloading) else stringResource(R.string.update_now),
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp
+                                            color = tint,
+                                            fontWeight = if (isAqua && focused) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
                             }
 
                             if (!canUpdate) {
-                                // Sin asset verificable (p. ej. modo fail-closed sin red):
-                                // dar siempre una salida y una forma de reintentar.
                                 val retryCheck = {
                                     coroutineScope.launch { appUpdateManager.checkForUpdates() }
                                     Unit
@@ -901,43 +925,48 @@ fun MedusaApp(
                                     (context as? Activity)?.finish()
                                     Unit
                                 }
-                                Button(
+                                tv.medusa.app.ui.components.MedusaThemedButton(
                                     onClick = retryCheck,
-                                    modifier = Modifier
-                                        .focusRequester(updateButtonFocusRequester)
-                                        .handleTouchClick(onClick = retryCheck),
-                                    scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                                    border = ButtonDefaults.border(
-                                        border = Border.None,
-                                        focusedBorder = Border.None
-                                    ),
-                                    colors = ButtonDefaults.colors(
-                                        containerColor = TvPalette.GlassRaised,
-                                        contentColor = TextPrimary,
-                                        focusedContainerColor = themeFocusColor,
-                                        focusedContentColor = themeFocusContent
-                                    ),
-                                    shape = ButtonDefaults.shape(TvChipDefaults.Shape)
-                                ) {
-                                    Text(stringResource(R.string.update_retry), fontSize = 13.sp)
+                                    activeColor = themeFocusColor,
+                                    aquaHeight = 42.dp,
+                                    aquaPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+                                    classicContainerColor = TvPalette.GlassRaised,
+                                    classicContentColor = TextPrimary,
+                                    classicFocusedContainerColor = themeFocusColor,
+                                    classicFocusedContentColor = themeFocusContent,
+                                    classicShape = TvChipDefaults.Shape,
+                                    classicPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                    classicButtonBorder = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
+                                    focusRequester = updateButtonFocusRequester,
+                                    modifier = Modifier.handleTouchClick(onClick = retryCheck)
+                                ) { tint, focused, isAqua ->
+                                    Text(
+                                        text = stringResource(R.string.update_retry),
+                                        color = tint,
+                                        fontWeight = if (isAqua && focused) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = 13.sp
+                                    )
                                 }
-                                Button(
+                                tv.medusa.app.ui.components.MedusaThemedButton(
                                     onClick = closeApp,
-                                    modifier = Modifier.handleTouchClick(onClick = closeApp),
-                                    scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                                    border = ButtonDefaults.border(
-                                        border = Border.None,
-                                        focusedBorder = Border.None
-                                    ),
-                                    colors = ButtonDefaults.colors(
-                                        containerColor = TvPalette.GlassSubtle,
-                                        contentColor = TextPrimary,
-                                        focusedContainerColor = themeFocusColor,
-                                        focusedContentColor = themeFocusContent
-                                    ),
-                                    shape = ButtonDefaults.shape(TvChipDefaults.Shape)
-                                ) {
-                                    Text(stringResource(R.string.update_exit), fontSize = 13.sp)
+                                    activeColor = themeFocusColor,
+                                    aquaHeight = 42.dp,
+                                    aquaPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+                                    classicContainerColor = TvPalette.GlassSubtle,
+                                    classicContentColor = TextPrimary,
+                                    classicFocusedContainerColor = themeFocusColor,
+                                    classicFocusedContentColor = themeFocusContent,
+                                    classicShape = TvChipDefaults.Shape,
+                                    classicPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                    classicButtonBorder = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
+                                    modifier = Modifier.handleTouchClick(onClick = closeApp)
+                                ) { tint, focused, isAqua ->
+                                    Text(
+                                        text = stringResource(R.string.update_exit),
+                                        color = tint,
+                                        fontWeight = if (isAqua && focused) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = 13.sp
+                                    )
                                 }
                             }
 
@@ -948,26 +977,25 @@ fun MedusaApp(
                                         updateDismissed = true
                                     }
                                 }
-                                Button(
+                                tv.medusa.app.ui.components.MedusaThemedButton(
                                     onClick = dismissUpdate,
                                     enabled = !isDownloading,
-                                    modifier = Modifier.handleTouchClick(enabled = !isDownloading, onClick = dismissUpdate),
-                                    scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-                                    border = ButtonDefaults.border(
-                                        border = Border.None,
-                                        focusedBorder = Border.None
-                                    ),
-                                    colors = ButtonDefaults.colors(
-                                        containerColor = TvPalette.GlassSubtle,
-                                        contentColor = TvPalette.TextMuted,
-                                        focusedContainerColor = themeFocusColor,
-                                        focusedContentColor = themeFocusContent
-                                    ),
-                                    shape = ButtonDefaults.shape(TvChipDefaults.Shape)
-                                ) {
+                                    activeColor = themeFocusColor,
+                                    aquaHeight = 42.dp,
+                                    aquaPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+                                    classicContainerColor = TvPalette.GlassSubtle,
+                                    classicContentColor = TvPalette.TextMuted,
+                                    classicFocusedContainerColor = themeFocusColor,
+                                    classicFocusedContentColor = themeFocusContent,
+                                    classicShape = TvChipDefaults.Shape,
+                                    classicPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                    classicButtonBorder = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
+                                    modifier = Modifier.handleTouchClick(enabled = !isDownloading, onClick = dismissUpdate)
+                                ) { tint, focused, isAqua ->
                                     Text(
                                         text = stringResource(R.string.update_later),
-                                        fontWeight = FontWeight.Medium,
+                                        color = tint,
+                                        fontWeight = if (isAqua && focused) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 13.sp
                                     )
                                 }

@@ -159,7 +159,37 @@ private fun BrandCard(
     val accentColor = TvAccent.getColor(accentKey)
     val focusColor = if (isMonochrome) TextPrimary else accentColor
 
-    val cardShape = RoundedCornerShape(10.dp)
+    val isAqua = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+    val cardShape = RoundedCornerShape(if (isAqua) 12.dp else 10.dp)
+    val cardBg = if (isAqua) {
+        if (isFocused) {
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(Color(0x9900B4D8), Color(0x99062C42))
+            )
+        } else {
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(Color(0xB80A263A), Color(0xC2051523))
+            )
+        }
+    } else {
+        val c = if (isFocused) tv.medusa.app.ui.theme.AbyssSurfaceElevated else tv.medusa.app.ui.theme.TvPalette.SurfaceCard
+        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c, c))
+    }
+    val cardBorder = if (isAqua) {
+        if (isFocused) {
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color(0xF0FFFFFF), Color(0x5500D2FF), Color(0x778BFFFF))
+            )
+        } else {
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color(0x368BFFFF), Color(0x0E00D2FF), Color(0x1C8BFFFF))
+            )
+        }
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(if (isFocused) focusColor else Color.Transparent, if (isFocused) focusColor else Color.Transparent)
+        )
+    }
 
     Card(
         onClick = onClick,
@@ -174,18 +204,12 @@ private fun BrandCard(
             .height(64.dp)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(cardShape)
-            .then(if (isFocused) Modifier.border(1.5.dp, focusColor, cardShape) else Modifier)
+            .border(if (isFocused) 1.3.dp else 0.85.dp, cardBorder, cardShape)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    if (isFocused) {
-                        tv.medusa.app.ui.theme.AbyssSurfaceElevated
-                    } else {
-                        tv.medusa.app.ui.theme.TvPalette.SurfaceCard
-                    }
-                )
+                .background(cardBg)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Image(

@@ -209,10 +209,21 @@ fun SearchScreen(
         label = "cursorAlpha"
     )
 
-    Column(
+    val isAqua = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+    tv.medusa.app.ui.components.LiquidLensBackdropHost(
         modifier = Modifier
             .fillMaxSize()
-            .background(tv.medusa.app.ui.theme.AbyssVoid)
+            .background(tv.medusa.app.ui.components.medusaScreenBackgroundBrush()),
+        backdrop = {
+            tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                intensity = 0.95f,
+                showBubbles = true,
+                showBaseGradient = true
+            )
+        }
+    ) {
+    Column(
+        modifier = Modifier.fillMaxSize()
     ) {
         // Universal Persistent TV TopBar
         TvTopBar(
@@ -248,10 +259,22 @@ fun SearchScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
-                        .background(tv.medusa.app.ui.theme.TvPalette.SurfaceChip, RoundedCornerShape(10.dp))
+                        .height(54.dp)
+                        .background(
+                            if (isAqua) tv.medusa.app.ui.components.MedusaWaterPalette.innerWellBrush
+                            else androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(tv.medusa.app.ui.theme.TvPalette.SurfaceChip, tv.medusa.app.ui.theme.TvPalette.SurfaceChip)
+                            ),
+                            RoundedCornerShape(if (isAqua) 14.dp else 10.dp)
+                        )
                         .then(
-                            if (uiState.query.isNotEmpty()) {
+                            if (isAqua) {
+                                Modifier.border(
+                                    width = if (uiState.query.isNotEmpty()) 1.1.dp else 0.85.dp,
+                                    color = if (uiState.query.isNotEmpty()) Color(0x888BFFFF) else Color(0x388BFFFF),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                            } else if (uiState.query.isNotEmpty()) {
                                 Modifier.border(1.dp, focusColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                             } else Modifier
                         )
@@ -291,72 +314,121 @@ fun SearchScreen(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isVoiceSearchAvailable) {
-                            Button(
-                                onClick = {
-                                    try {
-                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                            putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+                            if (!isAqua) {
+                                Button(
+                                    onClick = {
+                                        try {
+                                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                                putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+                                            }
+                                            voiceSearchLauncher.launch(intent)
+                                        } catch (e: Exception) {
+                                            Log.w("SearchScreen", "Voice recognition activity not found", e)
                                         }
-                                        voiceSearchLauncher.launch(intent)
-                                    } catch (e: Exception) {
-                                        Log.w("SearchScreen", "Voice recognition activity not found", e)
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
-                                shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                                colors = ButtonDefaults.colors(
-                                    containerColor = tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
-                                    contentColor = if (isMonochrome) TextPrimary else focusColor,
-                                    focusedContainerColor = focusColor,
-                                    focusedContentColor = focusContent
-                                ),
-                                border = ButtonDefaults.border(
-                                    border = Border.None,
-                                    focusedBorder = Border.None
-                                ),
-                                modifier = Modifier
-                                    .height(44.dp)
-                                    .focusRequester(micFocusRequester)
-                                    .focusProperties {
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
+                                    shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                                    colors = ButtonDefaults.colors(
+                                        containerColor = tv.medusa.app.ui.theme.TvPalette.GlassSubtle,
+                                        contentColor = if (isMonochrome) TextPrimary else focusColor,
+                                        focusedContainerColor = focusColor,
+                                        focusedContentColor = focusContent
+                                    ),
+                                    border = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .focusRequester(micFocusRequester)
+                                        .focusProperties {
+                                            right = predictiveFocusRequester
+                                            down = initialKeyFocusRequester
+                                            up = topBarSearchFocusRequester
+                                        }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = stringResource(R.string.search_voice_title),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                tv.medusa.app.ui.components.LiquidLensSurface(
+                                    onClick = {
+                                        try {
+                                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                                putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+                                            }
+                                            voiceSearchLauncher.launch(intent)
+                                        } catch (e: Exception) {
+                                            Log.w("SearchScreen", "Voice recognition activity not found", e)
+                                        }
+                                    },
+                                    height = 38.dp,
+                                    width = 38.dp,
+                                    contentPadding = PaddingValues(0.dp),
+                                    focusRequester = micFocusRequester,
+                                    modifier = Modifier.focusProperties {
                                         right = predictiveFocusRequester
                                         down = initialKeyFocusRequester
                                         up = topBarSearchFocusRequester
                                     }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Mic,
-                                    contentDescription = stringResource(R.string.search_voice_title),
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                ) { tint, focused ->
+                                    Icon(
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = stringResource(R.string.search_voice_title),
+                                        tint = if (focused) Color.White else tint,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.width(6.dp))
                         }
 
-                        // Selector de Modo Predictivo sobrio y limpio
-                        Button(
-                            onClick = { viewModel.togglePredictive() },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                            colors = ButtonDefaults.colors(
-                                containerColor = if (uiState.isPredictiveActive) {
-                                    if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassRaised else focusColor.copy(alpha = 0.18f)
-                                } else Color(0x0AFFFFFF),
-                                contentColor = if (uiState.isPredictiveActive) {
-                                    if (isMonochrome) TextPrimary else focusColor
-                                } else tv.medusa.app.ui.theme.TvPalette.Placeholder,
-                                focusedContainerColor = focusColor,
-                                focusedContentColor = focusContent
-                            ),
-                            border = ButtonDefaults.border(
-                                border = Border.None,
-                                focusedBorder = Border.None
-                            ),
-                            modifier = Modifier
-                                .height(34.dp)
-                                .focusRequester(predictiveFocusRequester)
-                                .focusProperties {
+                        if (!isAqua) {
+                            Button(
+                                onClick = { viewModel.togglePredictive() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                                colors = ButtonDefaults.colors(
+                                    containerColor = if (uiState.isPredictiveActive) {
+                                        if (isMonochrome) tv.medusa.app.ui.theme.TvPalette.GlassRaised else focusColor.copy(alpha = 0.18f)
+                                    } else Color(0x0AFFFFFF),
+                                    contentColor = if (uiState.isPredictiveActive) {
+                                        if (isMonochrome) TextPrimary else focusColor
+                                    } else tv.medusa.app.ui.theme.TvPalette.Placeholder,
+                                    focusedContainerColor = focusColor,
+                                    focusedContentColor = focusContent
+                                ),
+                                border = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .focusRequester(predictiveFocusRequester)
+                                    .focusProperties {
+                                        left = if (isVoiceSearchAvailable) micFocusRequester else FocusRequester.Default
+                                        down = initialKeyFocusRequester
+                                        up = topBarSearchFocusRequester
+                                    }
+                            ) {
+                                Text(
+                                    text = if (uiState.isPredictiveActive) stringResource(R.string.search_keyboard_auto)
+                                    else stringResource(R.string.search_keyboard_free),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp
+                                )
+                            }
+                        } else {
+                            // Selector de Modo Predictivo en agua translúcida
+                            tv.medusa.app.ui.components.LiquidLensSurface(
+                                onClick = { viewModel.togglePredictive() },
+                                isActive = uiState.isPredictiveActive,
+                                activeColor = if (isMonochrome) TextPrimary else focusColor,
+                                height = 38.dp,
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                focusRequester = predictiveFocusRequester,
+                                modifier = Modifier.focusProperties {
                                     left = if (isVoiceSearchAvailable) {
                                         micFocusRequester
                                     } else {
@@ -365,17 +437,20 @@ fun SearchScreen(
                                     down = initialKeyFocusRequester
                                     up = topBarSearchFocusRequester
                                 }
-                        ) {
-                            Text(
-                                text = if (uiState.isPredictiveActive) {
-                                    stringResource(R.string.search_keyboard_auto)
-                                } else {
-                                    stringResource(R.string.search_keyboard_free)
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
-                            )
+                            ) { tint, focused ->
+                                Text(
+                                    text = if (uiState.isPredictiveActive) {
+                                        stringResource(R.string.search_keyboard_auto)
+                                    } else {
+                                        stringResource(R.string.search_keyboard_free)
+                                    },
+                                    color = if (focused) Color.White else tint,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (focused || uiState.isPredictiveActive) FontWeight.Bold else FontWeight.SemiBold,
+                                    letterSpacing = 0.4.sp,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -439,15 +514,35 @@ fun SearchScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(64.dp)
-                                    .background(Color(0x12FFFFFF), CircleShape),
+                                    .size(72.dp)
+                                    .then(
+                                        if (isAqua) {
+                                            // Apple-style subtle diagonal glass circle (no vinyl record concentric ring!)
+                                            Modifier
+                                                .background(
+                                                    androidx.compose.ui.graphics.Brush.linearGradient(
+                                                        listOf(Color(0x2E8BFFFF), Color(0x160A283D))
+                                                    ),
+                                                    CircleShape
+                                                )
+                                                .border(
+                                                    0.9.dp,
+                                                    androidx.compose.ui.graphics.Brush.linearGradient(
+                                                        listOf(Color(0xA6E0FFFF), Color(0x1200D2FF), Color(0x308BFFFF))
+                                                    ),
+                                                    CircleShape
+                                                )
+                                        } else {
+                                            Modifier.background(Color(0x12FFFFFF), CircleShape)
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Search,
                                     contentDescription = null,
-                                    tint = TextPrimary.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(28.dp)
+                                    tint = Color(0xFFE6FAFF),
+                                    modifier = Modifier.size(30.dp)
                                 )
                             }
 
@@ -715,6 +810,7 @@ fun SearchScreen(
                 }
             }
         }
+    }
     }
 
     contextMenuPerson?.let { person ->

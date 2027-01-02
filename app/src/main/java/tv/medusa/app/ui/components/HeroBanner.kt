@@ -63,6 +63,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -188,7 +192,7 @@ fun HeroBanner(
     // Sin material completo no hay portada: las filas suben y no se reserva un panel negro.
     if (currentSlideState is HeroSlideState.Empty) return
 
-    Box(
+    LiquidLensBackdropHost(
         modifier = modifier
             .fillMaxWidth()
             .height(430.dp)
@@ -208,15 +212,15 @@ fun HeroBanner(
                         }
                     )
                 }
-            }
-    ) {
-        // Crossfade cinematográfico de la imagen de fondo con proporción nativa (16:9 sin recortes de cabezas ni bordes)
-        Crossfade(
-            targetState = currentSlideState,
-            animationSpec = tween(durationMillis = 400),
-            label = "heroBackdropCrossfade"
-        ) { slideState ->
-            Box(modifier = Modifier.fillMaxSize()) {
+            },
+        backdrop = {
+            // Crossfade cinematográfico de la imagen de fondo con proporción nativa (16:9 sin recortes de cabezas ni bordes)
+            Crossfade(
+                targetState = currentSlideState,
+                animationSpec = tween(durationMillis = 400),
+                label = "heroBackdropCrossfade"
+            ) { slideState ->
+                Box(modifier = Modifier.fillMaxSize()) {
                 when (slideState) {
                     is HeroSlideState.Seasonal -> {
                         Box(
@@ -224,6 +228,30 @@ fun HeroBanner(
                                 .fillMaxHeight()
                                 .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                 .align(Alignment.CenterEnd)
+                                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                                .drawWithContent {
+                                    drawContent()
+                                    // Seamless left fade into living ocean backdrop (zero vertical seam)
+                                    drawRect(
+                                        brush = Brush.horizontalGradient(
+                                            0.00f to Color.Transparent,
+                                            0.20f to Color.Black.copy(alpha = 0.55f),
+                                            0.44f to Color.Black,
+                                            1.00f to Color.Black
+                                        ),
+                                        blendMode = BlendMode.DstIn
+                                    )
+                                    // Seamless bottom fade into ocean depth below hero
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0.00f to Color.Black,
+                                            0.68f to Color.Black,
+                                            0.90f to Color.Black.copy(alpha = 0.35f),
+                                            1.00f to Color.Transparent
+                                        ),
+                                        blendMode = BlendMode.DstIn
+                                    )
+                                }
                         ) {
                             Image(
                                 painter = painterResource(slideState.event.backdropResId),
@@ -231,38 +259,6 @@ fun HeroBanner(
                                 contentScale = ContentScale.Crop,
                                 alignment = Alignment.Center,
                                 modifier = Modifier.fillMaxSize()
-                            )
-                            // Suave desvanecimiento horizontal a la izquierda
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            colors = listOf(
-                                                AbyssVoid,
-                                                AbyssVoid.copy(alpha = 0.93f),
-                                                AbyssVoid.copy(alpha = 0.20f),
-                                                Color.Transparent
-                                            ),
-                                            startX = 0f,
-                                            endX = 260f
-                                        )
-                                    )
-                            )
-                            // Suave desvanecimiento inferior para integrar con la fila siguiente
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                Color.Transparent,
-                                                AbyssVoid.copy(alpha = 0.35f),
-                                                AbyssVoid
-                                            )
-                                        )
-                                    )
                             )
                         }
                     }
@@ -279,6 +275,30 @@ fun HeroBanner(
                                     .fillMaxHeight()
                                     .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                                     .align(Alignment.CenterEnd)
+                                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                                    .drawWithContent {
+                                        drawContent()
+                                        // Seamless left fade into living ocean backdrop (zero vertical seam)
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                0.00f to Color.Transparent,
+                                                0.20f to Color.Black.copy(alpha = 0.55f),
+                                                0.44f to Color.Black,
+                                                1.00f to Color.Black
+                                            ),
+                                            blendMode = BlendMode.DstIn
+                                        )
+                                        // Seamless bottom fade into ocean depth below hero
+                                        drawRect(
+                                            brush = Brush.verticalGradient(
+                                                0.00f to Color.Black,
+                                                0.68f to Color.Black,
+                                                0.90f to Color.Black.copy(alpha = 0.35f),
+                                                1.00f to Color.Transparent
+                                            ),
+                                            blendMode = BlendMode.DstIn
+                                        )
+                                    }
                             ) {
                                 AsyncImage(
                                     model = backdrop,
@@ -290,44 +310,12 @@ fun HeroBanner(
                                     },
                                     modifier = Modifier.fillMaxSize()
                                 )
-                                // Suave desvanecimiento horizontal a la izquierda para fundirse con la zona de texto
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                colors = listOf(
-                                                    AbyssVoid,
-                                                    AbyssVoid.copy(alpha = 0.93f),
-                                                    AbyssVoid.copy(alpha = 0.20f),
-                                                    Color.Transparent
-                                                ),
-                                                startX = 0f,
-                                                endX = 260f
-                                            )
-                                        )
-                                )
-                                // Suave desvanecimiento inferior para integrar con la fila siguiente
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.Transparent,
-                                                    Color.Transparent,
-                                                    AbyssVoid.copy(alpha = 0.35f),
-                                                    AbyssVoid
-                                                )
-                                            )
-                                        )
-                                )
                             }
                         } else {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(AbyssSurface)
+                                    .background(Color.Transparent)
                             )
                         }
                     }
@@ -335,30 +323,33 @@ fun HeroBanner(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(AbyssSurface)
+                                .background(Color.Transparent)
                         )
                     }
                 }
             }
         }
 
-        // Horizontal gradient for dark left text background
+        // Soft translucent left readability veil (no hard edge; neutral dark when classic, pelagic blue in Aqua)
+        val isAquaHero = tv.medusa.app.ui.theme.LocalIsAquaTheme.current
+        val veilBase = if (isAquaHero) Color(0xFF031220) else AbyssVoid
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .fillMaxWidth(0.60f)
+                .fillMaxWidth(0.62f)
                 .background(
                     Brush.horizontalGradient(
-                        colors = listOf(
-                            AbyssVoid.copy(alpha = 0.96f),
-                            AbyssVoid.copy(alpha = 0.92f),
-                            AbyssVoid.copy(alpha = 0.60f),
-                            AbyssVoid.copy(alpha = 0.20f),
-                            Color.Transparent
+                        colorStops = arrayOf(
+                            0.00f to veilBase.copy(alpha = if (isAquaHero) 0.72f else 0.90f),
+                            0.48f to veilBase.copy(alpha = if (isAquaHero) 0.54f else 0.72f),
+                            0.80f to veilBase.copy(alpha = if (isAquaHero) 0.18f else 0.25f),
+                            1.00f to Color.Transparent
                         )
                     )
                 )
         )
+        },
+        content = {
 
 
         if (currentSlideState !is HeroSlideState.Empty) {
@@ -594,99 +585,159 @@ fun HeroBanner(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 val isSeasonalActive = currentSlideState is HeroSlideState.Seasonal
+                val showHeroIcons = buttonStyle != BUTTON_STYLE_TEXT_ONLY
+                val showHeroText = buttonStyle != BUTTON_STYLE_ICONS_ONLY
+                val effectiveShowIcons = if (!showHeroIcons && !showHeroText) true else showHeroIcons
+                val iconOnly = effectiveShowIcons && !showHeroText
+                val playLabel = if (isSeasonalActive) {
+                    stringResource(R.string.seasonal_view_collection)
+                } else {
+                    stringResource(R.string.detail_play)
+                }
+                val hasInfoButton = currentSlideState is HeroSlideState.Movie
+                val actionIcon = if (isSeasonalActive) Icons.AutoMirrored.Rounded.PlaylistPlay else Icons.Rounded.PlayArrow
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    val playLabel = if (isSeasonalActive) {
-                        stringResource(R.string.seasonal_view_collection)
-                    } else {
-                        stringResource(R.string.detail_play)
+                val onPlayAction: () -> Unit = {
+                    when (currentSlideState) {
+                        is HeroSlideState.Seasonal -> onExploreSeasonal?.invoke()
+                        is HeroSlideState.Movie -> onPlayClick(currentSlideState.item)
+                        HeroSlideState.Empty -> {}
                     }
-                    val hasInfoButton = currentSlideState is HeroSlideState.Movie
-                    val actionIcon = if (isSeasonalActive) Icons.AutoMirrored.Rounded.PlaylistPlay else Icons.Rounded.PlayArrow
-                    MasterFilmTrigger(
-                        label = playLabel,
-                        technicalSpec = null,
-                        icon = actionIcon,
-                        focusColor = focusColor,
-                        focusContentColor = focusContent,
-                        focusRequester = effectiveActionFocusRequester,
-                        buttonStyle = buttonStyle,
-                        modifier = Modifier
-                            .onPreviewKeyEvent { keyEvent ->
-                                if (keyEvent.type == KeyEventType.KeyDown) {
-                                    if (keyEvent.key == Key.DirectionUp && onUpFromHero != null) {
-                                        onUpFromHero()
-                                        true
-                                    } else if (keyEvent.key == Key.DirectionLeft && totalSlides > 1) {
-                                        carouselIndex = if (carouselIndex > 0) carouselIndex - 1 else totalSlides - 1
-                                        effectiveActionFocusRequester.requestFocus()
-                                        true
-                                    } else if (keyEvent.key == Key.DirectionRight && !hasInfoButton && totalSlides > 1) {
-                                        carouselIndex = (carouselIndex + 1) % totalSlides
-                                        effectiveActionFocusRequester.requestFocus()
-                                        true
-                                    } else false
-                                } else false
-                            },
-                        onClick = {
-                            when (currentSlideState) {
-                                is HeroSlideState.Seasonal -> onExploreSeasonal?.invoke()
-                                is HeroSlideState.Movie -> onPlayClick(currentSlideState.item)
-                                HeroSlideState.Empty -> {}
+                }
+                val playKeyMod = Modifier.onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.type == KeyEventType.KeyDown) {
+                        if (keyEvent.key == Key.DirectionUp && onUpFromHero != null) {
+                            onUpFromHero(); true
+                        } else if (keyEvent.key == Key.DirectionLeft && totalSlides > 1) {
+                            carouselIndex = if (carouselIndex > 0) carouselIndex - 1 else totalSlides - 1
+                            effectiveActionFocusRequester.requestFocus(); true
+                        } else if (keyEvent.key == Key.DirectionRight && !hasInfoButton && totalSlides > 1) {
+                            carouselIndex = (carouselIndex + 1) % totalSlides
+                            effectiveActionFocusRequester.requestFocus(); true
+                        } else false
+                    } else false
+                }
+                val detailsKeyMod = Modifier.onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.type == KeyEventType.KeyDown) {
+                        if (keyEvent.key == Key.DirectionUp && onUpFromHero != null) {
+                            onUpFromHero(); true
+                        } else if (keyEvent.key == Key.DirectionRight && totalSlides > 1) {
+                            carouselIndex = (carouselIndex + 1) % totalSlides
+                            effectiveActionFocusRequester.requestFocus(); true
+                        } else false
+                    } else false
+                }
+                val onDetailsAction: () -> Unit = {
+                    onDetailClick((currentSlideState as HeroSlideState.Movie).item)
+                }
+
+                if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MasterFilmTrigger(
+                            label = playLabel,
+                            technicalSpec = null,
+                            icon = actionIcon,
+                            focusColor = focusColor,
+                            focusContentColor = focusContent,
+                            focusRequester = effectiveActionFocusRequester,
+                            buttonStyle = buttonStyle,
+                            modifier = playKeyMod,
+                            onClick = onPlayAction
+                        )
+
+                        if (hasInfoButton) {
+                            val showDetailsText = buttonStyle != BUTTON_STYLE_ICONS_ONLY
+                            if (!showDetailsText) {
+                                CinemaOrbitDial(
+                                    icon = Icons.Rounded.Info,
+                                    contentDescription = stringResource(R.string.common_details),
+                                    focusColor = focusColor,
+                                    focusContentColor = focusContent,
+                                    modifier = detailsKeyMod,
+                                    onClick = onDetailsAction
+                                )
+                            } else {
+                                MasterFilmTrigger(
+                                    label = stringResource(R.string.common_details),
+                                    icon = Icons.Rounded.Info,
+                                    focusColor = focusColor,
+                                    focusContentColor = focusContent,
+                                    buttonStyle = buttonStyle,
+                                    modifier = detailsKeyMod,
+                                    onClick = onDetailsAction
+                                )
                             }
                         }
-                    )
+                    }
+                } else LiquidLensBar(
+                    contentPadding = PaddingValues(5.dp),
+                    horizontalSpacing = 4.dp
+                ) {
+                    LiquidLensItem(
+                        key = "hero_play",
+                        activeColor = focusColor,
+                        height = 44.dp,
+                        width = if (iconOnly) 44.dp else null,
+                        contentPadding = if (iconOnly) PaddingValues(0.dp) else PaddingValues(horizontal = 20.dp),
+                        modifier = Modifier
+                            .focusRequester(effectiveActionFocusRequester)
+                            .then(playKeyMod),
+                        onClick = onPlayAction
+                    ) { tint, focused ->
+                        if (effectiveShowIcons) {
+                            Icon(
+                                imageVector = actionIcon,
+                                contentDescription = if (!showHeroText) playLabel else null,
+                                tint = tint,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        if (showHeroText) {
+                            if (effectiveShowIcons) Spacer(modifier = Modifier.width(7.dp))
+                            Text(
+                                text = playLabel,
+                                color = tint,
+                                fontSize = 13.sp,
+                                fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
 
                     if (hasInfoButton) {
-                        val showDetailsText = buttonStyle != BUTTON_STYLE_ICONS_ONLY
-                        if (!showDetailsText) {
-                            CinemaOrbitDial(
-                                icon = Icons.Rounded.Info,
-                                contentDescription = stringResource(R.string.common_details),
-                                focusColor = focusColor,
-                                focusContentColor = focusContent,
-                                modifier = Modifier.onPreviewKeyEvent { keyEvent ->
-                                    if (keyEvent.type == KeyEventType.KeyDown) {
-                                        if (keyEvent.key == Key.DirectionUp && onUpFromHero != null) {
-                                            onUpFromHero()
-                                            true
-                                        } else if (keyEvent.key == Key.DirectionRight && totalSlides > 1) {
-                                            carouselIndex = (carouselIndex + 1) % totalSlides
-                                            effectiveActionFocusRequester.requestFocus()
-                                            true
-                                        } else false
-                                    } else false
-                                },
-                                onClick = {
-                                    onDetailClick((currentSlideState as HeroSlideState.Movie).item)
-                                }
-                            )
-                        } else {
-                            MasterFilmTrigger(
-                                label = stringResource(R.string.common_details),
-                                icon = Icons.Rounded.Info,
-                                focusColor = focusColor,
-                                focusContentColor = focusContent,
-                                buttonStyle = buttonStyle,
-                                modifier = Modifier.onPreviewKeyEvent { keyEvent ->
-                                    if (keyEvent.type == KeyEventType.KeyDown) {
-                                        if (keyEvent.key == Key.DirectionUp && onUpFromHero != null) {
-                                            onUpFromHero()
-                                            true
-                                        } else if (keyEvent.key == Key.DirectionRight && totalSlides > 1) {
-                                            carouselIndex = (carouselIndex + 1) % totalSlides
-                                            effectiveActionFocusRequester.requestFocus()
-                                            true
-                                        } else false
-                                    } else false
-                                },
-                                onClick = {
-                                    onDetailClick((currentSlideState as HeroSlideState.Movie).item)
-                                }
-                            )
+                        val detailsLabel = stringResource(R.string.common_details)
+                        LiquidLensItem(
+                            key = "hero_details",
+                            activeColor = focusColor,
+                            height = 44.dp,
+                            width = if (iconOnly) 44.dp else null,
+                            contentPadding = if (iconOnly) PaddingValues(0.dp) else PaddingValues(horizontal = 16.dp),
+                            modifier = detailsKeyMod,
+                            onClick = onDetailsAction
+                        ) { tint, focused ->
+                            if (effectiveShowIcons) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = if (!showHeroText) detailsLabel else null,
+                                    tint = tint,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            if (showHeroText) {
+                                if (effectiveShowIcons) Spacer(modifier = Modifier.width(7.dp))
+                                Text(
+                                    text = detailsLabel,
+                                    color = tint,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -737,5 +788,6 @@ fun HeroBanner(
                 }
             }
         }
-    }
+        } // content
+    )
 }

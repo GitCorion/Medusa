@@ -143,10 +143,17 @@ fun PersonScreen(
         }
     }
 
-    Box(
+    tv.medusa.app.ui.components.LiquidLensBackdropHost(
         modifier = Modifier
             .fillMaxSize()
-            .background(AbyssVoid)
+            .background(tv.medusa.app.ui.components.medusaScreenBackgroundBrush()),
+        backdrop = {
+            tv.medusa.app.ui.components.MedusaWaterAtmosphere(
+                intensity = 0.90f,
+                showBubbles = true,
+                showBaseGradient = true
+            )
+        }
     ) {
         when (val state = uiState) {
             is PersonUiState.Loading -> {
@@ -510,65 +517,67 @@ private fun PersonFavoriteActionButton(
     }
 
     val padding = when {
-        showIcons && showText -> PaddingValues(start = 16.dp, end = 18.dp, top = 10.dp, bottom = 10.dp)
+        showIcons && !showText -> PaddingValues(horizontal = 13.dp, vertical = 10.dp)
+        !showIcons && showText -> PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 10.dp)
         else -> PaddingValues(horizontal = 16.dp, vertical = 10.dp)
     }
+    val iconOnly = showIcons && !showText
 
-    Button(
+    tv.medusa.app.ui.components.MedusaThemedButton(
         onClick = onClick,
-        contentPadding = padding,
-        scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-        colors = ButtonDefaults.colors(
-            containerColor = if (isFavorite) focusColor.copy(alpha = 0.22f) else TvPalette.GlassRaised,
-            contentColor = if (isFavorite) focusColor else TextPrimary,
-            focusedContainerColor = focusColor,
-            focusedContentColor = focusContent
-        ),
-        shape = ButtonDefaults.shape(RoundedCornerShape(10.dp)),
-        border = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
-        modifier = modifier
-            .height(44.dp)
-            .handleTouchClick { onClick() }
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (showIcons) {
-                val easing = remember { CubicBezierEasing(0.2f, 0f, 0f, 1f) }
-                AnimatedContent(
-                    targetState = isFavorite,
-                    transitionSpec = {
-                        if (reduceMotion) {
-                            fadeIn(tween(150)) togetherWith fadeOut(tween(150))
-                        } else {
-                            (fadeIn(tween(300, easing = easing)) +
-                                scaleIn(
-                                    initialScale = 0.25f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
-                                )) togetherWith
-                                (fadeOut(tween(150)) + scaleOut(targetScale = 0.25f, animationSpec = tween(150)))
-                        }
-                    },
-                    label = "personFavoriteIcon"
-                ) { fav ->
-                    Icon(
-                        imageVector = if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = label,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-            if (showText || !showIcons) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+        isActive = isFavorite,
+        activeColor = focusColor,
+        aquaHeight = 44.dp,
+        aquaWidth = if (iconOnly) 44.dp else null,
+        aquaPadding = if (iconOnly) PaddingValues(0.dp) else PaddingValues(horizontal = 16.dp),
+        classicContainerColor = if (isFavorite) focusColor.copy(alpha = 0.22f) else TvPalette.GlassRaised,
+        classicContentColor = if (isFavorite) focusColor else TextPrimary,
+        classicFocusedContainerColor = focusColor,
+        classicFocusedContentColor = focusContent,
+        classicShape = RoundedCornerShape(10.dp),
+        classicPadding = padding,
+        classicHeight = 44.dp,
+        modifier = modifier.handleTouchClick { onClick() }
+    ) { tint, focused, isAqua ->
+        if (showIcons) {
+            val easing = remember { CubicBezierEasing(0.2f, 0f, 0f, 1f) }
+            AnimatedContent(
+                targetState = isFavorite,
+                transitionSpec = {
+                    if (reduceMotion) {
+                        fadeIn(tween(150)) togetherWith fadeOut(tween(150))
+                    } else {
+                        (fadeIn(tween(300, easing = easing)) +
+                            scaleIn(
+                                initialScale = 0.25f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            )) togetherWith
+                            (fadeOut(tween(150)) + scaleOut(targetScale = 0.25f, animationSpec = tween(150)))
+                    }
+                },
+                label = "personFavoriteIcon"
+            ) { fav ->
+                Icon(
+                    imageVector = if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = label,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
                 )
             }
+        }
+        if (showText || !showIcons) {
+            if (showIcons) Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = label,
+                color = tint,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (isAqua && (focused || isFavorite)) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

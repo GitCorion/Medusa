@@ -61,61 +61,84 @@ fun CinemaOrbitDial(
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
-        Button(
-            onClick = onClick,
-            contentPadding = PaddingValues(0.dp),
-            scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
-            colors = ButtonDefaults.colors(
-                containerColor = when {
-                    isFocused -> focusColor
-                    isActive -> focusColor.copy(alpha = 0.22f)
-                    else -> tv.medusa.app.ui.theme.AbyssSurface
-                },
-                contentColor = when {
-                    isFocused -> focusContentColor
-                    isActive -> focusColor
-                    else -> TextPrimary
-                },
-                focusedContainerColor = focusColor,
-                focusedContentColor = focusContentColor
-            ),
-            shape = ButtonDefaults.shape(shape = CircleShape),
-            border = ButtonDefaults.border(
-                border = androidx.tv.material3.Border.None,
-                focusedBorder = androidx.tv.material3.Border.None
-            ),
-            modifier = Modifier
-                .size(sizeDp)
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                .onFocusChanged { isFocused = it.isFocused }
-                .handleTouchClick { onClick() }
+    if (!tv.medusa.app.ui.theme.LocalIsAquaTheme.current) {
+        Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(sizeDp)
-                    // Anillo concéntrico interno que simula el cilindro óptico de una lente
-                    .border(
-                        width = 0.5.dp,
-                        color = if (isFocused) focusContentColor.copy(alpha = 0.20f) else Color(0x15FFFFFF),
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    modifier = Modifier.size(iconSizeDp),
-                    tint = when {
+            Button(
+                onClick = onClick,
+                contentPadding = PaddingValues(0.dp),
+                scale = ButtonDefaults.scale(scale = 1.0f, focusedScale = 1.0f),
+                colors = ButtonDefaults.colors(
+                    containerColor = when {
+                        isFocused -> focusColor
+                        isActive -> focusColor.copy(alpha = 0.22f)
+                        else -> tv.medusa.app.ui.theme.AbyssSurface
+                    },
+                    contentColor = when {
                         isFocused -> focusContentColor
                         isActive -> focusColor
                         else -> TextPrimary
-                    }
-                )
+                    },
+                    focusedContainerColor = focusColor,
+                    focusedContentColor = focusContentColor
+                ),
+                shape = ButtonDefaults.shape(shape = CircleShape),
+                border = ButtonDefaults.border(
+                    border = androidx.tv.material3.Border.None,
+                    focusedBorder = androidx.tv.material3.Border.None
+                ),
+                modifier = Modifier
+                    .size(sizeDp)
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .handleTouchClick { onClick() }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(sizeDp)
+                        // Anillo concéntrico interno que simula el cilindro óptico de una lente
+                        .border(
+                            width = 0.5.dp,
+                            color = if (isFocused) focusContentColor.copy(alpha = 0.20f) else Color(0x15FFFFFF),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = contentDescription,
+                        modifier = Modifier.size(iconSizeDp),
+                        tint = when {
+                            isFocused -> focusContentColor
+                            isActive -> focusColor
+                            else -> TextPrimary
+                        }
+                    )
+                }
             }
         }
+        return
+    }
+
+    tv.medusa.app.ui.components.LiquidLensSurface(
+        onClick = onClick,
+        shape = CircleShape,
+        isActive = isActive,
+        activeColor = focusColor,
+        height = sizeDp,
+        width = sizeDp,
+        contentPadding = PaddingValues(0.dp),
+        focusRequester = focusRequester,
+        onFocusChange = { isFocused = it },
+        modifier = modifier.handleTouchClick { onClick() }
+    ) { tint, _ ->
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(iconSizeDp),
+            tint = tint
+        )
     }
 }
