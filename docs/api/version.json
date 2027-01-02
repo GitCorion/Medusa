@@ -1,11 +1,11 @@
 {
-  "versionCode": 1000233,
-  "versionName": "2.9.20",
+  "versionCode": 1000234,
+  "versionName": "2.10.0",
   "minSupportedVersionCode": 1000105,
   "forceUpdate": false,
   "killSwitch": false,
-  "releaseNotes": "Medusa 2.9.20",
-  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.9.20/Medusa.apk",
-  "apkSha256": "3571fd1bf77a2f6df06df0a40b6f7147296de2472be3284b3c21079922097466",
+  "releaseNotes": "### Añadido\n\n- **Nuevo tema independiente Aqua (`APP_THEME_AQUA`, `LocalIsAquaTheme`)**:\n  - Superficies de vidrio líquido (`LiquidLensBar`, `LiquidLensSurface`) con óptica AGSL, iluminación diagonal estilo Apple sin efecto de «disco de vinilo» en botones circulares y física fluida al navegar con el mando.\n  - Atmósfera submarina viva (`MedusaWaterAtmosphere`) con rayos de luz sesgados a la izquierda, cáusticas suaves y microburbujas ascendentes (fallback en Canvas para Android < 13).\n  - Disponible como 4.ª opción en **Ajustes → Interfaz y pantalla → Tema** junto a `Cian Medusa`, `Ámbar Cine` y `Monocromático`.\n- **Controles unificados multi-tema (`MedusaThemedControls`, `MedusaLogo`)**:\n  - Fuente única de verdad para botones y acciones (`MedusaThemedButton`, `TopBarTabSpec`, `FormatFilterSpec`, `DetailActionSpec`), de modo que cualquier alta, baja o cambio se refleja automáticamente en los 4 temas sin duplicar código.\n\n### Cambiado\n\n- **Rediseño de identidad «Seda y corriente» adaptativo por tema**:\n  - Nuevos logotipos `MEDUSA` y símbolo de medusa vertical en seda translúcida (sin neón eléctrico ni halo violeta) coloreados desde un maestro monocromático de alfa para `Aqua`, `Cian Medusa`, `Ámbar Cine` y `Monocromático` en cabecera, indicador de carga, onboarding y estados vacíos.\n  - Banner Android TV (`banner.png`) e iconos launcher (`ic_launcher`, `ic_launcher_round`) renovados a juego en todas las densidades.\n\n### Corregido\n\n- **Ámbar Cine en `UserPreferencesRepository.setAppTheme()`**: corregido el fallo que sobrescribía `ACCENT_COLOR` de vuelta a `ACCENT_CYAN` al aplicar temas clásicos, permitiendo que **Ámbar Cine** se aplique de forma consistente en toda la interfaz.",
+  "apkUrl": "https://github.com/GitCorion/Medusa/releases/download/v2.10.0/Medusa.apk",
+  "apkSha256": "53ca5b1484d461585744e3c93d7065bb4288f11eba1d63d20b066fc36212c1ce",
   "signatures": []
 }
