@@ -116,8 +116,7 @@ fun PlatformSelectionScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_medusa_header),
+                tv.medusa.app.ui.components.MedusaHeaderLogo(
                     contentDescription = "Medusa",
                     modifier = Modifier.height(34.dp)
                 )

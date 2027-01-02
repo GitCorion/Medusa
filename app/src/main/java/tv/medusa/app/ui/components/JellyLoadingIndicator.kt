@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tv.medusa.app.R
 
+import tv.medusa.app.ui.theme.LocalAccentColor
+import tv.medusa.app.ui.theme.LocalIsAquaTheme
 import tv.medusa.app.ui.theme.LocalIsMonochromeTheme
 import tv.medusa.app.ui.util.MotionPrefs
 
@@ -43,9 +45,10 @@ fun JellyLoadingIndicator(
     modifier: Modifier = Modifier,
     size: Dp = 72.dp,
     message: String? = null,
-    isMonochrome: Boolean = LocalIsMonochromeTheme.current
+    isMonochrome: Boolean = LocalIsMonochromeTheme.current,
+    isAqua: Boolean = LocalIsAquaTheme.current,
+    accentColorKey: String = LocalAccentColor.current
 ) {
-    val symbolRes = if (isMonochrome) R.drawable.ic_jelly_symbol_mono else R.drawable.ic_jelly_symbol
     val context = LocalContext.current
     if (remember(context) { MotionPrefs.reduceMotion(context) }) {
         // "Remove animations": estado estático, sin 5 transiciones infinitas.
@@ -54,10 +57,12 @@ fun JellyLoadingIndicator(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(
-                painter = painterResource(id = symbolRes),
+            MedusaJellySymbol(
+                size = size,
                 contentDescription = null,
-                modifier = Modifier.size(size)
+                isAqua = isAqua,
+                isMonochrome = isMonochrome,
+                accentColorKey = accentColorKey
             )
             if (message != null) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -164,26 +169,30 @@ fun JellyLoadingIndicator(
             contentAlignment = Alignment.Center
         ) {
             // Soft glowing ambient halo behind the jellyfish
-            Image(
-                painter = painterResource(id = symbolRes),
+            MedusaJellySymbol(
+                size = size,
                 contentDescription = null,
+                isAqua = isAqua,
+                isMonochrome = isMonochrome,
+                accentColorKey = accentColorKey,
                 modifier = Modifier
-                    .size(size)
                     .graphicsLayer {
                         this.translationY = offsetY * density
                         this.scaleX = scaleX * 1.15f
                         this.scaleY = scaleY * 1.15f
                         this.rotationZ = rotationAngle
-                        this.alpha = glowAlpha * 0.35f
+                        this.alpha = glowAlpha * 0.24f
                     }
             )
 
-            // Main crisp bioluminescent jellyfish RenderNode
-            Image(
-                painter = painterResource(id = symbolRes),
+            // Main crisp water-glass jellyfish RenderNode
+            MedusaJellySymbol(
+                size = size,
                 contentDescription = stringResource(R.string.common_loading),
+                isAqua = isAqua,
+                isMonochrome = isMonochrome,
+                accentColorKey = accentColorKey,
                 modifier = Modifier
-                    .size(size)
                     .graphicsLayer {
                         this.translationY = offsetY * density
                         this.scaleX = scaleX
