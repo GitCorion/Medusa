@@ -8,6 +8,27 @@ Los binarios y las notas completas de cada versión se publican en
 [GitHub Releases](https://github.com/GitCorion/Medusa/releases). Las versiones anteriores a 2.3.12
 no tienen entrada detallada en este archivo; su histórico está en los Releases y en `git log`.
 
+## [2.10.0] - 2027-01-02
+
+### Añadido
+
+- **Nuevo tema independiente Aqua (`APP_THEME_AQUA`, `LocalIsAquaTheme`)**:
+  - Superficies de vidrio líquido (`LiquidLensBar`, `LiquidLensSurface`) con óptica AGSL, iluminación diagonal estilo Apple sin efecto de «disco de vinilo» en botones circulares y física fluida al navegar con el mando.
+  - Atmósfera submarina viva (`MedusaWaterAtmosphere`) con rayos de luz sesgados a la izquierda, cáusticas suaves y microburbujas ascendentes (fallback en Canvas para Android < 13).
+  - Disponible como 4.ª opción en **Ajustes → Interfaz y pantalla → Tema** junto a `Cian Medusa`, `Ámbar Cine` y `Monocromático`.
+- **Controles unificados multi-tema (`MedusaThemedControls`, `MedusaLogo`)**:
+  - Fuente única de verdad para botones y acciones (`MedusaThemedButton`, `TopBarTabSpec`, `FormatFilterSpec`, `DetailActionSpec`), de modo que cualquier alta, baja o cambio se refleja automáticamente en los 4 temas sin duplicar código.
+
+### Cambiado
+
+- **Rediseño de identidad «Seda y corriente» adaptativo por tema**:
+  - Nuevos logotipos `MEDUSA` y símbolo de medusa vertical en seda translúcida (sin neón eléctrico ni halo violeta) coloreados desde un maestro monocromático de alfa para `Aqua`, `Cian Medusa`, `Ámbar Cine` y `Monocromático` en cabecera, indicador de carga, onboarding y estados vacíos.
+  - Banner Android TV (`banner.png`) e iconos launcher (`ic_launcher`, `ic_launcher_round`) renovados a juego en todas las densidades.
+
+### Corregido
+
+- **Ámbar Cine en `UserPreferencesRepository.setAppTheme()`**: corregido el fallo que sobrescribía `ACCENT_COLOR` de vuelta a `ACCENT_CYAN` al aplicar temas clásicos, permitiendo que **Ámbar Cine** se aplique de forma consistente en toda la interfaz.
+
 ## [2.9.19] - 2026-12-28
 
 ### Añadido
